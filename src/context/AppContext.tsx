@@ -1,8 +1,13 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
 import {
   ScreenType,
+  WallpaperType,
   UserProfile,
+  MatchPreferences,
+  NotificationSettings,
+  SharingPermissions,
+  SubscriptionState,
   Task,
   Project,
   Goal,
@@ -13,9 +18,22 @@ import {
   DailyAnalytics,
   NotificationItem,
   ChatMessage,
+  Person,
+  GoalPost,
+  GoalJoinRequest,
+  GoalPostMember,
+  GoalFormat,
+  Team,
+  ThreadMessage,
+  AIGeneratedPlan,
+  AIPlanRoutineItem,
 } from '../types';
 import {
   initialUser,
+  initialMatchPreferences,
+  initialNotificationSettings,
+  initialSharingPermissions,
+  initialSubscription,
   initialTasks,
   initialProjects,
   initialGoals,
@@ -26,165 +44,779 @@ import {
   initialWeeklyAnalytics,
   initialChatMessages,
   initialNotifications,
+  initialPeople,
+  initialGoalPosts,
+  initialTeams,
+  initialThreadMessages,
+  defaultAIPlan,
 } from '../services/initialData';
+import {
+  signInWithRealGoogle,
+  startTelegramAuth,
+  openTelegramDeepLink,
+  checkTelegramAuthStatus,
+  verifyTelegramOtp,
+  realFirebaseSignOut,
+  subscribeToAuthChanges,
+  getAuthHeaders,
+  syncUserProfileToFirestore,
+  fetchFirestoreCommunityUsers,
+  syncGoalPostToFirestore,
+  deleteGoalPostFromFirestore,
+  fetchFirestoreGoalPosts,
+  syncTeamToFirestore,
+  deleteTeamFromFirestore,
+  fetchFirestoreTeams,
+  syncThreadMessagesToFirestore,
+  fetchFirestoreThreads,
+} from '../services/firebase';
+import {
+  getDirectThreadId,
+  getGoalGroupThreadId,
+  getConnectionRequestId,
+  subscribeToGoalPosts,
+  upsertGoalPostLive,
+  removeGoalPostLive,
+  subscribeToTeams,
+  upsertTeamLive,
+  subscribeToUsers,
+  upsertUserProfileLive,
+  subscribeToConnectionRequests,
+  upsertConnectionRequestLive,
+  subscribeToChatRoom,
+  sendChatMessageLive,
+  deleteChatMessageLive,
+} from '../services/firestoreSync';
+import { track, trackRetention, AnalyticsEvent } from '../services/analytics';
 
 interface AppContextType {
   currentScreen: ScreenType;
   setCurrentScreen: (screen: ScreenType) => void;
   previousScreen: ScreenType;
   navigateBack: () => void;
-  
+
+  // Auth & Firebase User Document (`users/{uid}`)
+  isAuthenticated: boolean;
+  loginWithGoogle: () => Promise<void>;
+  startTelegramLogin: () => Promise<{
+    sessionId: string;
+    botUsername: string;
+    deepLink: string;
+    tgAppLink: string;
+  }>;
+  pollTelegramLogin: (
+    sessionId: string
+  ) => Promise<{ status: string; telegramName?: string; completed?: boolean }>;
+  confirmTelegramOtp: (sessionId: string, code: string) => Promise<void>;
+  logout: () => void;
+  deleteAccount: () => void;
+
   user: UserProfile;
   updateUser: (updates: Partial<UserProfile>) => void;
-  
+
+  // Social Matching, Partners, Goal Posts & Teams
+  people: Person[];
+  activePartner: Person;
+  setActivePartnerId: (id: string) => void;
+  connectionStates: Record<string, 'none' | 'pending' | 'connected'>;
+  sendConnectionRequest: (personId: string) => void;
+  acceptConnectionRequest: (personId: string) => void;
+  rejectConnectionRequest: (personId: string) => void;
+  cancelConnectionRequest: (personId: string) => void;
+  endPartnership: (personId: string) => void;
+  refreshRecommendations: () => void;
+  schedulePartnerCheckIn: (time: string, note: string) => void;
+  incomingRequests: string[];
+  blockedUserIds: string[];
+  blockUser: (personId: string) => void;
+  unblockUser: (personId: string) => void;
+  reportUser: (personId: string, reason?: string) => void;
+
+  matchPreferences: MatchPreferences;
+  updateMatchPreferences: (updates: Partial<MatchPreferences>) => void;
+
+  sharingPermissions: SharingPermissions;
+  updateSharingPermissions: (updates: Partial<SharingPermissions>) => void;
+
+  goalPosts: GoalPost[];
+  editingGoalPost: GoalPost | null;
+  setEditingGoalPost: (post: GoalPost | null) => void;
+  addGoalPost: (post: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>) => void;
+  updateGoalPost: (id: string, updates: Partial<GoalPost>) => void;
+  deleteGoalPost: (id: string) => void;
+  toggleJoinGoalPost: (postId: string) => void;
+  requestJoinGoalPost: (postId: string) => void;
+  cancelGoalJoinRequest: (postId: string) => void;
+  acceptGoalJoinRequest: (postId: string, requesterId: string) => void;
+  rejectGoalJoinRequest: (postId: string, requesterId: string) => void;
+  leaveGoalPost: (postId: string) => void;
+  openGoalGroupChat: (postId: string) => void;
+  toggleLikeGoalPost: (postId: string) => void;
+  addGoalPostComment: (postId: string, text: string, parentId?: string) => void;
+  shareGoalPost: (postId: string) => void;
+  savedPostIds: string[];
+  toggleSaveGoalPost: (postId: string) => void;
+
+  teams: Team[];
+  joinedTeamIds: string[];
+  toggleJoinTeam: (teamId: string) => void;
+  createTeam: (data: {
+    name: string;
+    goal: string;
+    categoryId: string;
+    format: 'online' | 'offline' | 'hybrid';
+    location: string;
+    capacity: number;
+  }) => void;
+  updateTeam: (teamId: string, updates: Partial<Team>) => void;
+  deleteTeam: (teamId: string) => void;
+  inviteTeamMember: (teamId: string, personId: string) => void;
+  acceptTeamInvitation: (teamId: string) => void;
+  rejectTeamInvitation: (teamId: string) => void;
+  removeTeamMember: (teamId: string, memberId: string) => void;
+  changeTeamMemberRole: (teamId: string, memberId: string, role: 'owner' | 'admin' | 'member') => void;
+  addTeamTask: (teamId: string, title: string, assignedToId: string) => void;
+  toggleTeamTask: (teamId: string, taskId: string) => void;
+  completeTeamChallengeStep: (teamId: string) => void;
+  selectedTeamId: string;
+  setSelectedTeamId: (id: string) => void;
+
+  threadMessages: Record<string, ThreadMessage[]>;
+  activeThreadId: string;
+  setActiveThreadId: (id: string) => void;
+  sendThreadMessage: (threadId: string, text: string, attachmentName?: string) => void;
+  deleteThreadMessage: (threadId: string, messageId: string) => void;
+  markThreadRead: (threadId: string) => void;
+  mutedThreadIds: string[];
+  toggleMuteThread: (threadId: string) => void;
+
+  interests: string[];
+  toggleInterest: (interestId: string) => void;
+
+  checkedInToday: boolean;
+  checkInToday: () => void;
+
+  activeAIPlan: AIGeneratedPlan;
+  setActiveAIPlan: (plan: AIGeneratedPlan) => void;
+  updateAIPlanSchedule: (slot: 'Morning' | 'Evening' | 'Flexible') => void;
+  toggleAIPlanPause: () => void;
+  updateAIRoutineItem: (routineId: string, updates: Partial<AIPlanRoutineItem>) => void;
+  deleteAIRoutineItem: (routineId: string) => void;
+  toggleAIRoutineComplete: (routineId: string) => void;
+  saveAIPlanToGoals: (plan: AIGeneratedPlan) => void;
+  confirmAIPlanToTasks: (plan: AIGeneratedPlan) => void;
+
+  isOffline: boolean;
+  isCloudConnected: boolean;
+  setIsOffline: (val: boolean) => void;
+
+  needsGoalSetup: boolean;
+  completeGoalSetup: (data: {
+    categories: string[];
+    goalTitle: string;
+    durationDays: number;
+    dailyMinutes: string;
+    timeWindowLabel: string;
+    format: GoalFormat;
+    region: string;
+    publishToFeed: boolean;
+    fullName?: string;
+    bio?: string;
+    avatar?: string;
+  }) => void;
+  skipGoalSetup: () => void;
+
   tasks: Task[];
   toggleTask: (id: string) => void;
+  startTask: (id: string) => void;
   addTask: (task: Omit<Task, 'id'>) => void;
+  updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
-  
+
   projects: Project[];
-  addProject: (project: { title: string; description: string; icon: string; color: string }) => void;
+  addProject: (project: { title: string; description: string; icon: string; color: string; isShared?: boolean }) => void;
   updateProject: (id: string, updates: Partial<Project>) => void;
   deleteProject: (id: string) => void;
-  
+
   goals: Goal[];
+  addGoal: (goal: { title: string; icon: string; totalSessions: number; category: string; period: 'daily' | 'weekly' | 'monthly'; isShared?: boolean }) => void;
+  updateGoal: (id: string, updates: Partial<Goal>) => void;
+  deleteGoal: (id: string) => void;
+  togglePauseGoal: (id: string) => void;
   updateGoalProgress: (id: string, delta: number) => void;
-  
+  addGoalMilestone: (goalId: string, title: string) => void;
+  toggleGoalMilestone: (goalId: string, milestoneId: string) => void;
+  deleteGoalMilestone: (goalId: string, milestoneId: string) => void;
+
   calendarEvents: CalendarEvent[];
   addCalendarEvent: (event: Omit<CalendarEvent, 'id'>) => void;
+  deleteCalendarEvent: (id: string) => void;
   toggleCalendarEvent: (id: string) => void;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
-  
+
   communities: CommunityGroup[];
   toggleJoinCommunity: (id: string) => void;
   addCommunity: (community: { name: string; description: string; icon: string }) => void;
   friends: Friend[];
-  
+
   badges: AchievementBadge[];
   selectedBadge: AchievementBadge | null;
   setSelectedBadge: (badge: AchievementBadge | null) => void;
-  
+  claimBadgeReward: (badgeId: string) => void;
+
   weeklyAnalytics: DailyAnalytics[];
-  
+
   chatMessages: ChatMessage[];
   sendChatMessage: (text: string) => Promise<void>;
   isAiTyping: boolean;
   clearChat: () => void;
-  
+
   notifications: NotificationItem[];
   unreadNotificationCount: number;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
-  
+  deleteNotification: (id: string) => void;
+  openNotification: (item: NotificationItem) => void;
+  notificationSettings: NotificationSettings;
+  updateNotificationSettings: (updates: Partial<NotificationSettings>) => void;
+
+  subscription: SubscriptionState;
+  selectSubscriptionPlan: (planId: 'free' | 'monthly' | 'annual') => void;
+  cancelSubscription: () => void;
+
   activeModal: string | null;
   modalPayload: any;
   openModal: (modalName: string, payload?: any) => void;
   closeModal: () => void;
-  
+
   todayProgress: {
     completed: number;
     total: number;
     percentage: number;
   };
-  
+
   triggerConfetti: () => void;
   resetAllData: () => void;
   toastMessage: string | null;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, undoAction?: () => void) => void;
+  canUndo: boolean;
+  triggerUndo: () => void;
+
+  // 3-Language Switcher (UZ | RU | EN)
+  language: 'uz' | 'ru' | 'en';
+  setLanguage: (lang: 'uz' | 'ru' | 'en') => void;
+  t: (uz: string, ru: string, en: string) => string;
+
+  // Saved Custom Categories, Subcategories & Locations
+  customCategories: string[];
+  addCustomCategory: (cat: string) => void;
+  customSubcategories: string[];
+  addCustomSubcategory: (sub: string) => void;
+  customLocations: string[];
+  addCustomLocation: (loc: string) => void;
+
+  // Retention: Streak Freeze, Check-in Proof, Focus Session & Live Leaderboard
+  streakFreezes: number;
+  activateStreakFreeze: () => void;
+  aiBonusCredits: number;
+  buyXpShopItem: (
+    itemId: 'streak_freeze' | 'post_boost' | 'ai_credits' | 'profile_title' | 'pro_3days'
+  ) => void;
+  submitCheckInProof: (note: string, proofTag: string) => void;
+  completeFocusSession: (taskId: string, minutes: number, proofNote?: string) => void;
+  leaderboardUsers: Array<{
+    id: string;
+    name: string;
+    avatar: string;
+    location: string;
+    xp: number;
+    streak: number;
+    level: number;
+  }>;
+
+  wallpaper: WallpaperType;
+  setWallpaper: (wp: WallpaperType) => void;
+  themeMode: 'light' | 'dark';
+  setThemeMode: (mode: 'light' | 'dark') => void;
+  toggleThemeMode: () => void;
+  isDynamicIslandExpanded: boolean;
+  setIsDynamicIslandExpanded: (val: boolean) => void;
+  toggleDynamicIsland: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'growmate_app_state_v1';
+const STORAGE_KEY = 'growmate_clean_zero_v2';
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(`${STORAGE_KEY}_${key}`);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Screen navigation state
-  const [currentScreen, setCurrentScreenState] = useState<ScreenType>('home');
+  // Real Firebase Auth state: starts false until FirebaseAuth.onAuthStateChanged confirms a real signed-in user
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [currentScreen, setCurrentScreenState] = useState<ScreenType>('onboarding');
   const [previousScreen, setPreviousScreen] = useState<ScreenType>('home');
+
+  useEffect(() => {
+    trackRetention();
+  }, []);
 
   const setCurrentScreen = (screen: ScreenType) => {
     setPreviousScreen(currentScreen);
     setCurrentScreenState(screen);
+    if (typeof window !== 'undefined' && screen !== 'home' && screen !== 'onboarding') {
+      try {
+        window.history.pushState({ gmScreen: screen }, '');
+      } catch {
+        // ignore history error
+      }
+    }
+    if (screen === 'discover') {
+      track(AnalyticsEvent.FirstMatchViewed);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateBack = () => {
-    setCurrentScreenState(previousScreen === currentScreen ? 'home' : previousScreen);
+    setCurrentScreenState('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Persistent States
-  const [user, setUser] = useState<UserProfile>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_user`);
-    return saved ? JSON.parse(saved) : initialUser;
-  });
+  // Legacy local email/password accounts were stored in plain text; wipe them from this device.
+  useEffect(() => {
+    try {
+      localStorage.removeItem(`${STORAGE_KEY}_accounts`);
+    } catch {}
+  }, []);
+  const [pendingPhoneVerifications, setPendingPhoneVerifications] = useState<
+    Record<string, { phoneNumber: string; createdAt: number }>
+  >({});
 
-  const [tasks, setTasks] = useState<Task[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_tasks`);
-    return saved ? JSON.parse(saved) : initialTasks;
-  });
+  const [user, setUser] = useState<UserProfile>(() => loadJson('user', initialUser));
+  const [rawPeople, setRawPeople] = useState<Person[]>(() => loadJson('people', initialPeople));
+  const [activePartnerId, setActivePartnerId] = useState<string>(() =>
+    loadJson('activePartnerId', '')
+  );
+  const [connectionStates, setConnectionStates] = useState<
+    Record<string, 'none' | 'pending' | 'connected'>
+  >(() => loadJson('connectionStates', {}));
+  const [incomingRequests, setIncomingRequests] = useState<string[]>(() =>
+    loadJson('incomingRequests', [])
+  );
+  const [blockedUserIds, setBlockedUserIds] = useState<string[]>(() =>
+    loadJson('blockedUserIds', [])
+  );
 
-  const [projects, setProjects] = useState<Project[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_projects`);
-    return saved ? JSON.parse(saved) : initialProjects;
-  });
+  const [matchPreferences, setMatchPreferences] = useState<MatchPreferences>(() =>
+    loadJson('matchPreferences', initialMatchPreferences)
+  );
+  const [sharingPermissions, setSharingPermissions] = useState<SharingPermissions>(() =>
+    loadJson('sharingPermissions', initialSharingPermissions)
+  );
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(() =>
+    loadJson('notificationSettings', initialNotificationSettings)
+  );
+  const [subscription, setSubscription] = useState<SubscriptionState>(() =>
+    loadJson('subscription', initialSubscription)
+  );
 
-  const [goals, setGoals] = useState<Goal[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_goals`);
-    return saved ? JSON.parse(saved) : initialGoals;
-  });
+  const [goalPosts, setGoalPosts] = useState<GoalPost[]>(() =>
+    loadJson('goalPosts', initialGoalPosts)
+  );
+  const [editingGoalPost, setEditingGoalPost] = useState<GoalPost | null>(null);
+  const [savedPostIds, setSavedPostIds] = useState<string[]>(() =>
+    loadJson('savedPosts', [])
+  );
 
-  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_events`);
-    return saved ? JSON.parse(saved) : initialCalendarEvents;
-  });
+  const [teams, setTeams] = useState<Team[]>(() => loadJson('teams', initialTeams));
+  const [joinedTeamIds, setJoinedTeamIds] = useState<string[]>(() =>
+    loadJson('joinedTeams', [])
+  );
+  const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
+  const [threadMessages, setThreadMessages] = useState<Record<string, ThreadMessage[]>>(() =>
+    loadJson('threads', initialThreadMessages)
+  );
+  const [activeThreadId, setActiveThreadId] = useState<string>('');
+  const [mutedThreadIds, setMutedThreadIds] = useState<string[]>(() =>
+    loadJson('mutedThreads', [])
+  );
+
+  const [interests, setInterests] = useState<string[]>(() =>
+    loadJson('interests', [])
+  );
+
+  const [checkedInToday, setCheckedInToday] = useState<boolean>(() =>
+    loadJson('checkedInToday', false)
+  );
+  const [activeAIPlan, setActiveAIPlan] = useState<AIGeneratedPlan>(() =>
+    loadJson('activeAIPlan', defaultAIPlan)
+  );
+  const [isOffline, setIsOffline] = useState<boolean>(false);
+
+  const [tasks, setTasks] = useState<Task[]>(() => loadJson('tasks', initialTasks));
+  const [projects, setProjects] = useState<Project[]>(() => loadJson('projects', initialProjects));
+  const [goals, setGoals] = useState<Goal[]>(() => loadJson('goals', initialGoals));
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() =>
+    loadJson('events', initialCalendarEvents)
+  );
   const [selectedDate, setSelectedDate] = useState<string>('2026-11-01');
-
-  const [communities, setCommunities] = useState<CommunityGroup[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_communities`);
-    return saved ? JSON.parse(saved) : initialCommunities;
-  });
-
+  const [communities, setCommunities] = useState<CommunityGroup[]>(() =>
+    loadJson('communities', initialCommunities)
+  );
   const [friends] = useState<Friend[]>(initialFriends);
-
-  const [badges, setBadges] = useState<AchievementBadge[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_badges`);
-    return saved ? JSON.parse(saved) : initialBadges;
-  });
-
+  const [badges, setBadges] = useState<AchievementBadge[]>(() =>
+    loadJson('badges', initialBadges)
+  );
   const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
-
-  const [weeklyAnalytics] = useState<DailyAnalytics[]>(initialWeeklyAnalytics);
-
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_chat`);
-    return saved ? JSON.parse(saved) : initialChatMessages;
-  });
-
+  const [weeklyAnalytics, setWeeklyAnalytics] = useState<DailyAnalytics[]>(() =>
+    loadJson('weeklyAnalytics', initialWeeklyAnalytics)
+  );
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() =>
+    loadJson('chat', initialChatMessages)
+  );
   const [isAiTyping, setIsAiTyping] = useState<boolean>(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    loadJson('notifications', initialNotifications)
+  );
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() => {
-    const saved = localStorage.getItem(`${STORAGE_KEY}_notifications`);
-    return saved ? JSON.parse(saved) : initialNotifications;
-  });
-
-  // Modal State
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [modalPayload, setModalPayload] = useState<any>(null);
-
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [canUndo, setCanUndo] = useState<boolean>(false);
+  const undoCallbackRef = useRef<(() => void) | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 3200);
+  const [language, setLanguageState] = useState<'uz' | 'ru' | 'en'>(() =>
+    loadJson('language', 'uz')
+  );
+  const setLanguage = (lang: 'uz' | 'ru' | 'en') => {
+    setLanguageState(lang);
+    localStorage.setItem(`${STORAGE_KEY}_language`, JSON.stringify(lang));
   };
+  const t = (uz: string, ru: string, en: string): string => {
+    if (language === 'ru') return ru;
+    if (language === 'en') return en;
+    return uz;
+  };
+
+  const [customCategories, setCustomCategories] = useState<string[]>(() =>
+    loadJson('customCategories', [])
+  );
+  const [customSubcategories, setCustomSubcategories] = useState<string[]>(() =>
+    loadJson('customSubcategories', [])
+  );
+  const [customLocations, setCustomLocations] = useState<string[]>(() =>
+    loadJson('customLocations', [])
+  );
+  const [streakFreezes, setStreakFreezes] = useState<number>(() =>
+    loadJson('streakFreezes', 1)
+  );
+  const [aiBonusCredits, setAiBonusCredits] = useState<number>(() =>
+    loadJson('aiBonusCredits', 0)
+  );
+  const [remoteUsers, setRemoteUsers] = useState<any[]>([]);
+  const [isCloudConnected, setIsCloudConnected] = useState<boolean>(false);
+  const [needsGoalSetup, setNeedsGoalSetup] = useState<boolean>(false);
+
+  const addCustomCategory = (cat: string) => {
+    const clean = cat.trim();
+    if (!clean) return;
+    setCustomCategories((prev) => {
+      if (prev.includes(clean)) return prev;
+      const next = [...prev, clean];
+      localStorage.setItem(`${STORAGE_KEY}_customCategories`, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const addCustomSubcategory = (sub: string) => {
+    const clean = sub.trim();
+    if (!clean) return;
+    setCustomSubcategories((prev) => {
+      if (prev.includes(clean)) return prev;
+      const next = [...prev, clean];
+      localStorage.setItem(`${STORAGE_KEY}_customSubcategories`, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const addCustomLocation = (loc: string) => {
+    const clean = loc.trim();
+    if (!clean) return;
+    setCustomLocations((prev) => {
+      if (prev.includes(clean)) return prev;
+      const next = [...prev, clean];
+      localStorage.setItem(`${STORAGE_KEY}_customLocations`, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const [wallpaper, setWallpaper] = useState<WallpaperType>(() =>
+    loadJson('wallpaper', 'ios18')
+  );
+  const [themeMode, setThemeModeState] = useState<'light' | 'dark'>(() =>
+    loadJson('themeMode', 'light')
+  );
+  React.useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('dark-mode', themeMode === 'dark');
+    }
+  }, [themeMode]);
+  const setThemeMode = (mode: 'light' | 'dark') => {
+    setThemeModeState(mode);
+    try {
+      localStorage.setItem(`${STORAGE_KEY}_themeMode`, JSON.stringify(mode));
+    } catch {
+      // ignore storage errors
+    }
+  };
+  const toggleThemeMode = () => {
+    const next = themeMode === 'dark' ? 'light' : 'dark';
+    setThemeMode(next);
+    showToast(next === 'dark' ? '🌙 Dark Mode yoqildi' : '☀️ Light Mode yoqildi');
+  };
+  const [isDynamicIslandExpanded, setIsDynamicIslandExpanded] = useState<boolean>(false);
+
+  // Dynamic Compatibility Calculation based on actual user interests, age, location & preferences
+  const people = useMemo(() => {
+    return rawPeople.map((person) => {
+      const sharedInterests = (person.interests || []).filter((i) => interests.includes(i));
+      const interestScore = Math.min(
+        100,
+        78 + sharedInterests.length * 6 + (person.location === user.location ? 4 : 0)
+      );
+      const ageDiff = Math.abs((person.age || 20) - (user.age || 20));
+      const ageScore = Math.max(75, 100 - ageDiff * 4);
+      const scheduleScore =
+        person.availability &&
+        user.availability &&
+        person.availability.slice(0, 5) === user.availability.slice(0, 5)
+          ? 97
+          : 89;
+      const computedScore = Math.min(
+        99,
+        Math.round(interestScore * 0.45 + ageScore * 0.25 + scheduleScore * 0.3)
+      );
+
+      return {
+        ...person,
+        matchScore: computedScore,
+        matchBreakdown: [
+          {
+            criterion: 'Goals & Interests',
+            detail:
+              sharedInterests.length > 0
+                ? `Umumiy qiziqishlar: ${sharedInterests.join(', ')}`
+                : `Yo'nalish: ${(person.goals || []).join(', ')}`,
+            score: interestScore,
+          },
+          {
+            criterion: 'Availability & Timezone',
+            detail: `${person.availability || 'Har kuni'} • ${person.timezone || 'GMT+5'}`,
+            score: scheduleScore,
+          },
+          {
+            criterion: 'Age & Commitment',
+            detail: `${person.age} yosh • ${person.commitmentLevel || 'Consistent'}`,
+            score: ageScore,
+          },
+          {
+            criterion: 'Location & Language',
+            detail: `${person.location} • ${person.language || "O'zbek / English"}`,
+            score: 95,
+          },
+        ],
+      };
+    });
+  }, [rawPeople, interests, user.location, user.age, user.availability]);
+
+  // Persist state to this device only. Shared data lives in Firestore under per-user rules.
+  useEffect(() => {
+    const stateSnapshot = {
+      isAuthenticated,
+      user,
+      people: rawPeople,
+      activePartnerId,
+      connectionStates,
+      incomingRequests,
+      blockedUserIds,
+      matchPreferences,
+      sharingPermissions,
+      notificationSettings,
+      subscription,
+      goalPosts,
+      savedPosts: savedPostIds,
+      teams,
+      joinedTeams: joinedTeamIds,
+      threads: threadMessages,
+      mutedThreads: mutedThreadIds,
+      interests,
+      checkedInToday,
+      activeAIPlan,
+      tasks,
+      projects,
+      goals,
+      events: calendarEvents,
+      communities,
+      badges,
+      weeklyAnalytics,
+      chat: chatMessages,
+      notifications,
+      wallpaper,
+    };
+
+    Object.entries(stateSnapshot).forEach(([k, v]) => {
+      try {
+        localStorage.setItem(`${STORAGE_KEY}_${k}`, JSON.stringify(v));
+      } catch {
+        // storage quota fallback
+      }
+    });
+
+  }, [
+    isAuthenticated,
+    user,
+    rawPeople,
+    activePartnerId,
+    connectionStates,
+    incomingRequests,
+    blockedUserIds,
+    matchPreferences,
+    sharingPermissions,
+    notificationSettings,
+    subscription,
+    goalPosts,
+    savedPostIds,
+    teams,
+    joinedTeamIds,
+    threadMessages,
+    mutedThreadIds,
+    interests,
+    checkedInToday,
+    activeAIPlan,
+    tasks,
+    projects,
+    goals,
+    calendarEvents,
+    communities,
+    badges,
+    weeklyAnalytics,
+    chatMessages,
+    notifications,
+    wallpaper,
+    isOffline,
+  ]);
+
+  const toggleDynamicIsland = () => {
+    setIsDynamicIslandExpanded((prev) => !prev);
+  };
+
+  const showToast = (msg: string, undoAction?: () => void) => {
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(10);
+      }
+    } catch {
+      // ignore haptic unsupported
+    }
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(msg);
+    if (undoAction) {
+      undoCallbackRef.current = undoAction;
+      setCanUndo(true);
+    } else {
+      undoCallbackRef.current = null;
+      setCanUndo(false);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+      setCanUndo(false);
+      undoCallbackRef.current = null;
+    }, undoAction ? 5500 : 3200);
+  };
+
+  const triggerUndo = () => {
+    if (undoCallbackRef.current) {
+      const fn = undoCallbackRef.current;
+      undoCallbackRef.current = null;
+      setCanUndo(false);
+      fn();
+      showToast(t('Amal bekor qilindi ↩️', 'Действие отменено ↩️', 'Action undone ↩️'));
+    }
+  };
+
+  const currentScreenRef = useRef<ScreenType>(currentScreen);
+  const activeModalRef = useRef<string | null>(activeModal);
+
+  useEffect(() => {
+    currentScreenRef.current = currentScreen;
+  }, [currentScreen]);
+
+  useEffect(() => {
+    activeModalRef.current = activeModal;
+  }, [activeModal]);
+
+  // Intercept Android WebView / Browser hardware Back button (`popstate`)
+  // so pressing Back from Analytics (or any non-home screen / open modal) returns to Home instead of exiting the app
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.replaceState({ gmBase: 'home' }, '');
+    } catch {
+      // ignore
+    }
+
+    const handlePopState = () => {
+      if (activeModalRef.current !== null) {
+        setActiveModal(null);
+        setModalPayload(null);
+        if (
+          currentScreenRef.current !== 'home' &&
+          currentScreenRef.current !== 'onboarding'
+        ) {
+          try {
+            window.history.pushState({ gmScreen: currentScreenRef.current }, '');
+          } catch {
+            // ignore
+          }
+        }
+        return;
+      }
+
+      if (
+        currentScreenRef.current !== 'home' &&
+        currentScreenRef.current !== 'onboarding'
+      ) {
+        setPreviousScreen('home');
+        setCurrentScreenState('home');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const openModal = (modalName: string, payload: any = null) => {
     setActiveModal(modalName);
     setModalPayload(payload);
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.pushState({ gmModal: modalName }, '');
+      } catch {
+        // ignore
+      }
+    }
   };
 
   const closeModal = () => {
@@ -195,128 +827,1908 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const triggerConfetti = () => {
     try {
       confetti({
-        particleCount: 80,
+        particleCount: 75,
         spread: 60,
-        origin: { y: 0.6 },
-        colors: ['#22C55E', '#10B981', '#34D399', '#FBBF24', '#60A5FA'],
+        origin: { y: 0.65 },
+        colors: ['#4778F5', '#28A879', '#5C8EFF', '#EBAA45'],
       });
     } catch {
       // safe fallback
     }
   };
 
-  // Sync state to local storage
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_user`, JSON.stringify(user));
-  }, [user]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_tasks`, JSON.stringify(tasks));
-  }, [tasks]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_projects`, JSON.stringify(projects));
-  }, [projects]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_goals`, JSON.stringify(goals));
-  }, [goals]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_events`, JSON.stringify(calendarEvents));
-  }, [calendarEvents]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_communities`, JSON.stringify(communities));
-  }, [communities]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_badges`, JSON.stringify(badges));
-  }, [badges]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_chat`, JSON.stringify(chatMessages));
-  }, [chatMessages]);
-
-  useEffect(() => {
-    localStorage.setItem(`${STORAGE_KEY}_notifications`, JSON.stringify(notifications));
-  }, [notifications]);
-
-  // Recalculate Today's Progress
-  const todayTasks = tasks.filter((t) => t.date === '2026-11-01');
-  const completedToday = todayTasks.filter((t) => t.completed).length;
-  const totalToday = todayTasks.length || 12;
-  const todayPercentage = Math.round((completedToday / totalToday) * 100);
-
-  const todayProgress = {
-    completed: completedToday,
-    total: totalToday,
-    percentage: todayPercentage,
+  const pushNotification = (
+    title: string,
+    message: string,
+    type: NotificationItem['type'],
+    targetScreen: ScreenType = 'home'
+  ) => {
+    const newItem: NotificationItem = {
+      id: `n-${Date.now()}`,
+      title,
+      message,
+      time: 'Hozir',
+      read: false,
+      type,
+      targetScreen,
+    };
+    setNotifications((prev) => [newItem, ...prev]);
   };
 
-  // User Actions
-  const updateUser = (updates: Partial<UserProfile>) => {
-    setUser((prev) => ({ ...prev, ...updates }));
-    showToast('Profile updated successfully!');
+  // --- REAL FIREBASE AUTH & FIRESTORE USER PROVISIONING (`users/{uid}`) ---
+  useEffect(() => {
+    const unsubscribe = subscribeToAuthChanges((fbUser) => {
+      if (!fbUser) {
+        setIsAuthenticated(false);
+        setCurrentScreenState('onboarding');
+        return;
+      }
+
+      const handle = `@${(fbUser.name || 'user')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '')}`;
+
+      setUser((prev) => ({
+        ...prev,
+        id: fbUser.uid,
+        uid: fbUser.uid,
+        name: fbUser.name,
+        username: handle,
+        email: fbUser.email || '',
+        phoneNumber: fbUser.phoneNumber || undefined,
+        avatar:
+          fbUser.photoUrl ||
+          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+        createdAt: fbUser.createdAt,
+        authProvider: fbUser.authProvider,
+        verified: true,
+      }));
+      setIsAuthenticated(true);
+      try {
+        const done = localStorage.getItem(`${STORAGE_KEY}_goal_setup_${fbUser.uid}`);
+        setNeedsGoalSetup(done !== 'done');
+      } catch {
+        setNeedsGoalSetup(false);
+      }
+      setCurrentScreenState((curr) => (curr === 'onboarding' ? 'home' : curr));
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const completeRealAuth = (fbUser: {
+    uid: string;
+    name: string;
+    authProvider: string;
+  }) => {
+    track(AnalyticsEvent.SignUpCompleted, {
+      provider: fbUser.authProvider,
+      uid: fbUser.uid,
+    });
+    try {
+      const done = localStorage.getItem(`${STORAGE_KEY}_goal_setup_${fbUser.uid}`);
+      setNeedsGoalSetup(done !== 'done');
+    } catch {
+      setNeedsGoalSetup(true);
+    }
+    triggerConfetti();
+    showToast(
+      t(
+        `Xush kelibsiz, ${fbUser.name}! 🚀`,
+        `Добро пожаловать, ${fbUser.name}! 🚀`,
+        `Welcome to Grow Mate, ${fbUser.name}! 🚀`
+      )
+    );
+    setCurrentScreen('home');
+    closeModal();
   };
 
-  // Task Actions
-  const toggleTask = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === id) {
-          const nextState = !t.completed;
-          if (nextState) {
-            triggerConfetti();
-            showToast('Task completed! +25 XP');
-            // Give XP
-            setUser((u) => {
-              const newXp = u.xp + 25;
-              if (newXp >= u.nextLevelXp) {
-                showToast(`🎉 Level Up! You reached Level ${u.level + 1}!`);
-                return {
-                  ...u,
-                  level: u.level + 1,
-                  xp: newXp - u.nextLevelXp,
-                  nextLevelXp: Math.round(u.nextLevelXp * 1.25),
-                };
-              }
-              return { ...u, xp: newXp };
-            });
-          }
-          return { ...t, completed: nextState };
+  const loginWithGoogle = async () => {
+    const fbUser = await signInWithRealGoogle();
+    completeRealAuth(fbUser);
+  };
+
+  const startTelegramLogin = async () => {
+    const res = await startTelegramAuth();
+    await openTelegramDeepLink(res.deepLink, res.tgAppLink);
+    return res;
+  };
+
+  const pollTelegramLogin = async (
+    sessionId: string
+  ): Promise<{ status: string; telegramName?: string; completed?: boolean }> => {
+    const res = await checkTelegramAuthStatus(sessionId);
+    if (res.status === 'approved' && res.sessionUser) {
+      completeRealAuth(res.sessionUser);
+      return { status: 'approved', telegramName: res.telegramName, completed: true };
+    }
+    return { status: res.status, telegramName: res.telegramName, completed: false };
+  };
+
+  const confirmTelegramOtp = async (sessionId: string, code: string) => {
+    const fbUser = await verifyTelegramOtp(sessionId, code);
+    completeRealAuth(fbUser);
+  };
+
+  const markGoalSetupDone = (uid: string) => {
+    setNeedsGoalSetup(false);
+    try {
+      localStorage.setItem(`${STORAGE_KEY}_goal_setup_${uid}`, 'done');
+    } catch {}
+  };
+
+  const skipGoalSetup = () => {
+    const uid = user.uid || user.id;
+    markGoalSetupDone(uid);
+    setCurrentScreen('home');
+  };
+
+  const completeGoalSetup = (data: {
+    categories: string[];
+    goalTitle: string;
+    durationDays: number;
+    dailyMinutes: string;
+    timeWindowLabel: string;
+    format: GoalFormat;
+    region: string;
+    publishToFeed: boolean;
+    fullName?: string;
+    bio?: string;
+    avatar?: string;
+  }) => {
+    const uid = user.uid || user.id;
+    const focusSummary = data.goalTitle || data.categories.join(', ');
+
+    setInterests(data.categories);
+    setUser((prev) => ({
+      ...prev,
+      name: data.fullName?.trim() ? data.fullName.trim() : prev.name,
+      avatar: data.avatar?.trim() ? data.avatar.trim() : prev.avatar,
+      location: data.region || prev.location,
+      availability: `${data.dailyMinutes} • ${data.timeWindowLabel}`,
+      bio: data.bio?.trim()
+        ? data.bio.trim()
+        : data.goalTitle
+        ? `Maqsadim: ${data.goalTitle} (${data.durationDays} kun)`
+        : prev.bio,
+    }));
+
+    setMatchPreferences((prev) => ({
+      ...prev,
+      goalsFocus: focusSummary,
+      availability: `${data.dailyMinutes} • ${data.timeWindowLabel}`,
+    }));
+
+    if (data.goalTitle) {
+      const newGoal: Goal = {
+        id: `g-onboard-${Date.now()}`,
+        title: data.goalTitle,
+        icon: '🎯',
+        completedSessions: 0,
+        totalSessions: data.durationDays,
+        progress: 0,
+        category: data.categories[0] || 'growth',
+        period: 'weekly',
+        isShared: data.publishToFeed,
+        milestones: [
+          {
+            id: `ms-onboard-1-${Date.now()}`,
+            title: `${data.dailyMinutes} kunlik mashg‘ulotni boshlash`,
+            completed: false,
+          },
+          {
+            id: `ms-onboard-2-${Date.now()}`,
+            title: 'Birinchi haftalik check-in hisoboti',
+            completed: false,
+          },
+        ],
+      };
+      setGoals((prev) => [newGoal, ...prev]);
+
+      if (data.publishToFeed) {
+        addGoalPost({
+          title: data.goalTitle,
+          categoryId: data.categories[0] || 'growth',
+          location: data.region || 'Tashkent',
+          format: data.format,
+          gender: 'any',
+          durationDays: data.durationDays,
+          peopleNeeded: 3,
+          description: `${data.dailyMinutes} • ${data.timeWindowLabel}`,
+        });
+      }
+    }
+
+    markGoalSetupDone(uid);
+    triggerConfetti();
+    showToast(
+      t(
+        'Maqsadlaringiz saqlandi! Endi sizga mos hamrohlar topiladi 🎯',
+        'Цели сохранены! Теперь подберем подходящих партнеров 🎯',
+        'Goals saved! Ready to grow together 🎯'
+      )
+    );
+    if (!data.publishToFeed || !data.goalTitle) {
+      setCurrentScreen('home');
+    }
+  };
+
+  const logout = () => {
+    const uid = user.uid || user.id;
+    realFirebaseSignOut().catch(() => {});
+    setIsAuthenticated(false);
+    setNeedsGoalSetup(false);
+    try {
+      localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, JSON.stringify(false));
+      if (uid) {
+        localStorage.removeItem(`${STORAGE_KEY}_goal_setup_${uid}`);
+      }
+    } catch {}
+    closeModal();
+    setCurrentScreen('onboarding');
+    showToast('Logged out successfully.');
+  };
+
+  const deleteAccount = () => {
+    realFirebaseSignOut().catch(() => {});
+    setUser(initialUser);
+    setIsAuthenticated(false);
+    closeModal();
+    setCurrentScreen('onboarding');
+    showToast("Hisobingiz o'chirildi.");
+  };
+
+  // --- PARTNERS & MATCHING ---
+  const activePartner =
+    people.find((p) => p.id === activePartnerId && !blockedUserIds.includes(p.id)) ||
+    people.find((p) => connectionStates[p.id] === 'connected' && !blockedUserIds.includes(p.id)) ||
+    people[0];
+
+  const sendConnectionRequest = (personId: string) => {
+    if (connectionStates[personId] === 'pending' || connectionStates[personId] === 'connected') {
+      showToast("So'rov allaqachon yuborilgan");
+      return;
+    }
+    const person = people.find((p) => p.id === personId);
+    const myUid = user.uid || user.id;
+    setConnectionStates((prev) => ({ ...prev, [personId]: 'pending' }));
+    if (myUid && personId) {
+      upsertConnectionRequestLive({
+        id: getConnectionRequestId(myUid, personId),
+        fromUid: myUid,
+        fromName: user.name || 'Grow Mate Member',
+        toUid: personId,
+        toName: person?.name || 'Member',
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    track(AnalyticsEvent.ConnectionRequestSent, { personId });
+    pushNotification(
+      '📤 Hamkorlik so‘rovi yuborildi',
+      `${person?.name || 'Hamroh'}ga bog'lanish so'rovi yuborildi.`,
+      'match',
+      'discover'
+    );
+    showToast(`So'rov yuborildi: ${person?.name || 'Hamroh'} 🤝`);
+  };
+
+  const acceptConnectionRequest = (personId: string) => {
+    const person = people.find((p) => p.id === personId);
+    const myUid = user.uid || user.id;
+    setConnectionStates((prev) => ({ ...prev, [personId]: 'connected' }));
+    setIncomingRequests((prev) => prev.filter((id) => id !== personId));
+    setActivePartnerId(personId);
+    if (myUid && personId) {
+      upsertConnectionRequestLive({
+        id: getConnectionRequestId(myUid, personId),
+        fromUid: personId,
+        fromName: person?.name || 'Member',
+        toUid: myUid,
+        toName: user.name || 'Grow Mate Member',
+        status: 'accepted',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    track(AnalyticsEvent.FirstPartnerConnected, { personId });
+    triggerConfetti();
+    showToast(`${person?.name || 'Hamroh'} bilan hamkorlik boshlandi! 🎉`);
+  };
+
+  const rejectConnectionRequest = (personId: string) => {
+    const person = people.find((p) => p.id === personId);
+    const myUid = user.uid || user.id;
+    setIncomingRequests((prev) => prev.filter((id) => id !== personId));
+    setConnectionStates((prev) => ({ ...prev, [personId]: 'none' }));
+    if (myUid && personId) {
+      upsertConnectionRequestLive({
+        id: getConnectionRequestId(myUid, personId),
+        fromUid: personId,
+        fromName: person?.name || 'Member',
+        toUid: myUid,
+        toName: user.name || 'Grow Mate Member',
+        status: 'rejected',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    showToast(`${person?.name || 'Foydalanuvchi'} so'rovi rad etildi.`);
+  };
+
+  const cancelConnectionRequest = (personId: string) => {
+    const person = people.find((p) => p.id === personId);
+    const myUid = user.uid || user.id;
+    setConnectionStates((prev) => ({ ...prev, [personId]: 'none' }));
+    if (myUid && personId) {
+      upsertConnectionRequestLive({
+        id: getConnectionRequestId(myUid, personId),
+        fromUid: myUid,
+        fromName: user.name || 'Grow Mate Member',
+        toUid: personId,
+        toName: person?.name || 'Member',
+        status: 'cancelled',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    showToast(`${person?.name || 'Hamroh'}ga yuborilgan so'rov bekor qilindi.`);
+  };
+
+  const endPartnership = (personId: string) => {
+    const myUid = user.uid || user.id;
+    const person = people.find((p) => p.id === personId);
+    if (myUid && personId) {
+      upsertConnectionRequestLive({
+        id: getConnectionRequestId(myUid, personId),
+        fromUid: myUid,
+        fromName: user.name || 'Grow Mate Member',
+        toUid: personId,
+        toName: person?.name || 'Member',
+        status: 'ended',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+    setConnectionStates((prev) => {
+      const next = { ...prev, [personId]: 'none' as const };
+      const anotherConnected = people.find(
+        (p) => p.id !== personId && next[p.id] === 'connected' && !blockedUserIds.includes(p.id)
+      );
+      if (anotherConnected) {
+        setActivePartnerId(anotherConnected.id);
+      }
+      return next;
+    });
+    showToast('Hamkorlik yakunlandi. Yangi sherik tanlashingiz mumkin.');
+  };
+
+  // --- REAL-TIME CLOUD FIRESTORE LISTENERS (Live Goals, Real Users, Requests, Teams & Chat) ---
+  const syncFromFirestore = async () => {
+    const [cloudPosts, cloudTeams, cloudThreads, cloudUsers] = await Promise.all([
+      fetchFirestoreGoalPosts(),
+      fetchFirestoreTeams(),
+      fetchFirestoreThreads(),
+      fetchFirestoreCommunityUsers(),
+    ]);
+
+    if (cloudPosts.length > 0) {
+      setGoalPosts((prev) => {
+        const byId = new Map(prev.map((p) => [p.id, p]));
+        for (const gp of cloudPosts) {
+          if (gp?.id) byId.set(gp.id, gp);
         }
-        return t;
+        return Array.from(byId.values());
+      });
+    }
+
+    if (cloudTeams.length > 0) {
+      setTeams((prev) => {
+        const byId = new Map(prev.map((tm) => [tm.id, tm]));
+        for (const tm of cloudTeams) {
+          if (tm?.id) byId.set(tm.id, tm);
+        }
+        return Array.from(byId.values());
+      });
+    }
+
+    if (Object.keys(cloudThreads).length > 0) {
+      setThreadMessages((prev) => ({
+        ...prev,
+        ...cloudThreads,
+      }));
+    }
+
+    if (cloudUsers.length > 0) {
+      setRemoteUsers(cloudUsers);
+    }
+  };
+
+  const seenGoalJoinRequestsRef = useRef<Set<string>>(new Set());
+  const initialPostsLoadedRef = useRef<boolean>(false);
+
+  // Live onSnapshot subscriptions for Goal Posts, Teams, Real Users, and Partner Requests
+  useEffect(() => {
+    if (!isAuthenticated || isOffline) return;
+    const myUid = user.uid || user.id;
+
+    const unsubPosts = subscribeToGoalPosts(
+      (livePosts) => {
+        setIsCloudConnected(true);
+        setGoalPosts(livePosts);
+
+        // Notify the goal author in real time when a new join request arrives
+        for (const post of livePosts) {
+          const isAuthor = Boolean(
+            post.authorId && (post.authorId === user.id || (user.uid && post.authorId === user.uid))
+          );
+          if (!isAuthor) continue;
+          for (const req of post.pendingRequests || []) {
+            const key = `${post.id}:${req.userId}`;
+            if (initialPostsLoadedRef.current && !seenGoalJoinRequestsRef.current.has(key)) {
+              pushNotification(
+                '🙋 Yangi qo‘shilish so‘rovi!',
+                `${req.userName} «${post.title}» maqsadingizga qo‘shilmoqchi.`,
+                'match',
+                'discover'
+              );
+              showToast(
+                t(
+                  `🙋 ${req.userName} «${post.title}» maqsadingizga so'rov yubordi!`,
+                  `🙋 ${req.userName} хочет присоединиться к «${post.title}»!`,
+                  `🙋 ${req.userName} requested to join «${post.title}»!`
+                )
+              );
+            }
+            seenGoalJoinRequestsRef.current.add(key);
+          }
+        }
+        initialPostsLoadedRef.current = true;
+      },
+      () => {
+        setIsCloudConnected(false);
+      }
+    );
+
+    const unsubTeams = subscribeToTeams((liveTeams) => {
+      setIsCloudConnected(true);
+      setTeams(liveTeams);
+    });
+
+    const unsubUsers = subscribeToUsers((liveUsers) => {
+      setIsCloudConnected(true);
+      setRemoteUsers(liveUsers);
+      const peers: Person[] = liveUsers
+        .filter((u) => u.id && u.id !== myUid)
+        .map((u, idx) => {
+          const palette = ['#F59E0B', '#EC4899', '#3B82F6', '#10B981', '#8B5CF6', '#111315'];
+          return {
+            id: u.id,
+            name: u.name,
+            age: u.age,
+            location: u.location,
+            language: u.language,
+            availability: u.availability,
+            commitmentLevel: u.commitmentLevel,
+            bio: u.bio,
+            goals: u.goals,
+            streak: u.streak,
+            avatar: u.avatar,
+            avatarColor: palette[idx % palette.length],
+            verified: u.verified,
+            matchScore: 90,
+          };
+        });
+      setRawPeople(peers);
+    });
+
+    const unsubRequests = myUid
+      ? subscribeToConnectionRequests(myUid, (reqs) => {
+          setIsCloudConnected(true);
+          const nextStates: Record<string, 'none' | 'pending' | 'connected'> = {};
+          const nextIncoming: string[] = [];
+          for (const r of reqs) {
+            const otherId = r.fromUid === myUid ? r.toUid : r.fromUid;
+            if (!otherId) continue;
+            if (r.status === 'accepted') {
+              nextStates[otherId] = 'connected';
+            } else if (r.status === 'pending') {
+              nextStates[otherId] = 'pending';
+              if (r.toUid === myUid) {
+                nextIncoming.push(r.fromUid);
+              }
+            } else {
+              nextStates[otherId] = 'none';
+            }
+          }
+          setConnectionStates((prev) => ({ ...prev, ...nextStates }));
+          setIncomingRequests(nextIncoming);
+        })
+      : () => {};
+
+    return () => {
+      unsubPosts();
+      unsubTeams();
+      unsubUsers();
+      unsubRequests();
+    };
+  }, [isAuthenticated, isOffline, user.uid, user.id]);
+
+  // Live onSnapshot subscription for the active 1:1 or Team chat room
+  useEffect(() => {
+    if (!isAuthenticated || isOffline) return;
+    const myUid = user.uid || user.id;
+    const targetId = activeThreadId || activePartner?.id || '';
+    if (!targetId) return;
+
+    const canonicalRoomId = getDirectThreadId(myUid, targetId);
+    const unsubChat = subscribeToChatRoom(canonicalRoomId, (liveMsgs) => {
+      setIsCloudConnected(true);
+      setThreadMessages((prev) => ({
+        ...prev,
+        [targetId]: liveMsgs,
+        [canonicalRoomId]: liveMsgs,
+      }));
+    });
+
+    return () => unsubChat();
+  }, [isAuthenticated, isOffline, user.uid, user.id, activeThreadId, activePartner?.id]);
+
+  useEffect(() => {
+    if (!isAuthenticated || (!user.uid && !user.id)) return;
+    upsertUserProfileLive(user).catch(() => {
+      syncUserProfileToFirestore(user);
+    });
+  }, [isAuthenticated, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro]);
+
+  const leaderboardUsers = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        avatar: string;
+        location: string;
+        xp: number;
+        streak: number;
+        level: number;
+      }
+    >();
+    for (const ru of remoteUsers) {
+      if (ru?.id) {
+        map.set(ru.id, {
+          id: ru.id,
+          name: ru.name || 'Member',
+          avatar:
+            ru.avatar ||
+            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+          location: ru.location || 'Toshkent',
+          xp: Number(ru.xp || 0),
+          streak: Number(ru.streak || 0),
+          level: Number(ru.level || 1),
+        });
+      }
+    }
+    const selfId = user.uid || user.id || 'self';
+    map.set(selfId, {
+      id: selfId,
+      name: `${user.name || 'You'} (${t('Siz', 'Вы', 'You')})`,
+      avatar:
+        user.avatar ||
+        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+      location: user.location || 'Toshkent',
+      xp: user.xp,
+      streak: user.streak,
+      level: user.level,
+    });
+    return Array.from(map.values()).sort((a, b) => b.xp - a.xp || b.streak - a.streak);
+  }, [remoteUsers, user, language]);
+
+  const refreshRecommendations = () => {
+    syncFromFirestore();
+    setRawPeople((prev) => [...prev].sort(() => Math.random() - 0.5));
+    showToast(
+      t(
+        'Firebase onlayn hamrohlar bazasi yangilandi ✨',
+        'Онлайн-база партнеров обновлена ✨',
+        'Live Firebase partner pool refreshed ✨'
+      )
+    );
+  };
+
+  const schedulePartnerCheckIn = (time: string, note: string) => {
+    const title = `${activePartner.name.split(' ')[0]} bilan Check-in: ${note || 'Kunlik sarhisob'}`;
+    addCalendarEvent({
+      title,
+      date: selectedDate,
+      time: time || '08:00 PM',
+      duration: '20 min',
+      category: 'Partner Check-in',
+      completed: false,
+    });
+    sendThreadMessage(
+      activePartner.id,
+      `📅 Hamroh Check-in belgilandi: Soat ${time || '20:00'} — "${note || 'Kunlik sarhisob'}"`
+    );
+    showToast(`Check-in belgilandi (${time || '20:00'}) ✅`);
+  };
+
+  const blockUser = (personId: string) => {
+    const person = people.find((p) => p.id === personId);
+    setBlockedUserIds((prev) => (prev.includes(personId) ? prev : [...prev, personId]));
+    setConnectionStates((prev) => ({ ...prev, [personId]: 'none' }));
+    setIncomingRequests((prev) => prev.filter((id) => id !== personId));
+    showToast(`${person?.name || 'Foydalanuvchi'} bloklandi.`);
+    closeModal();
+  };
+
+  const unblockUser = (personId: string) => {
+    setBlockedUserIds((prev) => prev.filter((id) => id !== personId));
+    showToast('Foydalanuvchi blokdan chiqarildi.');
+  };
+
+  const reportUser = (personId: string, reason = 'Spam yoki nojo‘ya kontent') => {
+    const person = people.find((p) => p.id === personId);
+    showToast(`${person?.name || 'Foydalanuvchi'} bo'yicha shikoyat qabul qilindi (${reason}).`);
+    closeModal();
+  };
+
+  const updateMatchPreferences = (updates: Partial<MatchPreferences>) => {
+    setMatchPreferences((prev) => ({ ...prev, ...updates }));
+    showToast('AI Match mezonlari saqlandi!');
+  };
+
+  const updateSharingPermissions = (updates: Partial<SharingPermissions>) => {
+    setSharingPermissions((prev) => ({ ...prev, ...updates }));
+    showToast('Hamroh bilan ulashish ruxsatlari yangilandi!');
+  };
+
+  // --- GOAL POSTS & COMMUNITY ---
+  const myUid = user.uid || user.id;
+  const matchesCurrentUser = (id?: string) =>
+    Boolean(id && (id === user.id || (user.uid && id === user.uid)));
+  const isUserPostAuthor = (post: GoalPost) => matchesCurrentUser(post.authorId);
+  const isUserPostMember = (post: GoalPost) =>
+    isUserPostAuthor(post) || (post.memberIds || []).some((id) => matchesCurrentUser(id));
+  const hasUserPendingGoalRequest = (post: GoalPost) =>
+    (post.pendingRequests || []).some((r) => matchesCurrentUser(r.userId));
+
+  const addGoalPost = (postData: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>) => {
+    const newPostId = `gp-${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const roomId = getGoalGroupThreadId(newPostId);
+    const ownerMember: GoalPostMember = {
+      id: myUid,
+      name: user.name || 'Member',
+      avatar: user.avatar,
+      role: 'owner',
+      joinedAt: nowIso,
+    };
+    const newPost: GoalPost = {
+      ...postData,
+      id: newPostId,
+      authorId: myUid,
+      authorName: user.name || 'Member',
+      authorAge: user.age || 20,
+      authorAvatar: user.avatar,
+      authorTitle: user.customTitle,
+      authorIsPro: user.isPro,
+      boosted: user.isPro,
+      memberIds: [myUid],
+      pendingRequests: [],
+      members: [ownerMember],
+      groupThreadId: roomId,
+      likedByIds: [myUid],
+      comments: [],
+      createdAt: nowIso,
+    };
+    setGoalPosts((prev) => [newPost, ...prev]);
+    upsertGoalPostLive(newPost).catch(() => syncGoalPostToFirestore(newPost));
+
+    // Seed an initial Telegram-style group chat system message
+    const sysMsg: ThreadMessage = {
+      id: `sys-open-${Date.now()}`,
+      authorId: 'system',
+      authorName: 'Grow Mate',
+      text: `🎯 «${newPost.title}» guruh chati ochildi!`,
+      isSystem: true,
+      createdAt: nowIso,
+      read: true,
+    };
+    setThreadMessages((prev) => ({
+      ...prev,
+      [roomId]: [sysMsg],
+    }));
+    sendChatMessageLive(roomId, sysMsg).catch(() => {});
+
+    // Also add to personal/shared goals tracker
+    const newGoal: Goal = {
+      id: `g-${Date.now()}`,
+      title: postData.title,
+      icon: '🎯',
+      completedSessions: 0,
+      totalSessions: postData.durationDays,
+      progress: 0,
+      category: postData.categoryId,
+      period: 'weekly',
+      isShared: true,
+      milestones: [
+        { id: `ms-${Date.now()}-1`, title: 'Hamroh va jamoa yig‘ish', completed: true },
+        { id: `ms-${Date.now()}-2`, title: 'Birinchi 7 kunlik sprint', completed: false },
+      ],
+    };
+    setGoals((prev) => [newGoal, ...prev]);
+    track(AnalyticsEvent.FirstGoalCreated, { title: newPost.title });
+    track(AnalyticsEvent.FirstSharedGoalCreated, { title: newPost.title });
+    triggerConfetti();
+    showToast(
+      t(
+        "Maqsadingiz e'lon qilindi! Ro'yxatga qo'shildi 🚀",
+        'Цель опубликована и добавлена в список! 🚀',
+        'Goal published to the Matching feed! 🚀'
+      )
+    );
+    setCurrentScreen('discover');
+  };
+
+  const updateGoalPost = (id: string, updates: Partial<GoalPost>) => {
+    setGoalPosts((prev) =>
+      prev.map((gp) => {
+        if (gp.id !== id) return gp;
+        const updated = { ...gp, ...updates };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+    setEditingGoalPost(null);
+    showToast(
+      t("Maqsad e'loni yangilandi! ✅", 'Объявление обновлено! ✅', 'Goal post updated! ✅')
+    );
+    setCurrentScreen('discover');
+  };
+
+  const deleteGoalPost = (id: string) => {
+    const deletedPost = goalPosts.find((gp) => gp.id === id);
+    setGoalPosts((prev) => prev.filter((gp) => gp.id !== id));
+    setSavedPostIds((prev) => prev.filter((pid) => pid !== id));
+    removeGoalPostLive(id).catch(() => deleteGoalPostFromFirestore(id));
+    showToast(
+      t("Maqsad e'loni o'chirildi", 'Объявление удалено', 'Goal post deleted'),
+      deletedPost
+        ? () => {
+            setGoalPosts((prev) => [deletedPost, ...prev]);
+            upsertGoalPostLive(deletedPost).catch(() => syncGoalPostToFirestore(deletedPost));
+          }
+        : undefined
+    );
+    closeModal();
+  };
+
+  const cancelGoalJoinRequest = (postId: string) => {
+    setGoalPosts((prev) =>
+      prev.map((post) => {
+        if (post.id !== postId) return post;
+        const updated: GoalPost = {
+          ...post,
+          pendingRequests: (post.pendingRequests || []).filter((r) => !matchesCurrentUser(r.userId)),
+        };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+    showToast(
+      t("Qo'shilish so'rovi bekor qilindi", 'Запрос на вступление отменен', 'Join request cancelled')
+    );
+  };
+
+  const openGoalGroupChat = (postId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post || !isUserPostMember(post)) {
+      showToast(
+        t(
+          "Guruh chatiga kirish uchun avval muallif so'rovingizni tasdiqlashi kerak 🔒",
+          'Доступ к чату откроется после одобрения автора 🔒',
+          'Group chat unlocks once the author approves your request 🔒'
+        )
+      );
+      return;
+    }
+    const roomId = getGoalGroupThreadId(postId);
+    setActiveThreadId(roomId);
+    closeModal();
+    setCurrentScreen('chat');
+  };
+
+  const requestJoinGoalPost = (postId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post) return;
+    if (isUserPostMember(post)) {
+      openGoalGroupChat(postId);
+      return;
+    }
+    if (hasUserPendingGoalRequest(post)) {
+      showToast(t("So'rov allaqachon yuborilgan ⏳", 'Запрос уже отправлен ⏳', 'Request already pending ⏳'));
+      return;
+    }
+    if ((post.memberIds?.length || 1) >= post.peopleNeeded) {
+      showToast(t("Bu e'londa joylar to'lgan", 'Места уже заполнены', 'This goal group is full'));
+      return;
+    }
+    const newReq: GoalJoinRequest = {
+      userId: myUid,
+      userName: user.name || 'Member',
+      userAvatar: user.avatar,
+      userAge: user.age || 20,
+      userLocation: user.location || 'Toshkent',
+      createdAt: new Date().toISOString(),
+    };
+    setGoalPosts((prev) =>
+      prev.map((gp) => {
+        if (gp.id !== postId) return gp;
+        const updated: GoalPost = {
+          ...gp,
+          pendingRequests: [...(gp.pendingRequests || []).filter((r) => !matchesCurrentUser(r.userId)), newReq],
+        };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+    track(AnalyticsEvent.ConnectionRequestSent, { postId });
+    showToast(
+      t(
+        "Qo'shilish so'rovi muallifga yuborildi! 📤",
+        'Запрос отправлен автору! 📤',
+        'Join request sent to author! 📤'
+      ),
+      () => cancelGoalJoinRequest(postId)
+    );
+  };
+
+  const acceptGoalJoinRequest = (postId: string, requesterId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post || !isUserPostAuthor(post)) return;
+    const req = (post.pendingRequests || []).find((r) => r.userId === requesterId);
+    if ((post.memberIds?.length || 1) >= post.peopleNeeded) {
+      showToast(t("Guruhda joylar to'lgan", 'Места в группе заполнены', 'Group capacity is reached'));
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const roomId = getGoalGroupThreadId(postId);
+    const nextMemberIds = Array.from(new Set([...(post.memberIds || [post.authorId]), post.authorId, requesterId]));
+    const existingMembers: GoalPostMember[] = post.members ? [...post.members] : [];
+    if (!existingMembers.some((m) => m.id === post.authorId)) {
+      existingMembers.unshift({
+        id: post.authorId,
+        name: post.authorName || user.name || 'Owner',
+        avatar: post.authorAvatar || user.avatar,
+        role: 'owner',
+        joinedAt: post.createdAt || nowIso,
+      });
+    }
+    if (!existingMembers.some((m) => m.id === requesterId)) {
+      existingMembers.push({
+        id: requesterId,
+        name: req?.userName || 'Member',
+        avatar: req?.userAvatar,
+        role: 'member',
+        joinedAt: nowIso,
+      });
+    }
+
+    setGoalPosts((prev) =>
+      prev.map((gp) => {
+        if (gp.id !== postId) return gp;
+        const updated: GoalPost = {
+          ...gp,
+          memberIds: nextMemberIds,
+          pendingRequests: (gp.pendingRequests || []).filter((r) => r.userId !== requesterId),
+          members: existingMembers,
+          groupThreadId: roomId,
+        };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+
+    const sysMsg: ThreadMessage = {
+      id: `sys-join-${Date.now()}`,
+      authorId: 'system',
+      authorName: 'Grow Mate',
+      text: `🎉 ${req?.userName || "Yangi a'zo"} guruhga qo'shildi!`,
+      isSystem: true,
+      createdAt: nowIso,
+      read: true,
+    };
+    setThreadMessages((prev) => {
+      const next = [...(prev[roomId] || []), sysMsg];
+      return { ...prev, [roomId]: next };
+    });
+    sendChatMessageLive(roomId, sysMsg).catch(() => {});
+
+    triggerConfetti();
+    showToast(
+      t(
+        `${req?.userName || "A'zo"} qabul qilindi va guruh chatiga qo'shildi! 💬`,
+        `${req?.userName || 'Участник'} принят в групповой чат! 💬`,
+        `${req?.userName || 'Member'} accepted into the group chat! 💬`
+      )
+    );
+  };
+
+  const rejectGoalJoinRequest = (postId: string, requesterId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post || !isUserPostAuthor(post)) return;
+    setGoalPosts((prev) =>
+      prev.map((gp) => {
+        if (gp.id !== postId) return gp;
+        const updated: GoalPost = {
+          ...gp,
+          pendingRequests: (gp.pendingRequests || []).filter((r) => r.userId !== requesterId),
+        };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+    showToast(t("So'rov rad etildi", 'Запрос отклонен', 'Request declined'));
+  };
+
+  const leaveGoalPost = (postId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post || isUserPostAuthor(post)) return;
+    const nowIso = new Date().toISOString();
+    const roomId = getGoalGroupThreadId(postId);
+
+    setGoalPosts((prev) =>
+      prev.map((gp) => {
+        if (gp.id !== postId) return gp;
+        const updated: GoalPost = {
+          ...gp,
+          memberIds: (gp.memberIds || []).filter((id) => !matchesCurrentUser(id)),
+          members: (gp.members || []).filter((m) => !matchesCurrentUser(m.id)),
+        };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+
+    const sysMsg: ThreadMessage = {
+      id: `sys-leave-${Date.now()}`,
+      authorId: 'system',
+      authorName: 'Grow Mate',
+      text: `👋 ${user.name || "A'zo"} guruhdan chiqdi`,
+      isSystem: true,
+      createdAt: nowIso,
+      read: true,
+    };
+    setThreadMessages((prev) => ({
+      ...prev,
+      [roomId]: [...(prev[roomId] || []), sysMsg],
+    }));
+    sendChatMessageLive(roomId, sysMsg).catch(() => {});
+
+    if (activeThreadId === roomId) {
+      setActiveThreadId('');
+    }
+    showToast(`«${post.title}» guruhidan chiqdingiz.`);
+  };
+
+  const toggleJoinGoalPost = (postId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post) return;
+    if (isUserPostAuthor(post)) {
+      openGoalGroupChat(postId);
+    } else if (isUserPostMember(post)) {
+      leaveGoalPost(postId);
+    } else if (hasUserPendingGoalRequest(post)) {
+      cancelGoalJoinRequest(postId);
+    } else {
+      requestJoinGoalPost(postId);
+    }
+  };
+
+  const toggleLikeGoalPost = (postId: string) => {
+    setGoalPosts((prev) =>
+      prev.map((post) => {
+        if (post.id !== postId) return post;
+        const liked = post.likedByIds || [];
+        const hasLiked = liked.includes(user.id);
+        const updated = {
+          ...post,
+          likedByIds: hasLiked ? liked.filter((id) => id !== user.id) : [...liked, user.id],
+        };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
       })
     );
   };
 
+  const addGoalPostComment = (postId: string, text: string, parentId?: string) => {
+    if (!text.trim()) return;
+    const newComment = {
+      id: `cm-${Date.now()}`,
+      authorId: user.id,
+      authorName: user.name,
+      text: text.trim(),
+      createdAt: new Date().toISOString(),
+      parentId,
+    };
+    setGoalPosts((prev) =>
+      prev.map((post) => {
+        if (post.id !== postId) return post;
+        const updated = { ...post, comments: [...(post.comments || []), newComment] };
+        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        return updated;
+      })
+    );
+    showToast('Izoh qoldirildi 💬');
+  };
+
+  const shareGoalPost = (postId: string) => {
+    const post = goalPosts.find((p) => p.id === postId);
+    if (!post) return;
+    const shareUrl = `${window.location.origin}/?goal=${post.id}`;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(`${post.title} — ${shareUrl}`).catch(() => {});
+    }
+    showToast(`"${post.title}" havolasi nusxalandi! 🔗`);
+  };
+
+  const toggleSaveGoalPost = (postId: string) => {
+    setSavedPostIds((prev) => {
+      const exists = prev.includes(postId);
+      showToast(exists ? 'Saqlanganlardan olib tashlandi' : "Saqlanganlarga qo'shildi 🔖");
+      return exists ? prev.filter((id) => id !== postId) : [postId, ...prev];
+    });
+  };
+
+  // --- TEAMS & GROUPS ---
+  const toggleJoinTeam = (teamId: string) => {
+    const team = teams.find((t) => t.id === teamId);
+    const isJoined = joinedTeamIds.includes(teamId);
+
+    setJoinedTeamIds((prev) =>
+      isJoined ? prev.filter((id) => id !== teamId) : [...prev, teamId]
+    );
+
+    setTeams((prev) =>
+      prev.map((t) => {
+        if (t.id !== teamId) return t;
+        const members = isJoined
+          ? t.memberIds.filter((id) => id !== user.id)
+          : t.memberIds.includes(user.id)
+          ? t.memberIds
+          : [...t.memberIds, user.id];
+        const updatedTeam = {
+          ...t,
+          memberIds: members,
+          invitedUserIds: (t.invitedUserIds || []).filter((id) => id !== user.id),
+        };
+        upsertTeamLive(updatedTeam).catch(() => syncTeamToFirestore(updatedTeam));
+        return updatedTeam;
+      })
+    );
+
+    if (!isJoined) {
+      track(AnalyticsEvent.FirstTeamJoined, { teamId });
+      triggerConfetti();
+      showToast(`${team?.name || 'Jamoa'}ga muvaffaqiyatli qo'shildingiz! 🎉`);
+    } else {
+      showToast(`${team?.name || 'Jamoa'}dan chiqdingiz`);
+    }
+  };
+
+  const createTeam = ({
+    name,
+    goal,
+    categoryId,
+    format,
+    location,
+    capacity,
+  }: {
+    name: string;
+    goal: string;
+    categoryId: string;
+    format: 'online' | 'offline' | 'hybrid';
+    location: string;
+    capacity: number;
+  }) => {
+    const newTeam: Team = {
+      id: `team-${Date.now()}`,
+      name,
+      emoji: '🚀',
+      categoryId,
+      goal,
+      description: goal,
+      memberIds: [user.id],
+      ownerId: user.id,
+      memberRoles: { [user.id]: 'owner' },
+      invitedUserIds: [],
+      teamTasks: [
+        {
+          id: `tt-${Date.now()}`,
+          title: 'Jamoa maqsadi va kunlik vaqtni tasdiqlash',
+          assignedToId: user.id,
+          completed: false,
+        },
+      ],
+      capacity,
+      format,
+      location,
+      matchScore: 98,
+      reasons: ['sameGoal', 'nearby'],
+      teamStreak: 1,
+      weeklyProgress: 100,
+      challengeTitle: 'Birinchi haftalik sprint (1/7)',
+      nextSession: { dayOffset: 0, time: '20:00' },
+    };
+    setTeams((prev) => [newTeam, ...prev]);
+    syncTeamToFirestore(newTeam);
+    setJoinedTeamIds((prev) => [newTeam.id, ...prev]);
+    setSelectedTeamId(newTeam.id);
+    setThreadMessages((prev) => ({
+      ...prev,
+      [newTeam.id]: [
+        {
+          id: `tm-${Date.now()}`,
+          authorId: user.id,
+          text: `🎉 "${name}" jamoasiga xush kelibsiz! Maqsadimiz: ${goal}`,
+          createdAt: new Date().toISOString(),
+          read: true,
+        },
+      ],
+    }));
+    track(AnalyticsEvent.FirstTeamJoined, { teamId: newTeam.id });
+    triggerConfetti();
+    showToast(`"${name}" jamoasi yaratildi!`);
+    closeModal();
+  };
+
+  const updateTeam = (teamId: string, updates: Partial<Team>) => {
+    setTeams((prev) =>
+      prev.map((tm) => {
+        if (tm.id !== teamId) return tm;
+        const updated = { ...tm, ...updates };
+        syncTeamToFirestore(updated);
+        return updated;
+      })
+    );
+    showToast('Jamoa ma’lumotlari yangilandi!');
+    closeModal();
+  };
+
+  const deleteTeam = (teamId: string) => {
+    const team = teams.find((tm) => tm.id === teamId);
+    if (team?.ownerId && team.ownerId !== user.id) {
+      showToast('Faqat jamoa asoschisi jamoani o‘chira oladi');
+      return;
+    }
+    const remaining = teams.filter((tm) => tm.id !== teamId);
+    setTeams(remaining);
+    setJoinedTeamIds((prev) => prev.filter((id) => id !== teamId));
+    deleteTeamFromFirestore(teamId);
+    if (selectedTeamId === teamId && remaining[0]) {
+      setSelectedTeamId(remaining[0].id);
+    }
+    showToast(
+      t("Jamoa o'chirildi", 'Клуб удален', 'Club deleted'),
+      team
+        ? () => {
+            setTeams((prev) => [team, ...prev]);
+            setJoinedTeamIds((prev) => [team.id, ...prev]);
+            syncTeamToFirestore(team);
+          }
+        : undefined
+    );
+    closeModal();
+  };
+
+  const inviteTeamMember = (teamId: string, personId: string) => {
+    const person = people.find((p) => p.id === personId);
+    setTeams((prev) =>
+      prev.map((t) => {
+        if (t.id !== teamId) return t;
+        if (t.memberIds.includes(personId)) return t;
+        return {
+          ...t,
+          memberIds: [...t.memberIds, personId],
+          memberRoles: { ...(t.memberRoles || {}), [personId]: 'member' },
+        };
+      })
+    );
+    showToast(`${person?.name || 'Hamroh'} jamoaga qo'shildi! 🤝`);
+  };
+
+  const acceptTeamInvitation = (teamId: string) => {
+    toggleJoinTeam(teamId);
+  };
+
+  const rejectTeamInvitation = (teamId: string) => {
+    setTeams((prev) =>
+      prev.map((t) =>
+        t.id === teamId
+          ? { ...t, invitedUserIds: (t.invitedUserIds || []).filter((id) => id !== user.id) }
+          : t
+      )
+    );
+    showToast('Jamoa taklifi rad etildi');
+  };
+
+  const removeTeamMember = (teamId: string, memberId: string) => {
+    setTeams((prev) =>
+      prev.map((t) =>
+        t.id === teamId
+          ? { ...t, memberIds: t.memberIds.filter((id) => id !== memberId) }
+          : t
+      )
+    );
+    showToast("A'zo jamoadan chiqarildi");
+  };
+
+  const changeTeamMemberRole = (
+    teamId: string,
+    memberId: string,
+    role: 'owner' | 'admin' | 'member'
+  ) => {
+    setTeams((prev) =>
+      prev.map((t) =>
+        t.id === teamId
+          ? { ...t, memberRoles: { ...(t.memberRoles || {}), [memberId]: role } }
+          : t
+      )
+    );
+    showToast(`A'zo roli "${role}" etib belgilandi`);
+  };
+
+  const addTeamTask = (teamId: string, title: string, assignedToId: string) => {
+    if (!title.trim()) return;
+    setTeams((prev) =>
+      prev.map((t) =>
+        t.id === teamId
+          ? {
+              ...t,
+              teamTasks: [
+                ...(t.teamTasks || []),
+                {
+                  id: `tt-${Date.now()}`,
+                  title: title.trim(),
+                  assignedToId,
+                  completed: false,
+                },
+              ],
+            }
+          : t
+      )
+    );
+    showToast("Jamoa vazifasi qo'shildi! ✅");
+  };
+
+  const toggleTeamTask = (teamId: string, taskId: string) => {
+    setTeams((prev) =>
+      prev.map((t) => {
+        if (t.id !== teamId) return t;
+        const updatedTasks = (t.teamTasks || []).map((task) =>
+          task.id === taskId ? { ...task, completed: !task.completed } : task
+        );
+        const completedCount = updatedTasks.filter((tk) => tk.completed).length;
+        const progress =
+          updatedTasks.length > 0
+            ? Math.round((completedCount / updatedTasks.length) * 100)
+            : t.weeklyProgress || 85;
+        return {
+          ...t,
+          teamTasks: updatedTasks,
+          weeklyProgress: progress,
+        };
+      })
+    );
+  };
+
+  const completeTeamChallengeStep = (teamId: string) => {
+    setTeams((prev) =>
+      prev.map((t) =>
+        t.id === teamId
+          ? {
+              ...t,
+              teamStreak: t.teamStreak + 1,
+              weeklyProgress: Math.min(100, (t.weeklyProgress || 80) + 5),
+            }
+          : t
+      )
+    );
+    setUser((u) => ({ ...u, xp: u.xp + 40 }));
+    triggerConfetti();
+    showToast('Jamoa Challenge kunlik qadami bajarildi! +40 XP 🏆');
+  };
+
+  // --- CHAT & MESSAGING (Real-Time Cloud Firestore Canonical DM Rooms) ---
+  const sendThreadMessage = (threadId: string, text: string, attachmentName?: string) => {
+    if (!text.trim() && !attachmentName) return;
+    const myUid = user.uid || user.id;
+    const canonicalRoomId = getDirectThreadId(myUid, threadId);
+    const msg: ThreadMessage = {
+      id: `tm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorId: myUid,
+      authorName: user.name || 'Member',
+      authorAvatar: user.avatar,
+      text: text.trim() || `📎 Attachment: ${attachmentName}`,
+      attachmentName,
+      createdAt: new Date().toISOString(),
+      read: true,
+    };
+    setThreadMessages((prev) => {
+      const nextThread = [...(prev[threadId] || []), msg];
+      sendChatMessageLive(canonicalRoomId, msg).catch(() => {
+        syncThreadMessagesToFirestore(canonicalRoomId, nextThread);
+      });
+      return {
+        ...prev,
+        [threadId]: nextThread,
+        [canonicalRoomId]: nextThread,
+      };
+    });
+  };
+
+  const deleteThreadMessage = (threadId: string, messageId: string) => {
+    const myUid = user.uid || user.id;
+    const canonicalRoomId = getDirectThreadId(myUid, threadId);
+    deleteChatMessageLive(canonicalRoomId, messageId).catch(() => {});
+    setThreadMessages((prev) => ({
+      ...prev,
+      [threadId]: (prev[threadId] || []).filter((m) => m.id !== messageId),
+      [canonicalRoomId]: (prev[canonicalRoomId] || []).filter((m) => m.id !== messageId),
+    }));
+    showToast("Xabar o'chirildi");
+  };
+
+  const markThreadRead = (threadId: string) => {
+    setThreadMessages((prev) => ({
+      ...prev,
+      [threadId]: (prev[threadId] || []).map((m) => ({ ...m, read: true })),
+    }));
+  };
+
+  const toggleMuteThread = (threadId: string) => {
+    setMutedThreadIds((prev) => {
+      const muted = prev.includes(threadId);
+      showToast(muted ? 'Suhbat ovozi yoqildi 🔔' : 'Suhbat ovozi o‘chirildi 🔕');
+      return muted ? prev.filter((id) => id !== threadId) : [...prev, threadId];
+    });
+  };
+
+  const toggleInterest = (interestId: string) => {
+    setInterests((prev) =>
+      prev.includes(interestId) ? prev.filter((i) => i !== interestId) : [...prev, interestId]
+    );
+  };
+
+  const checkInToday = () => {
+    if (checkedInToday) {
+      showToast('Bugungi streak allaqachon belgilangan! 🔥');
+      return;
+    }
+    setCheckedInToday(true);
+    const nextStreak = user.streak + 1;
+    setUser((prev) => ({
+      ...prev,
+      streak: nextStreak,
+      consistencyDays: prev.consistencyDays + 1,
+      xp: prev.xp + 50,
+    }));
+    if (nextStreak >= 8) {
+      setBadges((prev) =>
+        prev.map((b) =>
+          b.id === 'b-6' ? { ...b, isUnlocked: true, unlockedAt: 'Bugun' } : b
+        )
+      );
+    }
+    triggerConfetti();
+    showToast(`Ajoyib! Kunlik streak: ${nextStreak} kun 🔥 (+50 XP)`);
+  };
+
+  // --- AI GOAL PLANNER ---
+  const updateAIPlanSchedule = (slot: 'Morning' | 'Evening' | 'Flexible') => {
+    const slotTimes =
+      slot === 'Evening'
+        ? ['07:00 PM', '08:00 PM', '09:00 PM']
+        : slot === 'Flexible'
+        ? ['10:00 AM', '03:00 PM', '08:30 PM']
+        : ['08:30 AM', '10:30 AM', '08:00 PM'];
+
+    setActiveAIPlan((prev) => ({
+      ...prev,
+      scheduleSlot: slot,
+      routines: prev.routines.map((r, i) => ({
+        ...r,
+        time: slotTimes[i % slotTimes.length],
+      })),
+    }));
+    showToast(
+      `AI Reja vaqti "${
+        slot === 'Morning' ? 'Ertalab' : slot === 'Evening' ? 'Kechqurun' : 'Moslashuvchan'
+      }" rejimiga moslandi ⏰`
+    );
+  };
+
+  const toggleAIPlanPause = () => {
+    setActiveAIPlan((prev) => {
+      const nextPaused = !prev.paused;
+      showToast(nextPaused ? "AI Reja vaqtincha to'xtatildi ⏸" : 'AI Reja faollashtirildi ▶️');
+      return { ...prev, paused: nextPaused };
+    });
+  };
+
+  const updateAIRoutineItem = (routineId: string, updates: Partial<AIPlanRoutineItem>) => {
+    setActiveAIPlan((prev) => ({
+      ...prev,
+      routines: prev.routines.map((r) => (r.id === routineId ? { ...r, ...updates } : r)),
+    }));
+    showToast('AI Reja qadami yangilandi');
+  };
+
+  const deleteAIRoutineItem = (routineId: string) => {
+    const deletedRoutine = activeAIPlan.routines.find((r) => r.id === routineId);
+    setActiveAIPlan((prev) => ({
+      ...prev,
+      routines: prev.routines.filter((r) => r.id !== routineId),
+    }));
+    showToast(
+      t("AI qadam o'chirildi", 'Шаг ИИ-плана удален', 'AI milestone deleted'),
+      deletedRoutine
+        ? () => {
+            setActiveAIPlan((prev) => ({
+              ...prev,
+              routines: [...prev.routines, deletedRoutine],
+            }));
+          }
+        : undefined
+    );
+  };
+
+  const toggleAIRoutineComplete = (routineId: string) => {
+    const targetRoutine = activeAIPlan.routines.find((r) => r.id === routineId);
+    const nextCompletedState = targetRoutine ? !targetRoutine.completed : true;
+    const routineCategory: AIPlanRoutineItem['category'] =
+      targetRoutine?.category || 'study';
+
+    setActiveAIPlan((prev) => ({
+      ...prev,
+      routines: prev.routines.map((r) =>
+        r.id === routineId ? { ...r, completed: nextCompletedState } : r
+      ),
+    }));
+
+    // Synchronize XP & Goal Progress (Single Source of Truth)
+    const xpDelta = nextCompletedState ? 25 : -25;
+    setUser((u) => {
+      const nextXp = Math.max(0, u.xp + xpDelta);
+      const nextLevel = nextXp >= u.nextLevelXp ? u.level + 1 : u.level;
+      return { ...u, xp: nextXp, level: nextLevel };
+    });
+
+    const targetGoalId =
+      routineCategory === 'fitness'
+        ? 'g-2'
+        : routineCategory === 'growth'
+        ? 'g-3'
+        : 'g-1';
+    const sessionDelta = nextCompletedState ? 1 : -1;
+    setGoals((prevGoals) =>
+      prevGoals.map((g) => {
+        if (g.id !== targetGoalId) return g;
+        const nextSessions = Math.max(
+          0,
+          Math.min(g.totalSessions, g.completedSessions + sessionDelta)
+        );
+        const nextProgress = Math.round((nextSessions / Math.max(1, g.totalSessions)) * 100);
+        return {
+          ...g,
+          completedSessions: nextSessions,
+          progress: nextProgress,
+        };
+      })
+    );
+
+    if (nextCompletedState) {
+      showToast('Milestone completed! Stats & XP updated • +25 XP');
+    } else {
+      showToast('Milestone marked as pending');
+    }
+  };
+
+  const saveAIPlanToGoals = (plan: AIGeneratedPlan) => {
+    const newGoal: Goal = {
+      id: `g-ai-${Date.now()}`,
+      title: plan.goalTitle,
+      icon: '✨',
+      completedSessions: plan.routines.filter((r) => r.completed).length,
+      totalSessions: plan.durationWeeks * 7,
+      progress: Math.round(
+        (plan.routines.filter((r) => r.completed).length / Math.max(1, plan.routines.length)) * 100
+      ),
+      category: "Ta'lim",
+      period: 'weekly',
+      isShared: true,
+      milestones: plan.routines.map((r) => ({
+        id: `ms-${r.id}`,
+        title: `${r.title} (${r.duration})`,
+        completed: Boolean(r.completed),
+      })),
+    };
+    setGoals((prev) => [newGoal, ...prev]);
+    track(AnalyticsEvent.FirstAiPlanGenerated, { goalTitle: plan.goalTitle });
+    triggerConfetti();
+    showToast("AI Reja Maqsadlar ro'yxatiga saqlandi! 🎯");
+  };
+
+  const confirmAIPlanToTasks = (plan: AIGeneratedPlan) => {
+    const newTasks: Task[] = plan.routines.map((r, index) => ({
+      id: `ai-task-${Date.now()}-${index}`,
+      title: r.title,
+      duration: r.duration,
+      time: r.time,
+      priority: 'high',
+      completed: Boolean(r.completed),
+      date: selectedDate,
+      category: r.category,
+      isSharedWithPartner: true,
+    }));
+    setTasks((prev) => [...newTasks, ...prev]);
+    track(AnalyticsEvent.FirstAiPlanGenerated, { goalTitle: plan.goalTitle });
+    triggerConfetti();
+    showToast("AI reja bugungi vazifalarga qo'shildi! ✅");
+    setCurrentScreen('home');
+  };
+
+  // --- TODAY'S PROGRESS ---
+  const todayTasks = tasks.filter((t) => t.date === selectedDate || t.date === '2026-11-01');
+  const completedToday = todayTasks.filter((t) => t.completed).length;
+  const totalToday = todayTasks.length || 1;
+  const todayPercentage = Math.round((completedToday / totalToday) * 100);
+
+  const todayProgress = {
+    completed: completedToday,
+    total: todayTasks.length,
+    percentage: todayPercentage,
+  };
+
+  const updateUser = (updates: Partial<UserProfile>) => {
+    setUser((prev) => ({ ...prev, ...updates }));
+    showToast('Profil yangilandi!');
+  };
+
+  // --- DAILY TASKS (Single Source of Truth: Synchronizes Tasks, Goals, XP & Analytics) ---
+  const applyXpDelta = (u: UserProfile, delta: number): UserProfile => {
+    const nextXp = Math.max(0, (u.xp || 0) + delta);
+    const nextLevel = Math.floor(nextXp / 100) + 1;
+    const nextLevelXp = nextLevel * 100;
+    return { ...u, xp: nextXp, level: nextLevel, nextLevelXp };
+  };
+
+  const toggleTask = (id: string) => {
+    const targetTask = tasks.find((tk) => tk.id === id);
+    if (!targetTask) return;
+
+    const xpReward = user.isPro ? 50 : 25;
+    const nextState = !targetTask.completed;
+    const xpDelta = nextState ? xpReward : -xpReward;
+    const sessionDelta = nextState ? 1 : -1;
+    const targetGoalId =
+      targetTask.category === 'fitness'
+        ? 'g-2'
+        : targetTask.category === 'growth'
+        ? 'g-3'
+        : 'g-1';
+
+    setTasks((prev) =>
+      prev.map((tk) => (tk.id === id ? { ...tk, completed: nextState } : tk))
+    );
+
+    setUser((u) => applyXpDelta(u, xpDelta));
+
+    setGoals((prevGoals) => {
+      if (prevGoals.length === 0) return prevGoals;
+      const targetIdx = prevGoals.findIndex((g) => g.id === targetGoalId);
+      const idxToUpdate = targetIdx !== -1 ? targetIdx : 0;
+      return prevGoals.map((g, i) => {
+        if (i !== idxToUpdate) return g;
+        const nextSessions = Math.max(
+          0,
+          Math.min(g.totalSessions, g.completedSessions + sessionDelta)
+        );
+        const nextProgress = Math.round(
+          (nextSessions / Math.max(1, g.totalSessions)) * 100
+        );
+        return {
+          ...g,
+          completedSessions: nextSessions,
+          progress: nextProgress,
+        };
+      });
+    });
+
+    setWeeklyAnalytics((wa) =>
+      wa.map((dayItem, idx) =>
+        idx === wa.length - 1
+          ? {
+              ...dayItem,
+              tasksCompleted: Math.max(0, dayItem.tasksCompleted + sessionDelta),
+              focusHours: Number(
+                Math.max(0, dayItem.focusHours + sessionDelta * 0.5).toFixed(1)
+              ),
+              score: Math.min(100, Math.max(0, dayItem.score + sessionDelta * 3)),
+            }
+          : dayItem
+      )
+    );
+
+    if (nextState) {
+      track(AnalyticsEvent.FirstTaskCompleted, { taskId: id });
+      triggerConfetti();
+      showToast(
+        t(
+          `Vazifa bajarildi! +${xpReward} XP${user.isPro ? ' (2x PRO Bonus)' : ''}`,
+          `Задача выполнена! +${xpReward} XP${user.isPro ? ' (2x PRO Бонус)' : ''}`,
+          `Task completed! +${xpReward} XP${user.isPro ? ' (2x PRO Bonus)' : ''}`
+        ),
+        () => toggleTask(id)
+      );
+    } else {
+      showToast(
+        t('Vazifa qayta ochildi', 'Задача возвращена', 'Task marked as pending'),
+        () => toggleTask(id)
+      );
+    }
+  };
+
+  const startTask = (id: string) => {
+    const target = tasks.find((tk) => tk.id === id);
+    setTasks((prev) =>
+      prev.map((tk) => (tk.id === id ? { ...tk, started: true } : tk))
+    );
+    if (target) {
+      openModal('focus-timer', target);
+    } else {
+      showToast('Fokus taymer boshlandi ⏱');
+    }
+  };
+
+  const buyXpShopItem = (
+    itemId: 'streak_freeze' | 'post_boost' | 'ai_credits' | 'profile_title' | 'pro_3days'
+  ) => {
+    const prices: Record<typeof itemId, number> = {
+      streak_freeze: 100,
+      ai_credits: 150,
+      post_boost: 250,
+      profile_title: 400,
+      pro_3days: 1200,
+    };
+    const cost = prices[itemId];
+
+    if (user.xp < cost) {
+      showToast(
+        t(
+          `⚡ XP yetarli emas! Sizda ${user.xp} XP bor, bu uchun ${cost} XP kerak (vazifalar bajaring).`,
+          `⚡ Недостаточно XP! У вас ${user.xp} XP, нужно ${cost} XP.`,
+          `⚡ Not enough XP! You have ${user.xp} XP, need ${cost} XP.`
+        )
+      );
+      return;
+    }
+
+    setUser((u) => ({ ...u, xp: Math.max(0, u.xp - cost) }));
+
+    if (itemId === 'streak_freeze') {
+      setStreakFreezes((prev) => {
+        const next = prev + 1;
+        localStorage.setItem(`${STORAGE_KEY}_streakFreezes`, JSON.stringify(next));
+        return next;
+      });
+      triggerConfetti();
+      showToast(
+        t(
+          '❄️ +1 Streak Freeze sotib olindi! Streak himoyalangan.',
+          '❄️ +1 Заморозка стрика куплена!',
+          '❄️ +1 Streak Freeze purchased!'
+        )
+      );
+    } else if (itemId === 'post_boost') {
+      if (goalPosts.length === 0) {
+        showToast(
+          t(
+            '🚀 Boost saqlandi! Endi yangi maqsad e’lon qilsangiz, u avtomatik ⚡ TOPda chiqadi.',
+            '🚀 Буст активирован для вашей следующей цели!',
+            '🚀 Boost activated! Create a goal post to pin it to TOP.'
+          )
+        );
+      } else {
+        setGoalPosts((prev) =>
+          prev.map((gp, idx) => {
+            if (gp.authorId === user.id || idx === 0) {
+              const boostedPost = { ...gp, boosted: true };
+              syncGoalPostToFirestore(boostedPost);
+              return boostedPost;
+            }
+            return gp;
+          })
+        );
+        triggerConfetti();
+        showToast(
+          t(
+            "🚀 Maqsad e'loningiz ⚡ TOP 1-o'ringa chiqarildi!",
+            '🚀 Ваша цель поднята в ⚡ ТОП списка!',
+            '🚀 Your goal post is now pinned to ⚡ TOP!'
+          )
+        );
+      }
+    } else if (itemId === 'ai_credits') {
+      setAiBonusCredits((prev) => {
+        const next = prev + 3;
+        localStorage.setItem(`${STORAGE_KEY}_aiBonusCredits`, JSON.stringify(next));
+        return next;
+      });
+      triggerConfetti();
+      showToast(
+        t(
+          '🤖 +3 ta Qo‘shimcha AI Reja limiti ochildi!',
+          '🤖 Открыто +3 дополнительных ИИ-плана!',
+          '🤖 +3 Bonus AI Growth Plans unlocked!'
+        )
+      );
+    } else if (itemId === 'profile_title') {
+      const titles = ['🔥 Intizomli', '🎯 Top Achiever', '⚡ Legend'];
+      const currentIdx = titles.indexOf(user.customTitle || '');
+      const nextTitle = titles[(currentIdx + 1) % titles.length];
+      setUser((u) => ({ ...u, customTitle: nextTitle }));
+      setGoalPosts((prev) =>
+        prev.map((gp) =>
+          gp.authorId === user.id ? { ...gp, authorTitle: nextTitle } : gp
+        )
+      );
+      triggerConfetti();
+      showToast(
+        t(
+          `🎖️ "${nextTitle}" maxsus profil unvoni faollashtirildi!`,
+          `🎖️ Особый титул профиля «${nextTitle}» активирован!`,
+          `🎖️ "${nextTitle}" profile title unlocked & equipped!`
+        )
+      );
+    } else if (itemId === 'pro_3days') {
+      setUser((u) => ({
+        ...u,
+        isPro: true,
+        customTitle: u.customTitle || '👑 PRO Member',
+      }));
+      setStreakFreezes((prev) => prev + 2);
+      triggerConfetti();
+      showToast(
+        t(
+          '👑 Tabriklaymiz! 3 kunlik Grow Mate PRO obunasi XP evaziga faollashtirildi!',
+          '👑 Поздравляем! 3 дня Grow Mate PRO активированы за XP!',
+          '👑 3-Day Grow Mate PRO Membership unlocked with XP!'
+        )
+      );
+    }
+  };
+
+  const submitCheckInProof = (note: string, proofTag: string) => {
+    const cleanNote = note.trim() || t('Kunlik vazifa bajarildi!', 'Ежедневная задача выполнена!', 'Daily task completed!');
+    if (!checkedInToday) {
+      setCheckedInToday(true);
+      const nextStreak = user.streak + 1;
+      setUser((prev) => ({
+        ...prev,
+        streak: nextStreak,
+        consistencyDays: prev.consistencyDays + 1,
+        xp: prev.xp + 50,
+      }));
+    } else {
+      setUser((prev) => ({
+        ...prev,
+        xp: prev.xp + 25,
+      }));
+    }
+    const targetThread = activePartner?.id || selectedTeamId || 'general';
+    sendThreadMessage(
+      targetThread,
+      `✅ [Check-in Isboti • ${proofTag}] ${cleanNote} (🔥 Streak: ${user.streak + (checkedInToday ? 0 : 1)} kun)`
+    );
+    triggerConfetti();
+    showToast(
+      t(
+        'Kunlik Check-in isboti saqlandi va hamrohga yuborildi! 🔥 (+50 XP)',
+        'Отчет Check-in сохранен и отправлен партнеру! 🔥 (+50 XP)',
+        'Check-in proof saved & sent to partner! 🔥 (+50 XP)'
+      )
+    );
+    closeModal();
+  };
+
+  const completeFocusSession = (taskId: string, minutes: number, proofNote?: string) => {
+    const targetTask = tasks.find((tk) => tk.id === taskId);
+    if (targetTask && !targetTask.completed) {
+      toggleTask(taskId);
+    }
+    const bonusXp = Math.max(15, Math.round(minutes * 1.2));
+    setUser((u) => {
+      const nextXp = u.xp + bonusXp;
+      const nextLevel = nextXp >= u.nextLevelXp ? u.level + 1 : u.level;
+      return { ...u, xp: nextXp, level: nextLevel };
+    });
+    const hoursAdded = Number((minutes / 60).toFixed(1));
+    setWeeklyAnalytics((wa) =>
+      wa.map((dayItem, idx) =>
+        idx === wa.length - 1
+          ? {
+              ...dayItem,
+              focusHours: Number((dayItem.focusHours + Math.max(0.2, hoursAdded)).toFixed(1)),
+              tasksCompleted: dayItem.tasksCompleted + 1,
+            }
+          : dayItem
+      )
+    );
+    if (proofNote?.trim()) {
+      const targetThread = activePartner?.id || selectedTeamId || 'general';
+      sendThreadMessage(
+        targetThread,
+        `⏱️ [${minutes} daqiqa Fokus Sessiya yakunlandi] "${targetTask?.title || 'Vazifa'}" — ${proofNote.trim()}`
+      );
+    }
+    triggerConfetti();
+    showToast(
+      t(
+        `⏱️ ${minutes} daqiqalik Fokus sessiya yakunlandi! +${bonusXp} XP`,
+        `⏱️ Фокус-сессия (${minutes} мин) завершена! +${bonusXp} XP`,
+        `⏱️ ${minutes}m Focus session completed! +${bonusXp} XP`
+      )
+    );
+    closeModal();
+  };
+
   const addTask = (taskData: Omit<Task, 'id'>) => {
     const newTask: Task = {
+      priority: 'medium',
       ...taskData,
       id: `task-${Date.now()}`,
     };
     setTasks((prev) => [newTask, ...prev]);
-    showToast('New task added!');
+    track(AnalyticsEvent.FirstGoalCreated, { title: taskData.title });
+    showToast(t("Yangi vazifa qo'shildi!", 'Новая задача добавлена!', 'New task added!'));
     closeModal();
   };
 
-  const deleteTask = (id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
-    showToast('Task removed');
+  const updateTask = (id: string, updates: Partial<Task>) => {
+    setTasks((prev) => prev.map((tk) => (tk.id === id ? { ...tk, ...updates } : tk)));
+    showToast(t('Vazifa yangilandi', 'Задача обновлена', 'Task updated'));
   };
 
-  // Project Actions
+  const deleteTask = (id: string) => {
+    const deletedTask = tasks.find((tk) => tk.id === id);
+    setTasks((prev) => prev.filter((tk) => tk.id !== id));
+    showToast(
+      t("Vazifa o'chirildi", 'Задача удалена', 'Task deleted'),
+      deletedTask
+        ? () => {
+            setTasks((prev) => [deletedTask, ...prev]);
+          }
+        : undefined
+    );
+  };
+
+  // --- PROJECTS ---
   const addProject = ({
     title,
     description,
     icon,
     color,
+    isShared = true,
   }: {
     title: string;
     description: string;
     icon: string;
     color: string;
+    isShared?: boolean;
   }) => {
     const newProj: Project = {
       id: `p-${Date.now()}`,
@@ -325,35 +2737,100 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       icon,
       color,
       completedTasks: 0,
-      totalTasks: 1,
+      totalTasks: 5,
       progress: 0,
-      isShared: false,
+      isShared,
     };
     setProjects((prev) => [newProj, ...prev]);
-    showToast('Project created!');
+    showToast('Loyiha yaratildi!');
     closeModal();
   };
 
   const updateProject = (id: string, updates: Partial<Project>) => {
     setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
-    showToast('Project updated');
+    showToast('Loyiha yangilandi');
   };
 
   const deleteProject = (id: string) => {
     setProjects((prev) => prev.filter((p) => p.id !== id));
-    showToast('Project deleted');
+    showToast("Loyiha o'chirildi");
+    closeModal();
   };
 
-  // Goal Actions
+  // --- GOALS & MILESTONES ---
+  const addGoal = ({
+    title,
+    icon,
+    totalSessions,
+    category,
+    period,
+    isShared = false,
+  }: {
+    title: string;
+    icon: string;
+    totalSessions: number;
+    category: string;
+    period: 'daily' | 'weekly' | 'monthly';
+    isShared?: boolean;
+  }) => {
+    const newGoal: Goal = {
+      id: `g-${Date.now()}`,
+      title,
+      icon,
+      completedSessions: 0,
+      totalSessions: Math.max(1, totalSessions),
+      progress: 0,
+      category,
+      period,
+      paused: false,
+      isShared,
+      milestones: [],
+    };
+    setGoals((prev) => [newGoal, ...prev]);
+    track(AnalyticsEvent.FirstGoalCreated, { title });
+    if (isShared) track(AnalyticsEvent.FirstSharedGoalCreated, { title });
+    showToast("Yangi maqsad qo'shildi! 🎯");
+    closeModal();
+  };
+
+  const updateGoal = (id: string, updates: Partial<Goal>) => {
+    setGoals((prev) => prev.map((g) => (g.id === id ? { ...g, ...updates } : g)));
+    showToast('Maqsad yangilandi');
+  };
+
+  const deleteGoal = (id: string) => {
+    const deletedGoal = goals.find((g) => g.id === id);
+    setGoals((prev) => prev.filter((g) => g.id !== id));
+    showToast(
+      t("Maqsad o'chirildi", 'Цель удалена', 'Goal deleted'),
+      deletedGoal
+        ? () => {
+            setGoals((prev) => [deletedGoal, ...prev]);
+          }
+        : undefined
+    );
+  };
+
+  const togglePauseGoal = (id: string) => {
+    setGoals((prev) =>
+      prev.map((g) => {
+        if (g.id !== id) return g;
+        const nextPaused = !g.paused;
+        showToast(nextPaused ? "Maqsad vaqtincha to'xtatildi ⏸" : 'Maqsad davom ettirildi ▶️');
+        return { ...g, paused: nextPaused };
+      })
+    );
+  };
+
   const updateGoalProgress = (id: string, delta: number) => {
     setGoals((prev) =>
       prev.map((g) => {
         if (g.id === id) {
           const newSessions = Math.min(Math.max(0, g.completedSessions + delta), g.totalSessions);
           const progress = Math.round((newSessions / g.totalSessions) * 100);
-          if (progress === 100 && g.progress < 100) {
-            triggerConfetti();
-            showToast(`🎯 Goal Completed: ${g.title}!`);
+          if (delta > 0 && newSessions > g.completedSessions) {
+            setUser((u) => ({ ...u, xp: u.xp + 20 }));
+            showToast(`"${g.title}" progressi: ${progress}% (+20 XP)`);
           }
           return { ...g, completedSessions: newSessions, progress };
         }
@@ -362,45 +2839,78 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   };
 
-  // Calendar Actions
+  const addGoalMilestone = (goalId: string, title: string) => {
+    if (!title.trim()) return;
+    setGoals((prev) =>
+      prev.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              milestones: [
+                ...(g.milestones || []),
+                { id: `ms-${Date.now()}`, title: title.trim(), completed: false },
+              ],
+            }
+          : g
+      )
+    );
+    showToast("Bosqich (Milestone) qo'shildi");
+  };
+
+  const toggleGoalMilestone = (goalId: string, milestoneId: string) => {
+    setGoals((prev) =>
+      prev.map((g) => {
+        if (g.id !== goalId) return g;
+        const milestones = (g.milestones || []).map((m) =>
+          m.id === milestoneId ? { ...m, completed: !m.completed } : m
+        );
+        const doneCount = milestones.filter((m) => m.completed).length;
+        const progress =
+          milestones.length > 0 ? Math.round((doneCount / milestones.length) * 100) : g.progress;
+        return { ...g, milestones, progress };
+      })
+    );
+  };
+
+  const deleteGoalMilestone = (goalId: string, milestoneId: string) => {
+    setGoals((prev) =>
+      prev.map((g) =>
+        g.id === goalId
+          ? { ...g, milestones: (g.milestones || []).filter((m) => m.id !== milestoneId) }
+          : g
+      )
+    );
+  };
+
+  // --- CALENDAR & EVENTS ---
   const addCalendarEvent = (eventData: Omit<CalendarEvent, 'id'>) => {
     const newEvent: CalendarEvent = {
       ...eventData,
       id: `ev-${Date.now()}`,
     };
     setCalendarEvents((prev) => [...prev, newEvent]);
-    showToast('Event added to calendar');
+    showToast('Rejaga tadbir qo‘shildi 📅');
     closeModal();
+  };
+
+  const deleteCalendarEvent = (id: string) => {
+    setCalendarEvents((prev) => prev.filter((e) => e.id !== id));
+    showToast("Tadbir o'chirildi");
   };
 
   const toggleCalendarEvent = (id: string) => {
     setCalendarEvents((prev) =>
-      prev.map((e) => {
-        if (e.id === id) {
-          const next = !e.completed;
-          if (next) triggerConfetti();
-          return { ...e, completed: next };
-        }
-        return e;
-      })
+      prev.map((e) => (e.id === id ? { ...e, completed: !e.completed } : e))
     );
   };
 
-  // Community Actions
   const toggleJoinCommunity = (id: string) => {
     setCommunities((prev) =>
       prev.map((c) => {
-        if (c.id === id) {
-          const willJoin = !c.isJoined;
-          showToast(willJoin ? `Joined ${c.name}!` : `Left ${c.name}`);
-          return {
-            ...c,
-            isJoined: willJoin,
-            rawMembers: willJoin ? c.rawMembers + 1 : c.rawMembers - 1,
-            members: `${((willJoin ? c.rawMembers + 1 : c.rawMembers - 1) / 1000).toFixed(1)}K members`,
-          };
-        }
-        return c;
+        if (c.id !== id) return c;
+        const nextJoined = !c.isJoined;
+        showToast(nextJoined ? `${c.name} hamjamiyatiga qo'shildingiz!` : `${c.name}dan chiqdingiz`);
+        return { ...c, isJoined: nextJoined };
       })
     );
   };
@@ -419,77 +2929,146 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       name,
       description,
       icon,
-      members: '1 member',
+      members: "1 a'zo",
       rawMembers: 1,
       isJoined: true,
       avatars: [user.avatar],
       trending: true,
     };
     setCommunities((prev) => [newComm, ...prev]);
-    showToast(`Community "${name}" launched!`);
     closeModal();
   };
 
-  // AI Chat Actions
+  // --- ACHIEVEMENTS & BADGES ---
+  const claimBadgeReward = (badgeId: string) => {
+    const target = badges.find((b) => b.id === badgeId);
+    if (!target) return;
+    if (!target.isUnlocked) {
+      showToast('Bu yutuq hali ochilmagan. Vazifalarni bajarishda davom eting!');
+      return;
+    }
+    if (target.isClaimed) {
+      showToast('Bu mukofot allaqachon olingan ✓');
+      return;
+    }
+    setBadges((prev) =>
+      prev.map((b) => (b.id === badgeId ? { ...b, isClaimed: true } : b))
+    );
+    setUser((u) => {
+      const nextXp = u.xp + target.xpReward;
+      const nextLevel = nextXp >= u.nextLevelXp ? u.level + 1 : u.level;
+      return { ...u, xp: nextXp, level: nextLevel };
+    });
+    triggerConfetti();
+    showToast(`+${target.xpReward} XP mukofot qabul qilindi! 🏆`);
+    closeModal();
+  };
+
+  // --- AI CHAT & BACKEND GENERATION ---
   const sendChatMessage = async (text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || isAiTyping) return;
     const userMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
       sender: 'user',
       text,
-      timestamp: 'Just now',
+      timestamp: 'Hozir',
     };
     setChatMessages((prev) => [...prev, userMsg]);
     setIsAiTyping(true);
+    track(AnalyticsEvent.FirstAiPlanGenerated, { prompt: text });
 
-    // AI intelligent answer generation based on context
-    setTimeout(() => {
-      let reply = "I'm analyzing your current progress. Let's make today super productive!";
-      let suggestions: string[] = ['Plan my day', 'Review stats', 'Motivate me'];
-      let actionLink: ScreenType | undefined = undefined;
-
-      const lower = text.toLowerCase();
-      if (lower.includes('plan') || lower.includes('day') || lower.includes('schedule')) {
-        reply = `Here is your optimized plan for today, ${user.name}:\n\n1. 09:00 AM — Learn English (30 min) ✅\n2. 10:30 AM — Work Focus Block (45 min)\n3. 04:00 PM — Read a Book (20 min)\n4. 07:00 PM — Review Analytics\n\nYou are already at 50% completion. You can easily hit 100% before sunset!`;
-        suggestions = ['Mark next task done', 'Show calendar', 'Add focus block'];
-        actionLink = 'calendar';
-      } else if (lower.includes('motivate') || lower.includes('advice') || lower.includes('tired')) {
-        reply = `You have a 7-day consistency streak going! 🔥 Remember: small daily improvements over time lead to stunning results. Don't break the chain today — tackle just one 20-minute session and momentum will take over!`;
-        suggestions = ['Start 20 min timer', 'Check achievements', 'Study tips'];
-        actionLink = 'achievements';
-      } else if (lower.includes('progress') || lower.includes('stats') || lower.includes('analytics')) {
-        reply = `You're +24% more productive compared to last week! Your overall goal achievement rate is 92%, and you have logged 12 hours of deep focus. Keep this pace and you will unlock Level 13 soon! 🚀`;
-        suggestions = ['View full analytics', 'See badges', 'Weekly summary'];
-        actionLink = 'analytics';
-      } else if (lower.includes('study') || lower.includes('english') || lower.includes('learn')) {
-        reply = `For your English mastery goal: we recommend a 30-min active recall & shadow speaking session today. You are at 3 of 4 sessions for the week (75%)! Finish this session to complete your weekly goal!`;
-        suggestions = ['Open English project', 'Vocabulary flashcards', 'Start plan'];
-        actionLink = 'projects';
-      } else if (lower.includes('hi') || lower.includes('hello') || lower.includes('hey')) {
-        reply = `Hello ${user.name}! Great to see you back. Your 7-day streak is burning bright. What would you like to accomplish next?`;
-        suggestions = ['Plan my day', 'Motivate me', 'Analyze progress', 'Study help'];
+    try {
+      const response = await fetch('/api/ai/plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          prompt: text,
+          scheduleSlot: activeAIPlan.scheduleSlot || 'Morning',
+        }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const generatedPlan: AIGeneratedPlan = data.plan;
+        setActiveAIPlan(generatedPlan);
+        const aiMsg: ChatMessage = {
+          id: `msg-${Date.now() + 1}`,
+          sender: 'ai',
+          text: `"${generatedPlan.goalTitle}" uchun kunlik va haftalik AI reja tuzildi va saqlandi! Uni tahrirlashingiz, maqsadlarga saqlashingiz yoki bir tugma bilan bugungi vazifalarga qo'shishingiz mumkin.`,
+          timestamp: 'Hozir',
+          suggestions: ['Vazifalarga qo‘shish', 'Maqsadlarga saqlash', 'Vaqtini o‘zgartirish', 'Mos jamoa topish'],
+          actionLink: 'discover',
+          generatedPlan,
+        };
+        setChatMessages((prev) => [...prev, aiMsg]);
+        setIsAiTyping(false);
+        return;
       }
+    } catch {
+      // Fallback if offline
+    }
 
-      const aiMsg: ChatMessage = {
-        id: `msg-${Date.now() + 1}`,
-        sender: 'ai',
-        text: reply,
-        timestamp: 'Just now',
-        suggestions,
-        actionLink,
-      };
+    // Offline / local fallback
+    const lower = text.toLowerCase();
+    const generatedPlan: AIGeneratedPlan = {
+      id: `plan-${Date.now()}`,
+      goalTitle: text.length > 48 ? `${text.slice(0, 48)}...` : text,
+      summary:
+        "AI maqsadingizni o'rganib, kunlik 3 ta aniq bosqichli reja va hamroh bilan birga bajariladigan jadval tuzdi.",
+      durationWeeks: lower.includes('90') ? 12 : 8,
+      dailyMinutes: 70,
+      paused: false,
+      scheduleSlot: activeAIPlan.scheduleSlot || 'Morning',
+      routines: [
+        {
+          id: `r-${Date.now()}-1`,
+          title: `${text.slice(0, 26)} — Asosiy fokus sessiya`,
+          duration: '30 min',
+          time: '08:30 AM',
+          frequency: 'Daily',
+          category: 'study',
+          completed: false,
+        },
+        {
+          id: `r-${Date.now()}-2`,
+          title: 'Growth Partner bilan kunlik muhokama & tekshiruv',
+          duration: '20 min',
+          time: '07:30 PM',
+          frequency: 'Daily',
+          category: 'growth',
+          completed: false,
+        },
+        {
+          id: `r-${Date.now()}-3`,
+          title: 'Amaliy mashq va natijalarni qayd etish',
+          duration: '20 min',
+          time: '09:00 PM',
+          frequency: 'Mon-Fri',
+          category: 'work',
+          completed: false,
+        },
+      ],
+    };
 
-      setChatMessages((prev) => [...prev, aiMsg]);
-      setIsAiTyping(false);
-    }, 900);
+    setActiveAIPlan(generatedPlan);
+    const aiMsg: ChatMessage = {
+      id: `msg-${Date.now() + 1}`,
+      sender: 'ai',
+      text: `"${generatedPlan.goalTitle}" uchun kunlik va haftalik AI reja tayyorlandi! Uni ko'rib chiqib, tahrirlashingiz yoki bir tugma bilan bugungi vazifalarga qo'shishingiz mumkin.`,
+      timestamp: 'Hozir',
+      suggestions: ['Vazifalarga qo‘shish', 'Maqsadlarga saqlash', 'Vaqtini o‘zgartirish', 'Mos jamoa topish'],
+      actionLink: 'discover',
+      generatedPlan,
+    };
+    setChatMessages((prev) => [...prev, aiMsg]);
+    setIsAiTyping(false);
   };
 
   const clearChat = () => {
     setChatMessages(initialChatMessages);
-    showToast('Chat history cleared');
+    showToast('AI suhbat tarixi tozalandi');
   };
 
-  // Notification Actions
+  // --- NOTIFICATIONS ---
   const unreadNotificationCount = notifications.filter((n) => !n.read).length;
 
   const markNotificationRead = (id: string) => {
@@ -498,30 +3077,104 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    showToast('All notifications marked as read');
+    showToast("Barcha bildirishnomalar o'qildi");
+  };
+
+  const deleteNotification = (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    showToast("Bildirishnoma o'chirildi");
+  };
+
+  const openNotification = (item: NotificationItem) => {
+    markNotificationRead(item.id);
+    closeModal();
+    if (item.targetScreen) {
+      setCurrentScreen(item.targetScreen);
+    } else if (item.type === 'match') {
+      setCurrentScreen('discover');
+    } else if (item.type === 'community') {
+      setCurrentScreen('teams');
+    } else if (item.type === 'streak') {
+      setCurrentScreen('profile');
+    } else if (item.type === 'tip') {
+      setCurrentScreen('ai');
+    }
+  };
+
+  const updateNotificationSettings = (updates: Partial<NotificationSettings>) => {
+    setNotificationSettings((prev) => ({ ...prev, ...updates }));
+    showToast('Bildirishnoma sozlamalari saqlandi!');
+  };
+
+  // --- SUBSCRIPTION & PAYMENTS ---
+  const selectSubscriptionPlan = (planId: 'free' | 'monthly' | 'annual') => {
+    if (planId === 'free') {
+      setSubscription((prev) => ({
+        ...prev,
+        planId: 'free',
+        status: 'active',
+      }));
+      setUser((u) => ({ ...u, isPro: false }));
+      showToast("Bepul (Free) tarifga o'tildi");
+      return;
+    }
+
+    // Never simulate a fake card charge when payment credentials aren't configured
+    setSubscription((prev) => ({
+      ...prev,
+      planId,
+      status: prev.paymentConfigured ? 'active' : 'requires_payment_config',
+    }));
+    showToast(
+      "To'lov tizimi (Stripe / Payme / Click) kalitlari sozlanmagan. Tarif tanlovi saqlandi."
+    );
+  };
+
+  const cancelSubscription = () => {
+    setSubscription((prev) => ({
+      ...prev,
+      status: 'cancelled',
+    }));
+    showToast('Obuna bekor qilindi. Joriy davr yakunigacha amal qiladi.');
   };
 
   const resetAllData = () => {
-    localStorage.removeItem(`${STORAGE_KEY}_user`);
-    localStorage.removeItem(`${STORAGE_KEY}_tasks`);
-    localStorage.removeItem(`${STORAGE_KEY}_projects`);
-    localStorage.removeItem(`${STORAGE_KEY}_goals`);
-    localStorage.removeItem(`${STORAGE_KEY}_events`);
-    localStorage.removeItem(`${STORAGE_KEY}_communities`);
-    localStorage.removeItem(`${STORAGE_KEY}_badges`);
-    localStorage.removeItem(`${STORAGE_KEY}_chat`);
-    localStorage.removeItem(`${STORAGE_KEY}_notifications`);
-
+    localStorage.clear();
+    setIsAuthenticated(true);
     setUser(initialUser);
+    setRawPeople(initialPeople);
+    setActivePartnerId('p-anvar');
+    setConnectionStates({
+      'p-anvar': 'connected',
+      'p-madina': 'connected',
+      'p-astral': 'pending',
+      'p-kris': 'none',
+      'p-doston': 'none',
+    });
+    setIncomingRequests(['p-astral']);
+    setBlockedUserIds([]);
+    setMatchPreferences(initialMatchPreferences);
+    setSharingPermissions(initialSharingPermissions);
+    setNotificationSettings(initialNotificationSettings);
+    setSubscription(initialSubscription);
     setTasks(initialTasks);
     setProjects(initialProjects);
     setGoals(initialGoals);
     setCalendarEvents(initialCalendarEvents);
     setCommunities(initialCommunities);
     setBadges(initialBadges);
+    setWeeklyAnalytics(initialWeeklyAnalytics);
     setChatMessages(initialChatMessages);
     setNotifications(initialNotifications);
-    showToast('Reset to original reference seed data');
+    setGoalPosts(initialGoalPosts);
+    setTeams(initialTeams);
+    setJoinedTeamIds(['team-ielts', 'team-data']);
+    setSavedPostIds(['gp-1', 'gp-2']);
+    setThreadMessages(initialThreadMessages);
+    setMutedThreadIds([]);
+    setCheckedInToday(false);
+    setActiveAIPlan(defaultAIPlan);
+    showToast("Barcha ma'lumotlar boshlang'ich holatga qaytarildi");
     closeModal();
   };
 
@@ -532,20 +3185,118 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setCurrentScreen,
         previousScreen,
         navigateBack,
+        isAuthenticated,
+        loginWithGoogle,
+        startTelegramLogin,
+        pollTelegramLogin,
+        confirmTelegramOtp,
+        logout,
+        deleteAccount,
         user,
         updateUser,
+        people,
+        activePartner,
+        setActivePartnerId,
+        connectionStates,
+        sendConnectionRequest,
+        acceptConnectionRequest,
+        rejectConnectionRequest,
+        cancelConnectionRequest,
+        endPartnership,
+        refreshRecommendations,
+        schedulePartnerCheckIn,
+        incomingRequests,
+        blockedUserIds,
+        blockUser,
+        unblockUser,
+        reportUser,
+        matchPreferences,
+        updateMatchPreferences,
+        sharingPermissions,
+        updateSharingPermissions,
+        goalPosts,
+        editingGoalPost,
+        setEditingGoalPost,
+        addGoalPost,
+        updateGoalPost,
+        deleteGoalPost,
+        toggleJoinGoalPost,
+        requestJoinGoalPost,
+        cancelGoalJoinRequest,
+        acceptGoalJoinRequest,
+        rejectGoalJoinRequest,
+        leaveGoalPost,
+        openGoalGroupChat,
+        toggleLikeGoalPost,
+        addGoalPostComment,
+        shareGoalPost,
+        savedPostIds,
+        toggleSaveGoalPost,
+        teams,
+        joinedTeamIds,
+        toggleJoinTeam,
+        createTeam,
+        updateTeam,
+        deleteTeam,
+        inviteTeamMember,
+        acceptTeamInvitation,
+        rejectTeamInvitation,
+        removeTeamMember,
+        changeTeamMemberRole,
+        addTeamTask,
+        toggleTeamTask,
+        completeTeamChallengeStep,
+        selectedTeamId,
+        setSelectedTeamId,
+        threadMessages,
+        activeThreadId,
+        setActiveThreadId,
+        sendThreadMessage,
+        deleteThreadMessage,
+        markThreadRead,
+        mutedThreadIds,
+        toggleMuteThread,
+        interests,
+        toggleInterest,
+        checkedInToday,
+        checkInToday,
+        activeAIPlan,
+        setActiveAIPlan,
+        updateAIPlanSchedule,
+        toggleAIPlanPause,
+        updateAIRoutineItem,
+        deleteAIRoutineItem,
+        toggleAIRoutineComplete,
+        saveAIPlanToGoals,
+        confirmAIPlanToTasks,
+        isOffline,
+        setIsOffline,
+        isCloudConnected,
+        needsGoalSetup,
+        completeGoalSetup,
+        skipGoalSetup,
         tasks,
         toggleTask,
+        startTask,
         addTask,
+        updateTask,
         deleteTask,
         projects,
         addProject,
         updateProject,
         deleteProject,
         goals,
+        addGoal,
+        updateGoal,
+        deleteGoal,
+        togglePauseGoal,
         updateGoalProgress,
+        addGoalMilestone,
+        toggleGoalMilestone,
+        deleteGoalMilestone,
         calendarEvents,
         addCalendarEvent,
+        deleteCalendarEvent,
         toggleCalendarEvent,
         selectedDate,
         setSelectedDate,
@@ -556,6 +3307,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         badges,
         selectedBadge,
         setSelectedBadge,
+        claimBadgeReward,
         weeklyAnalytics,
         chatMessages,
         sendChatMessage,
@@ -565,6 +3317,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         unreadNotificationCount,
         markNotificationRead,
         markAllNotificationsRead,
+        deleteNotification,
+        openNotification,
+        notificationSettings,
+        updateNotificationSettings,
+        subscription,
+        selectSubscriptionPlan,
+        cancelSubscription,
         activeModal,
         modalPayload,
         openModal,
@@ -574,6 +3333,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         resetAllData,
         toastMessage,
         showToast,
+        canUndo,
+        triggerUndo,
+        language,
+        setLanguage,
+        t,
+        customCategories,
+        addCustomCategory,
+        customSubcategories,
+        addCustomSubcategory,
+        customLocations,
+        addCustomLocation,
+        streakFreezes,
+        activateStreakFreeze: () => buyXpShopItem('streak_freeze'),
+        aiBonusCredits,
+        buyXpShopItem,
+        submitCheckInProof,
+        completeFocusSession,
+        leaderboardUsers,
+        wallpaper,
+        setWallpaper,
+        themeMode,
+        setThemeMode,
+        toggleThemeMode,
+        isDynamicIslandExpanded,
+        setIsDynamicIslandExpanded,
+        toggleDynamicIsland,
       }}
     >
       {children}

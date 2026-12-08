@@ -1,221 +1,260 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Paperclip, ArrowUp, Send, Sparkles, Calendar, Lightbulb, BarChart2, BookOpen, ChevronRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  Check,
+  Sparkles,
+  Send,
+  Edit3,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { RobotAvatar } from '../components/common/RobotAvatar';
 
 export const AiAssistantScreen: React.FC = () => {
   const {
-    chatMessages,
+    activeAIPlan,
+    toggleAIRoutineComplete,
+    deleteAIRoutineItem,
+    confirmAIPlanToTasks,
     sendChatMessage,
     isAiTyping,
-    setCurrentScreen,
     openModal,
+    setCurrentScreen,
+    triggerConfetti,
     showToast,
+    t,
   } = useApp();
 
-  const [inputVal, setInputVal] = useState('');
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const [periodFilter, setPeriodFilter] = useState<'Weekly' | 'Monthly' | 'Custom'>('Weekly');
+  const [customGoalInput, setCustomGoalInput] = useState('');
 
-  const handleSend = () => {
-    if (!inputVal.trim()) return;
-    sendChatMessage(inputVal);
-    setInputVal('');
+  const completedCount = activeAIPlan.routines.filter((r) => r.completed).length;
+  const totalCount = activeAIPlan.routines.length;
+
+  const isDefaultEmptyPlan =
+    activeAIPlan.id === 'plan-zero' || activeAIPlan.goalTitle === 'No AI Plan Generated Yet';
+
+  const quickSuggestions = ['IELTS 9.0', 'German B1', 'Fitness'];
+
+  const handleBuildPlan = (goalText: string) => {
+    const trimmed = goalText.trim();
+    if (!trimmed || isAiTyping) return;
+    sendChatMessage(trimmed);
+    setCustomGoalInput('');
   };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages, isAiTyping]);
-
-  const quickActionCards = [
-    {
-      title: 'Plan My Day',
-      subtitle: 'Create a smart daily plan',
-      icon: <Calendar className="text-emerald-600" size={20} />,
-      prompt: 'Help me plan my day with high focus blocks and study sessions.',
-      bg: 'bg-emerald-50',
-    },
-    {
-      title: 'Motivate Me',
-      subtitle: 'Get personal advice',
-      icon: <Lightbulb className="text-amber-500" size={20} />,
-      prompt: 'Give me a powerful boost of motivation to keep my 7-day streak.',
-      bg: 'bg-amber-50',
-    },
-    {
-      title: 'Analyze Progress',
-      subtitle: 'See your growth stats',
-      icon: <BarChart2 className="text-blue-500" size={20} />,
-      prompt: 'Can you analyze my weekly progress and give me growth insights?',
-      bg: 'bg-blue-50',
-    },
-    {
-      title: 'Study Help',
-      subtitle: 'Learn anything faster',
-      icon: <BookOpen className="text-purple-500" size={20} />,
-      prompt: 'Teach me effective study routines to master English faster.',
-      bg: 'bg-purple-50',
-    },
-  ];
-
-  const suggestionPills = ['Plan my week', 'Improve focus', 'Study tips', 'Habit tips'];
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-120px)] pb-24 px-4 pt-1 max-w-md mx-auto">
-      {/* Hero Robot & Speech Bubble Section */}
-      <div className="flex flex-col items-center pt-2 pb-3">
-        <RobotAvatar className="w-40 h-40" />
-
-        {/* Speech Bubble */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="relative mt-1 bg-white border border-emerald-100 rounded-2xl px-4 py-2.5 shadow-soft-sm max-w-[280px] text-center"
-        >
-          <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-white border-t border-l border-emerald-100 rotate-45" />
-          <p className="text-xs font-semibold text-slate-800 leading-relaxed">
-            Hi! I'm your AI assistant. <br />
-            <span className="text-emerald-600 font-bold">How can I help you today?</span>
+    <div className="pb-4 pt-1 px-5 space-y-3.5 max-w-md mx-auto">
+      {/* HEADER + + STEP CTA */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--gm-accent-text)]">
+            {t('Aqlli Bosqichlar', 'Умные вехи', 'Smart Milestones')}
           </p>
-        </motion.div>
+          <h1 className="text-[22px] font-extrabold text-[var(--gm-text)] tracking-tight leading-tight">
+            {t('AI Rivojlanish Rejasi', 'ИИ План Роста', 'AI Growth Planner')}
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => openModal('edit-routine', null)}
+          className="h-9 px-3.5 rounded-full bg-[#C6FF00] text-[#07080C] text-xs font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+        >
+          <Plus size={14} className="stroke-[2.8]" />
+          <span>{t('Qadam', 'Шаг', 'Step')}</span>
+        </button>
       </div>
 
-      {/* 4 Quick Action Prompt Cards */}
-      <div className="grid grid-cols-1 gap-2.5 my-3">
-        {quickActionCards.map((card, idx) => (
-          <motion.button
-            key={idx}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => sendChatMessage(card.prompt)}
-            className="w-full bg-white rounded-2xl p-3 border border-slate-100 hover:border-emerald-200 shadow-soft-sm flex items-center justify-between transition-all group text-left"
+      {/* SEGMENTED TIMEFRAME CONTROL */}
+      <div className="ios-segmented-container flex items-center">
+        {(
+          [
+            { id: 'Weekly', label: t('Haftalik', 'Неделя', 'Weekly') },
+            { id: 'Monthly', label: t('Oylik', 'Месяц', 'Monthly') },
+            { id: 'Custom', label: t('Maxsus', 'Свой план', 'Custom') },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setPeriodFilter(tab.id)}
+            className={`flex-1 py-2 rounded-full text-xs font-bold transition-all ${
+              periodFilter === tab.id
+                ? 'bg-[#C6FF00] text-[#07080C] font-extrabold shadow-xs'
+                : 'text-[var(--gm-text-secondary)] hover:text-[var(--gm-text)]'
+            }`}
           >
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center shrink-0`}>
-                {card.icon}
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm group-hover:text-emerald-600 transition-colors">
-                  {card.title}
-                </h3>
-                <p className="text-[11px] text-slate-400 font-medium">{card.subtitle}</p>
-              </div>
-            </div>
-            <ChevronRight size={18} className="text-slate-300 group-hover:text-emerald-500 transition-colors" />
-          </motion.button>
+            {tab.label}
+          </button>
         ))}
       </div>
 
-      {/* Quick Suggestions Chips */}
-      <div className="my-2">
-        <div className="flex items-center justify-between mb-2 px-1">
-          <span className="text-xs font-bold text-slate-900">Quick Suggestions</span>
+      {/* AI PLAN ARCHITECT PROMPT BENTO CARD */}
+      <div className="gm-bento-card p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--gm-text)]">
+            <Sparkles size={14} className="text-[var(--gm-accent-text)]" />
+            <span>{t('AI Reja Arxitektori', 'ИИ Архитектор Плана', 'AI Plan Architect')}</span>
+          </span>
+          {!isDefaultEmptyPlan && (
+            <span className="px-2.5 py-0.5 rounded-full gm-bento-elevated text-[10px] font-bold text-[var(--gm-accent-text)]">
+              {activeAIPlan.goalTitle}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={customGoalInput}
+            onChange={(e) => setCustomGoalInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleBuildPlan(customGoalInput);
+            }}
+            placeholder={t(
+              'Maqsadingizni yozing...',
+              'Введите вашу цель...',
+              'Enter your goal...'
+            )}
+            className="gm-input flex-1 h-10 text-xs"
+          />
           <button
-            onClick={() => showToast('Tap any chip to ask your AI instantly!')}
-            className="text-[11px] font-semibold text-slate-400 hover:text-emerald-600"
+            type="button"
+            disabled={isAiTyping}
+            onClick={() => handleBuildPlan(customGoalInput)}
+            className="h-10 px-4 rounded-2xl bg-[#C6FF00] text-[#07080C] text-xs font-extrabold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform disabled:opacity-50"
           >
-            View all &rarr;
+            <Send size={12} className="stroke-[2.5]" />
+            <span>{isAiTyping ? '...' : t('Tuzish', 'Создать', 'Build')}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {suggestionPills.map((pill, idx) => (
+        {/* One-tap suggestion chips */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {quickSuggestions.map((chip) => (
             <button
-              key={idx}
-              onClick={() => sendChatMessage(pill)}
-              className="shrink-0 text-xs font-semibold bg-white text-slate-700 hover:text-emerald-700 hover:border-emerald-300 border border-slate-200/80 px-3.5 py-1.5 rounded-full shadow-soft-sm transition-all active:scale-95 whitespace-nowrap"
+              key={chip}
+              type="button"
+              onClick={() => handleBuildPlan(chip)}
+              className="px-3 py-1 rounded-full gm-bento-elevated text-[11px] font-bold text-[var(--gm-text-secondary)] hover:text-[var(--gm-text)] transition-colors"
             >
-              {pill}
+              + {chip}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Chat Messages Section */}
-      {chatMessages.length > 1 && (
-        <div className="space-y-3 my-3">
-          <div className="h-px bg-slate-100 my-2" />
-          {chatMessages.slice(1).map((msg) => (
-            <motion.div
-              key={msg.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
-            >
-              <div
-                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
-                  msg.sender === 'user'
-                    ? 'bg-emerald-600 text-white font-medium rounded-br-sm shadow-sm'
-                    : 'bg-white text-slate-800 border border-slate-100 rounded-bl-sm shadow-soft-sm'
-                }`}
+      {/* MILESTONE TIMELINE SECTION */}
+      <div className="gm-bento-card p-4 space-y-3.5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[15px] font-extrabold text-[var(--gm-text)] tracking-tight">
+            {periodFilter === 'Weekly'
+              ? t('Shu Haftalik Reja', 'План на неделю', "This Week's Plan")
+              : periodFilter === 'Monthly'
+              ? t('Shu Oylik Yo‘l Xaritasi', 'План на месяц', "This Month's Roadmap")
+              : t('Maxsus AI Reja', 'Персональный ИИ План', 'Custom AI Plan')}
+          </h2>
+          <span className="px-2.5 py-0.5 rounded-full gm-bento-elevated text-[11px] font-extrabold text-[var(--gm-accent-text)]">
+            {completedCount}/{totalCount} {t('Bajarildi', 'Готово', 'Done')}
+          </span>
+        </div>
+
+        {activeAIPlan.routines.length === 0 ? (
+          <div className="p-4 rounded-2xl gm-bento-elevated text-center space-y-1.5">
+            <p className="text-xs font-bold text-[var(--gm-text)]">
+              {t('Maqsadingizni tanlang yoki "+ Qadam" bosing', 'Выберите цель выше или нажмите «+ Шаг»', 'Pick a goal chip above or tap + Step')}
+            </p>
+          </div>
+        ) : (
+          <div className="relative pl-4 space-y-2.5 before:content-[''] before:absolute before:left-[7px] before:top-4 before:bottom-4 before:w-[2px] before:bg-[var(--gm-card-border)]">
+            {activeAIPlan.routines.map((item) => (
+              <motion.div
+                key={item.id}
+                whileTap={{ scale: 0.99 }}
+                onClick={() => toggleAIRoutineComplete(item.id)}
+                className="relative p-3 rounded-2xl gm-bento-elevated flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
               >
-                <p className="whitespace-pre-line">{msg.text}</p>
-              </div>
+                {/* Timeline dot */}
+                <span
+                  className={`absolute -left-[14px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-[var(--gm-card)] ${
+                    item.completed ? 'bg-[#C6FF00]' : 'bg-[var(--gm-text-muted)]'
+                  }`}
+                />
 
-              {/* Action Button inside AI reply */}
-              {msg.actionLink && (
-                <button
-                  onClick={() => setCurrentScreen(msg.actionLink!)}
-                  className="mt-1.5 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 hover:bg-emerald-100 transition-colors flex items-center gap-1"
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                      item.completed
+                        ? 'bg-[#C6FF00] text-[#07080C]'
+                        : 'bg-[var(--gm-card)] text-transparent border border-[var(--gm-card-border)]'
+                    }`}
+                  >
+                    <Check size={14} className="stroke-[3]" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p
+                      className={`text-[13px] font-bold truncate ${
+                        item.completed
+                          ? 'text-[var(--gm-text-muted)] line-through'
+                          : 'text-[var(--gm-text)]'
+                      }`}
+                    >
+                      {item.title}
+                    </p>
+                    <p className="text-[11px] font-medium text-[var(--gm-text-secondary)] mt-0.5 truncate">
+                      {item.frequency} • {item.duration} • {item.time}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <span>Go to {msg.actionLink}</span>
-                  <span>&rarr;</span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => openModal('edit-routine', item)}
+                    aria-label="Edit milestone"
+                    className="w-7 h-7 rounded-full bg-[var(--gm-card)] flex items-center justify-center text-[var(--gm-text)] border border-[var(--gm-card-border)]"
+                  >
+                    <Edit3 size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteAIRoutineItem(item.id)}
+                    aria-label="Delete milestone"
+                    className="w-7 h-7 rounded-full bg-[#E45D65]/15 flex items-center justify-center text-[#E45D65]"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              </motion.div>
+            ))}
+
+            <button
+              onClick={() => {
+                confirmAIPlanToTasks(activeAIPlan);
+                triggerConfetti();
+                showToast(
+                  t(
+                    'AI qadamlar bugungi vazifalarga qo‘shildi! ✨',
+                    'Шаги ИИ добавлены в задачи на сегодня! ✨',
+                    'Synced AI milestones to Today’s Tasks! ✨'
+                  )
+                );
+                setCurrentScreen('home');
+              }}
+              className="w-full h-11 gm-btn-primary text-xs font-extrabold mt-1"
+            >
+              {t(
+                'Kunlik Vazifalarga O‘tkazish',
+                'Перенести в ежедневные задачи',
+                'Sync Milestones to Daily Checklist'
               )}
-            </motion.div>
-          ))}
-
-          {/* Typing Indicator */}
-          {isAiTyping && (
-            <div className="flex items-center gap-1.5 bg-white border border-slate-100 px-3 py-2 rounded-2xl w-20 shadow-soft-sm">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce" />
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:0.2s]" />
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:0.4s]" />
-            </div>
-          )}
-          <div ref={chatEndRef} />
-        </div>
-      )}
-
-      {/* Floating Chat Input Bar */}
-      <div className="mt-auto pt-3">
-        <div className="flex items-center gap-2 bg-white rounded-full border border-slate-200/80 px-3 py-2 shadow-soft-md">
-          <button
-            onClick={() => showToast('Attachment: Uploading study materials & screenshots!')}
-            className="p-1.5 text-slate-400 hover:text-slate-600 transition-colors"
-            aria-label="Attach file"
-          >
-            <Paperclip size={18} />
-          </button>
-
-          <input
-            type="text"
-            value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask anything..."
-            className="flex-1 text-xs text-slate-800 placeholder-slate-400 bg-transparent focus:outline-none"
-          />
-
-          <button
-            onClick={handleSend}
-            disabled={!inputVal.trim() || isAiTyping}
-            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-              inputVal.trim() && !isAiTyping
-                ? 'bg-emerald-500 hover:bg-emerald-600 text-white active:scale-95 shadow-sm'
-                : 'bg-slate-100 text-slate-300 cursor-not-allowed'
-            }`}
-            aria-label="Send message"
-          >
-            <ChevronRight size={18} className="stroke-[2.5]" />
-          </button>
-        </div>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

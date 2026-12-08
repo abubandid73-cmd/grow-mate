@@ -1,16 +1,39 @@
-export type ScreenType = 
+/**
+ * Grow Mate — UI/UX Design Specification 1.0 Types
+ * Primary 5 navigation tabs: Home, Discover, AI Planner, Progress, Profile
+ * Connected screens: Create Goal, Partner & Teams, Chat, Onboarding, Tasks/Calendar, Achievements
+ */
+export type ScreenType =
   | 'home'
+  | 'discover'
   | 'ai'
   | 'analytics'
+  | 'profile'
+  | 'create'
+  | 'teams'
+  | 'chat'
+  | 'onboarding'
   | 'achievements'
-  | 'community'
   | 'calendar'
   | 'projects'
-  | 'profile'
-  | 'tasks';
+  | 'tasks'
+  | 'community';
+
+export type WallpaperType = 'ios18' | 'aurora' | 'sunset' | 'crystal';
+
+export interface FirestoreUserDoc {
+  uid: string;
+  name: string;
+  email: string | null;
+  phoneNumber: string | null;
+  photoUrl: string | null;
+  createdAt: string;
+  authProvider: 'google' | 'telegram' | 'phone';
+}
 
 export interface UserProfile {
   id: string;
+  uid?: string;
   name: string;
   username: string;
   avatar: string;
@@ -19,26 +42,236 @@ export interface UserProfile {
   nextLevelXp: number;
   streak: number;
   email: string;
+  phoneNumber?: string;
+  createdAt?: string;
+  authProvider?: 'google' | 'telegram' | 'phone';
   bio: string;
   consistencyDays: number;
   isPro: boolean;
+  customTitle?: string;
+  age?: number;
+  location?: string;
+  country?: string;
+  language?: string;
+  timezone?: string;
+  availability?: string;
+  commitmentLevel?: 'casual' | 'consistent' | 'intense';
+  growthLevel?: 'beginner' | 'intermediate' | 'advanced';
+  verified?: boolean;
+  privateProfile?: boolean;
+  hideProgress?: boolean;
 }
+
+export interface MatchPreferences {
+  goalsFocus: string;
+  minAge: number;
+  maxAge: number;
+  language: string;
+  country: string;
+  timezone: string;
+  availability: string;
+  commitmentLevel: 'any' | 'casual' | 'consistent' | 'intense';
+}
+
+export interface NotificationSettings {
+  dailyReminder: boolean;
+  partnerActivity: boolean;
+  teamUpdates: boolean;
+  chatMessages: boolean;
+  reminderTime: string;
+}
+
+export interface SharingPermissions {
+  shareDailyTasks: boolean;
+  shareStreak: boolean;
+  shareGoalProgress: boolean;
+  allowCheckInPrompts: boolean;
+}
+
+export type LocalizedText = { uz: string; ru?: string; en: string };
+
+export type GoalFormat = 'online' | 'offline' | 'hybrid';
+export type GenderPreference = 'any' | 'male' | 'female';
+export type MembershipStatus = 'none' | 'pending' | 'joined';
+export type MatchReason = 'sameGoal' | 'nearby' | 'sameFormat' | 'similarSchedule' | 'sameLevel';
+
+export interface GoalSubcategory {
+  id: string;
+  label: LocalizedText;
+}
+
+export interface GoalCategory {
+  id: string;
+  emoji: string;
+  label: LocalizedText;
+  subcategories: GoalSubcategory[];
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  username?: string;
+  age: number;
+  location: string;
+  country?: string;
+  language?: string;
+  timezone?: string;
+  availability?: string;
+  commitmentLevel?: string;
+  bio?: string;
+  goals?: string[];
+  interests?: string[];
+  streak?: number;
+  completedTasksRate?: number;
+  avatar?: string;
+  avatarColor: string;
+  verified?: boolean;
+  matchScore?: number;
+  matchBreakdown?: {
+    criterion: string;
+    detail: string;
+    score: number;
+  }[];
+}
+
+export interface GoalPostComment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+  parentId?: string;
+}
+
+export interface GoalJoinRequest {
+  userId: string;
+  userName: string;
+  userAvatar?: string;
+  userAge?: number;
+  userLocation?: string;
+  createdAt: string;
+}
+
+export interface GoalPostMember {
+  id: string;
+  name: string;
+  avatar?: string;
+  role: 'owner' | 'member';
+  joinedAt: string;
+}
+
+export interface GoalPost {
+  id: string;
+  title: string;
+  categoryId: string;
+  subcategoryId?: string;
+  location: string;
+  format: GoalFormat;
+  gender: GenderPreference;
+  durationDays: number;
+  peopleNeeded: number;
+  memberIds: string[];
+  pendingRequests?: GoalJoinRequest[];
+  members?: GoalPostMember[];
+  groupThreadId?: string;
+  authorId: string;
+  authorName?: string;
+  authorAge?: number;
+  authorAvatar?: string;
+  authorTitle?: string;
+  authorIsPro?: boolean;
+  boosted?: boolean;
+  createdAt: string;
+  description: string;
+  likedByIds?: string[];
+  comments?: GoalPostComment[];
+}
+
+export interface TeamTask {
+  id: string;
+  title: string;
+  assignedToId: string;
+  completed: boolean;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  emoji: string;
+  categoryId: string;
+  goal: string;
+  description: string;
+  memberIds: string[];
+  ownerId?: string;
+  memberRoles?: Record<string, 'owner' | 'admin' | 'member'>;
+  invitedUserIds?: string[];
+  teamTasks?: TeamTask[];
+  capacity: number;
+  format: GoalFormat;
+  location: string;
+  matchScore: number;
+  reasons: MatchReason[];
+  teamStreak: number;
+  weeklyProgress?: number;
+  challengeTitle?: string;
+  nextSession: { dayOffset: number; time: string };
+}
+
+export interface ThreadMessage {
+  id: string;
+  authorId: string;
+  authorName?: string;
+  authorAvatar?: string;
+  isSystem?: boolean;
+  text: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  createdAt: string;
+  read?: boolean;
+}
+
+export interface AIPlanRoutineItem {
+  id: string;
+  title: string;
+  duration: string;
+  time: string;
+  frequency: 'Daily' | 'Mon-Fri' | 'Weekends';
+  category: 'study' | 'work' | 'fitness' | 'personal' | 'growth';
+  completed?: boolean;
+}
+
+export interface AIGeneratedPlan {
+  id: string;
+  goalTitle: string;
+  summary: string;
+  durationWeeks: number;
+  dailyMinutes: number;
+  paused?: boolean;
+  scheduleSlot?: 'Morning' | 'Evening' | 'Flexible';
+  routines: AIPlanRoutineItem[];
+}
+
+export type TaskPriority = 'low' | 'medium' | 'high';
 
 export interface Task {
   id: string;
   title: string;
   duration?: string;
   completed: boolean;
+  started?: boolean;
+  priority?: TaskPriority;
   date: string; // YYYY-MM-DD
   time?: string;
   category: 'study' | 'work' | 'fitness' | 'personal' | 'growth';
   projectId?: string;
+  isSharedWithPartner?: boolean;
+  assignedPartnerId?: string;
 }
 
 export interface Project {
   id: string;
   title: string;
-  icon: string; // emoji or lucide key
+  icon: string;
   completedTasks: number;
   totalTasks: number;
   progress: number;
@@ -46,6 +279,12 @@ export interface Project {
   description: string;
   isShared?: boolean;
   tasks?: Task[];
+}
+
+export interface GoalMilestone {
+  id: string;
+  title: string;
+  completed: boolean;
 }
 
 export interface Goal {
@@ -57,12 +296,15 @@ export interface Goal {
   progress: number;
   category: string;
   period: 'daily' | 'weekly' | 'monthly';
+  paused?: boolean;
+  isShared?: boolean;
+  milestones?: GoalMilestone[];
 }
 
 export interface CalendarEvent {
   id: string;
   title: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   time: string;
   duration: string;
   category: string;
@@ -96,6 +338,7 @@ export interface AchievementBadge {
   subtitle: string;
   icon: string;
   isUnlocked: boolean;
+  isClaimed?: boolean;
   xpReward: number;
   unlockedAt?: string;
   category: 'badges' | 'rewards' | 'stats';
@@ -108,6 +351,7 @@ export interface DailyAnalytics {
   tasksCompleted: number;
   focusHours: number;
   score: number;
+  partnerScore?: number;
 }
 
 export interface ChatMessage {
@@ -117,6 +361,7 @@ export interface ChatMessage {
   timestamp: string;
   suggestions?: string[];
   actionLink?: ScreenType;
+  generatedPlan?: AIGeneratedPlan;
 }
 
 export interface NotificationItem {
@@ -125,5 +370,21 @@ export interface NotificationItem {
   message: string;
   time: string;
   read: boolean;
-  type: 'streak' | 'task' | 'community' | 'achievement' | 'tip';
+  type: 'streak' | 'task' | 'community' | 'achievement' | 'tip' | 'match';
+  targetScreen?: ScreenType;
+  targetPayload?: any;
+}
+
+export interface SubscriptionState {
+  planId: 'free' | 'monthly' | 'annual';
+  status: 'active' | 'cancelled' | 'requires_payment_config';
+  renewsAt: string;
+  paymentConfigured: boolean;
+  history: {
+    id: string;
+    date: string;
+    planName: string;
+    amount: string;
+    status: string;
+  }[];
 }

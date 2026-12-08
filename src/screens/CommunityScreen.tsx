@@ -8,19 +8,20 @@ export const CommunityScreen: React.FC = () => {
   const { communities, toggleJoinCommunity, friends, openModal, showToast } = useApp();
 
   return (
-    <div className="pb-24 px-4 pt-1 space-y-4 max-w-md mx-auto">
-      {/* Grow Together Hero Banner */}
-      <div className="bg-gradient-to-b from-emerald-50/70 via-white to-white rounded-3xl p-5 border border-emerald-100/60 shadow-soft-sm text-center space-y-3">
-        <CommunityIllustration className="my-1" />
+    <div className="pb-24 px-4 pt-1 space-y-3.5 max-w-md mx-auto">
+      {/* Grow Together Hero Banner - Frosted Glass */}
+      <div className="ios-glass-card rounded-[28px] p-5 text-center space-y-3 shadow-md">
+        <CommunityIllustration className="my-1 drop-shadow-xs" />
 
         <div className="space-y-1">
           <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Grow Together</h2>
           <p className="text-xs text-slate-500 max-w-[260px] mx-auto leading-relaxed">
-            Join a community of ambitious learners and achievers.
+            Join a community of ambitious learners and flow achievers.
           </p>
         </div>
 
-        <button
+        <motion.button
+          whileTap={{ scale: 0.95 }}
           onClick={() => {
             const firstUnjoined = communities.find((c) => !c.isJoined);
             if (firstUnjoined) {
@@ -29,32 +30,32 @@ export const CommunityScreen: React.FC = () => {
               showToast("You've joined all trending communities! 🔥");
             }
           }}
-          className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs py-3 rounded-2xl shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-1.5"
+          className="w-full bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 active:scale-95 text-white font-bold text-xs py-3 rounded-2xl shadow-md shadow-emerald-500/25 transition-all flex items-center justify-center gap-1.5"
         >
           <span>Join Community</span>
           <span>&rarr;</span>
-        </button>
+        </motion.button>
       </div>
 
       {/* Popular Communities Section */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h3 className="font-bold text-slate-900 text-sm">Popular Communities</h3>
+          <h3 className="font-bold text-slate-900 text-sm tracking-tight">Popular Communities</h3>
           <button
             onClick={() => showToast('Displaying top ranked global communities!')}
-            className="text-xs font-semibold text-slate-400 hover:text-emerald-600 flex items-center gap-0.5"
+            className="text-xs font-semibold text-slate-500 hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
             <span>&rarr;</span>
           </button>
         </div>
 
-        {/* Community List Cards */}
+        {/* Community List Cards - Frosted Glass */}
         <div className="space-y-2.5">
           {communities.map((comm) => (
             <div
               key={comm.id}
-              className="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-soft-sm flex items-center justify-between gap-3"
+              className="ios-glass-card rounded-[22px] p-3.5 flex items-center justify-between gap-3 ios-glass-card-hover"
             >
               <div className="flex items-center gap-3">
                 {/* Avatar Stack */}
@@ -71,41 +72,42 @@ export const CommunityScreen: React.FC = () => {
 
                 <div>
                   <h4 className="font-bold text-slate-900 text-xs">{comm.name}</h4>
-                  <p className="text-[11px] text-slate-400">{comm.members}</p>
+                  <p className="text-[11px] text-slate-500 font-medium">{comm.members}</p>
                 </div>
               </div>
 
               {/* Join / Joined Button */}
-              <button
+              <motion.button
+                whileTap={{ scale: 0.92 }}
                 onClick={() => toggleJoinCommunity(comm.id)}
-                className={`text-xs font-bold px-3.5 py-1.5 rounded-full transition-all active:scale-95 flex items-center gap-1 ${
+                className={`text-xs font-bold px-3.5 py-1.5 rounded-full transition-all flex items-center gap-1 ${
                   comm.isJoined
-                    ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm shadow-emerald-500/20'
+                    ? 'ios-glass-subtle text-slate-700 hover:bg-white'
+                    : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
                 }`}
               >
                 {comm.isJoined && <Check size={13} className="stroke-[3]" />}
                 <span>{comm.isJoined ? 'Joined' : 'Join'}</span>
-              </button>
+              </motion.button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Your Friends Section */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h3 className="font-bold text-slate-900 text-sm">Your Friends</h3>
+          <h3 className="font-bold text-slate-900 text-sm tracking-tight">Your Friends</h3>
           <button
             onClick={() => openModal('friends-list')}
-            className="text-xs font-semibold text-slate-400 hover:text-emerald-600 flex items-center gap-0.5"
+            className="text-xs font-semibold text-slate-500 hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
             <span>&rarr;</span>
           </button>
         </div>
 
-        <div className="bg-white rounded-3xl p-3.5 border border-slate-100 shadow-soft-sm flex items-center justify-between gap-3">
+        <div className="ios-glass-card rounded-[24px] p-3.5 flex items-center justify-between gap-3 ios-glass-card-hover">
           <div className="flex items-center gap-2">
             <div className="flex -space-x-2">
               {friends.map((friend) => (
@@ -118,17 +120,18 @@ export const CommunityScreen: React.FC = () => {
               ))}
             </div>
 
-            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 rounded-full">
               +12
             </span>
           </div>
 
-          <button
+          <motion.button
+            whileTap={{ scale: 0.92 }}
             onClick={() => openModal('friends-list')}
-            className="text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl transition-all active:scale-95"
+            className="text-xs font-bold text-slate-700 ios-glass-subtle px-3 py-1.5 rounded-full hover:bg-white transition-all"
           >
             See Friends &rarr;
-          </button>
+          </motion.button>
         </div>
       </div>
     </div>

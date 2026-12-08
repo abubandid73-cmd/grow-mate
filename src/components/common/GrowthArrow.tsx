@@ -75,3 +75,4 @@ export const GrowthArrow: React.FC<GrowthArrowProps> = ({ className = '', size =
     </div>
   );
 };
+

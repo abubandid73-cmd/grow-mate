@@ -1,43 +1,109 @@
 import React, { useState } from 'react';
-import { Smartphone, LayoutGrid, Monitor, RotateCcw, Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Smartphone, LayoutGrid, Monitor, RotateCcw, Sparkles, Palette, Sun, Moon } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { ScreenType } from '../../types';
+import { ScreenType, WallpaperType } from '../../types';
 import { TopBar } from '../navigation/TopBar';
 import { BottomNavigation } from '../navigation/BottomNavigation';
 import { HomeScreen } from '../../screens/HomeScreen';
+import { DiscoverScreen } from '../../screens/DiscoverScreen';
+import { CreateGoalScreen } from '../../screens/CreateGoalScreen';
 import { AiAssistantScreen } from '../../screens/AiAssistantScreen';
+import { TeamsScreen } from '../../screens/TeamsScreen';
+import { ChatScreen } from '../../screens/ChatScreen';
 import { AnalyticsScreen } from '../../screens/AnalyticsScreen';
+import { ProfileScreen } from '../../screens/ProfileScreen';
+import { OnboardingScreen } from '../../screens/OnboardingScreen';
+import { GoalOnboardingQuiz } from '../../screens/GoalOnboardingQuiz';
 import { AchievementsScreen } from '../../screens/AchievementsScreen';
-import { CommunityScreen } from '../../screens/CommunityScreen';
 import { CalendarScreen } from '../../screens/CalendarScreen';
 import { ProjectsScreen } from '../../screens/ProjectsScreen';
-import { ProfileScreen } from '../../screens/ProfileScreen';
 
 type ViewMode = 'phone' | 'full' | 'gallery';
 
 export const DeviceWrapper: React.FC = () => {
-  const { currentScreen, setCurrentScreen, triggerConfetti, resetAllData } = useApp();
+  const {
+    isAuthenticated,
+    needsGoalSetup,
+    currentScreen,
+    setCurrentScreen,
+    triggerConfetti,
+    resetAllData,
+    wallpaper,
+    setWallpaper,
+    themeMode,
+    toggleThemeMode,
+    isDynamicIslandExpanded,
+    toggleDynamicIsland,
+    showToast,
+  } = useApp();
+
   const [viewMode, setViewMode] = useState<ViewMode>('phone');
+  const [isMobileDevice, setIsMobileDevice] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.innerWidth < 640 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+      : false
+  );
+
+  React.useEffect(() => {
+    const onResize = () => {
+      const mobile =
+        window.innerWidth < 640 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      setIsMobileDevice(mobile);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const getWallpaperClass = (wp: WallpaperType) => {
+    switch (wp) {
+      case 'aurora':
+        return 'wallpaper-aurora';
+      case 'sunset':
+        return 'wallpaper-sunset';
+      case 'crystal':
+        return 'wallpaper-crystal';
+      case 'ios18':
+      default:
+        return 'wallpaper-ios18';
+    }
+  };
 
   const renderScreen = (screen: ScreenType) => {
+    // Authentication Gate: Unauthenticated users always land on the Login/Registration screen first
+    if (!isAuthenticated) {
+      return <OnboardingScreen />;
+    }
+    if (needsGoalSetup) {
+      return <GoalOnboardingQuiz />;
+    }
     switch (screen) {
       case 'home':
         return <HomeScreen />;
+      case 'discover':
+      case 'community':
+        return <DiscoverScreen />;
+      case 'create':
+        return <CreateGoalScreen />;
       case 'ai':
         return <AiAssistantScreen />;
+      case 'teams':
+        return <TeamsScreen />;
+      case 'chat':
+        return <ChatScreen />;
       case 'analytics':
         return <AnalyticsScreen />;
+      case 'profile':
+        return <ProfileScreen />;
+      case 'onboarding':
+        return <OnboardingScreen />;
       case 'achievements':
         return <AchievementsScreen />;
-      case 'community':
-        return <CommunityScreen />;
       case 'calendar':
       case 'tasks':
         return <CalendarScreen />;
       case 'projects':
         return <ProjectsScreen />;
-      case 'profile':
-        return <ProfileScreen />;
       default:
         return <HomeScreen />;
     }
@@ -45,29 +111,58 @@ export const DeviceWrapper: React.FC = () => {
 
   const screenList: { id: ScreenType; label: string; icon: string }[] = [
     { id: 'home', label: 'Home', icon: '🏠' },
-    { id: 'ai', label: 'AI Assistant', icon: '🤖' },
-    { id: 'analytics', label: 'Analytics', icon: '📈' },
-    { id: 'achievements', label: 'Achievements', icon: '🏆' },
-    { id: 'community', label: 'Community', icon: '👥' },
-    { id: 'calendar', label: 'Calendar', icon: '📅' },
-    { id: 'projects', label: 'Projects', icon: '📁' },
-    { id: 'profile', label: 'Profile', icon: '👤' },
+    { id: 'discover', label: 'Discover & Match', icon: '🧭' },
+    { id: 'create', label: 'Maqsad Yaratish', icon: '➕' },
+    { id: 'ai', label: 'AI Planner', icon: '✨' },
+    { id: 'teams', label: 'Partner & Teams', icon: '🤝' },
+    { id: 'chat', label: 'Chat', icon: '💬' },
+    { id: 'analytics', label: 'Progress', icon: '📈' },
+    { id: 'profile', label: 'Profile & Streak', icon: '👤' },
+    { id: 'onboarding', label: 'Onboarding', icon: '🚀' },
   ];
 
+  const wallpaperList: { id: WallpaperType; label: string; dotColor: string }[] = [
+    { id: 'ios18', label: 'iOS 18', dotColor: 'bg-[#4778F5]' },
+    { id: 'aurora', label: 'Aurora', dotColor: 'bg-[#28A879]' },
+    { id: 'sunset', label: 'Sunset', dotColor: 'bg-[#EBAA45]' },
+    { id: 'crystal', label: 'Minimal', dotColor: 'bg-slate-300' },
+  ];
+
+  const themeClass = themeMode === 'dark' ? 'dark-mode' : '';
+
+  if (isMobileDevice) {
+    return (
+      <div
+        className={`h-screen w-full overflow-hidden flex flex-col text-[#111827] select-none transition-colors duration-300 ${getWallpaperClass(
+          wallpaper
+        )} ${themeClass}`}
+      >
+        <div className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+          <TopBar />
+          {renderScreen(currentScreen)}
+        </div>
+        <BottomNavigation />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col font-sans select-none">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans select-none">
       {/* Top Showcase Toolbar */}
-      <nav className="h-14 bg-slate-950/80 backdrop-blur-md border-b border-slate-800 px-4 flex items-center justify-between shrink-0 sticky top-0 z-50">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-extrabold text-sm tracking-tight text-white">
-              Grow Mate <span className="text-emerald-400 font-normal text-xs">v1.0.0</span>
+      <nav className="h-14 bg-slate-900/85 backdrop-blur-xl border-b border-slate-800/80 px-4 flex items-center justify-between shrink-0 sticky top-0 z-50 gap-2">
+        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2 shrink-0">
+            <img src="/logo.png" alt="Grow Mate" className="w-7 h-7 rounded-lg object-cover" />
+            <span className="font-extrabold text-sm tracking-tight text-white flex items-center gap-1.5">
+              <span>Grow Mate</span>
+              <span className="bg-[#14C4B5]/20 text-[#22E58A] border border-[#14C4B5]/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                {themeMode === 'dark' ? 'Dark Mode' : 'Light Mode'}
+              </span>
             </span>
           </div>
 
           {/* Quick Screen Pill Selectors */}
-          <div className="hidden md:flex items-center gap-1 bg-slate-900 border border-slate-800 p-0.5 rounded-full ml-2">
+          <div className="hidden lg:flex items-center gap-1 bg-slate-950/60 border border-slate-800 p-0.5 rounded-full ml-1">
             {screenList.map((s) => (
               <button
                 key={s.id}
@@ -75,11 +170,10 @@ export const DeviceWrapper: React.FC = () => {
                   setCurrentScreen(s.id);
                   if (viewMode === 'gallery') setViewMode('phone');
                 }}
-                className={`text-xs px-2.5 py-1 rounded-full font-medium transition-all flex items-center gap-1 ${
-                  currentScreen === s.id && viewMode !== 'gallery'
-                    ? 'bg-emerald-500 text-white font-bold shadow-xs'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                className={`text-[11px] px-2.5 py-1 rounded-full font-semibold transition-all flex items-center gap-1 whitespace-nowrap ${currentScreen === s.id && viewMode !== 'gallery'
+                  ? 'bg-[#4778F5] text-white shadow-xs'
+                  : 'text-slate-400 hover:text-slate-200'
+                  }`}
               >
                 <span>{s.icon}</span>
                 <span>{s.label}</span>
@@ -88,13 +182,50 @@ export const DeviceWrapper: React.FC = () => {
           </div>
         </div>
 
-        {/* View Mode Controls */}
-        <div className="flex items-center gap-2">
-          {/* Quick Action Tools */}
+        {/* View Mode & Wallpaper Controls */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden sm:flex items-center gap-1 bg-slate-950/60 border border-slate-800 p-0.5 rounded-full px-1.5">
+            <Palette size={13} className="text-slate-400 ml-1 mr-0.5" />
+            {wallpaperList.map((wp) => (
+              <button
+                key={wp.id}
+                onClick={() => {
+                  setWallpaper(wp.id);
+                  showToast(`${wp.label} fon o'rnatildi`);
+                }}
+                className={`text-[11px] px-2 py-0.5 rounded-full font-medium transition-all flex items-center gap-1 ${wallpaper === wp.id
+                  ? 'bg-[#4778F5]/25 text-white font-bold border border-[#4778F5]/40'
+                  : 'text-slate-400 hover:text-slate-200'
+                  }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${wp.dotColor}`} />
+                <span>{wp.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={toggleThemeMode}
+            className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 hover:bg-slate-800 transition-colors flex items-center gap-1.5 text-xs font-bold"
+            title="Toggle Light / Dark Mode"
+          >
+            {themeMode === 'dark' ? (
+              <>
+                <Sun size={14} className="text-amber-400" />
+                <span>Light</span>
+              </>
+            ) : (
+              <>
+                <Moon size={14} className="text-[#14C4B5]" />
+                <span>Dark</span>
+              </>
+            )}
+          </button>
+
           <button
             onClick={triggerConfetti}
             className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-amber-400 hover:bg-slate-800 transition-colors"
-            title="Trigger Confetti"
+            title="Confetti"
           >
             <Sparkles size={16} />
           </button>
@@ -107,31 +238,33 @@ export const DeviceWrapper: React.FC = () => {
             <RotateCcw size={16} />
           </button>
 
-          {/* Mode Switcher */}
           <div className="bg-slate-900 border border-slate-800 p-1 rounded-xl flex items-center gap-1">
             <button
               onClick={() => setViewMode('phone')}
-              className={`p-1.5 rounded-lg transition-all ${
-                viewMode === 'phone' ? 'bg-emerald-500 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'phone'
+                ? 'bg-[#4778F5] text-white shadow-xs'
+                : 'text-slate-400 hover:text-slate-200'
+                }`}
               title="iPhone 16 Pro Viewport"
             >
               <Smartphone size={16} />
             </button>
             <button
               onClick={() => setViewMode('gallery')}
-              className={`p-1.5 rounded-lg transition-all ${
-                viewMode === 'gallery' ? 'bg-emerald-500 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
-              }`}
-              title="8-Screens Reference Gallery"
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'gallery'
+                ? 'bg-[#4778F5] text-white shadow-xs'
+                : 'text-slate-400 hover:text-slate-200'
+                }`}
+              title="All Screens Gallery"
             >
               <LayoutGrid size={16} />
             </button>
             <button
               onClick={() => setViewMode('full')}
-              className={`p-1.5 rounded-lg transition-all ${
-                viewMode === 'full' ? 'bg-emerald-500 text-white shadow-xs' : 'text-slate-400 hover:text-slate-200'
-              }`}
+              className={`p-1.5 rounded-lg transition-all ${viewMode === 'full'
+                ? 'bg-[#4778F5] text-white shadow-xs'
+                : 'text-slate-400 hover:text-slate-200'
+                }`}
               title="Responsive Viewport"
             >
               <Monitor size={16} />
@@ -141,108 +274,146 @@ export const DeviceWrapper: React.FC = () => {
       </nav>
 
       {/* Main View Area */}
-      <main className="flex-1 flex items-center justify-center p-2 sm:p-6 overflow-x-auto">
-        {/* VIEW MODE 1: PHONE FRAME (Default iPhone 16 Pro mockup) */}
+      <main className="flex-1 flex items-center justify-center p-2 sm:p-5 overflow-x-auto">
+        {/* VIEW MODE 1: IPHONE 16 PRO MOCKUP */}
         {viewMode === 'phone' && (
-          <div className="relative w-full max-w-[390px] h-[844px] max-h-[92vh] bg-white rounded-[48px] shadow-[0_25px_70px_rgba(0,0,0,0.65)] ring-[10px] ring-slate-800/90 ring-offset-2 ring-offset-slate-950 flex flex-col overflow-hidden text-slate-900">
-            {/* iOS Status Bar */}
-            <div className="h-10 pt-2 px-7 flex items-center justify-between bg-white text-slate-900 shrink-0 z-40 select-none">
-              <span className="text-[14px] font-bold tracking-tight">9:41</span>
+          <div className="relative">
+            {/* Hardware Side Buttons */}
+            <div className="absolute -left-[5px] top-28 w-[5px] h-9 bg-slate-700/80 rounded-l-md" />
+            <div className="absolute -left-[5px] top-44 w-[5px] h-14 bg-slate-700/80 rounded-l-md" />
+            <div className="absolute -left-[5px] top-62 w-[5px] h-14 bg-slate-700/80 rounded-l-md" />
+            <div className="absolute -right-[5px] top-40 w-[5px] h-20 bg-slate-700/80 rounded-r-md" />
 
-              {/* Dynamic Island Pill */}
-              <div className="w-24 h-5 bg-black rounded-full flex items-center justify-end px-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
+            {/* Titanium Frame */}
+            <div className="relative w-full max-w-[394px] h-[852px] max-h-[92vh] p-[10px] rounded-[54px] bg-gradient-to-b from-[#3a3b40] via-[#242529] to-[#18191c] shadow-[0_25px_80px_rgba(0,0,0,0.85),inset_0_1px_2px_rgba(255,255,255,0.3)] ring-1 ring-white/10 flex flex-col">
+              <div
+                className={`relative w-full h-full rounded-[44px] overflow-hidden flex flex-col text-[#17191F] transition-colors duration-300 ${getWallpaperClass(
+                  wallpaper
+                )} ${themeClass}`}
+              >
+                {/* iOS Status Bar */}
+                <div className="h-11 pt-2 px-6 flex items-center justify-between shrink-0 z-50 select-none text-[#17191F]">
+                  <span className="text-[14px] font-bold tracking-tight">9:41</span>
 
-              {/* Status Icons */}
-              <div className="flex items-center gap-1.5 text-xs">
-                <span className="text-[11px] font-semibold">5G</span>
-                <div className="w-5 h-2.5 border border-slate-900 rounded-xs p-0.5 flex items-center">
-                  <div className="w-full h-full bg-slate-900 rounded-2xs" />
+                  {/* Interactive Dynamic Island */}
+                  <motion.div
+                    layout
+                    onClick={toggleDynamicIsland}
+                    className={`bg-black text-white cursor-pointer transition-all duration-300 shadow-lg ring-1 ring-white/10 flex items-center overflow-hidden ${isDynamicIslandExpanded
+                      ? 'w-64 h-11 rounded-[22px] px-3 justify-between'
+                      : 'w-24 h-6 rounded-full px-2 justify-between'
+                      }`}
+                    title="Dynamic Island Live Activity"
+                  >
+                    {isDynamicIslandExpanded ? (
+                      <div className="w-full flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-[#4778F5]/30 border border-[#4778F5]/40 flex items-center justify-center text-xs">
+                            🤝
+                          </div>
+                          <div className="text-left">
+                            <p className="text-[10px] font-bold leading-tight">
+                              IELTS 7.5+ Jamoasi
+                            </p>
+                            <p className="text-[9px] text-[#85AAFF] font-semibold">
+                              Anvarbek va Madina onlayn
+                            </p>
+                          </div>
+                        </div>
+                        <span className="w-2 h-2 rounded-full bg-[#28A879] animate-pulse" />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="w-2.5 h-2.5 rounded-full bg-slate-900 border border-slate-700/60" />
+                        <span className="w-2 h-2 rounded-full bg-[#28A879] animate-pulse" />
+                      </>
+                    )}
+                  </motion.div>
+
+                  {/* Status Icons */}
+                  <div className="flex items-center gap-1.5 text-xs text-[#17191F]">
+                    <span className="text-[11px] font-bold">5G</span>
+                    <div className="w-5 h-2.5 border border-[#17191F] rounded-xs p-0.5 flex items-center relative">
+                      <div className="w-[85%] h-full bg-[#17191F] rounded-2xs" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Scrollable Screen Content (TopBar scrolls naturally with content) */}
+                <div className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+                  <TopBar />
+                  {renderScreen(currentScreen)}
+                </div>
+
+                {/* Bottom Navigation */}
+                <BottomNavigation />
+
+                {/* iOS Home Indicator */}
+                <div
+                  onClick={() => setCurrentScreen('home')}
+                  className="h-4 flex items-center justify-center shrink-0 z-40 cursor-pointer"
+                  title="Bosh sahifaga qaytish"
+                >
+                  <div className="w-32 h-1 bg-black/35 rounded-full hover:bg-black/60 transition-colors" />
                 </div>
               </div>
-            </div>
-
-            {/* App Header */}
-            <TopBar />
-
-            {/* Scrollable Screen Content */}
-            <div className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar bg-white">
-              {renderScreen(currentScreen)}
-            </div>
-
-            {/* Bottom Nav Bar */}
-            <BottomNavigation />
-
-            {/* iOS Home Indicator Bar */}
-            <div className="h-4 bg-white flex items-center justify-center shrink-0 z-40">
-              <div className="w-32 h-1 bg-slate-300 rounded-full" />
             </div>
           </div>
         )}
 
         {/* VIEW MODE 2: RESPONSIVE / FULL SCREEN */}
         {viewMode === 'full' && (
-          <div className="w-full max-w-2xl min-h-[820px] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden text-slate-900 border border-slate-800/40">
+          <div
+            className={`w-full max-w-2xl min-h-[820px] rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#17191F] border border-slate-800/40 ${getWallpaperClass(
+              wallpaper
+            )} ${themeClass}`}
+          >
             <TopBar />
-            <div className="flex-1 overflow-y-auto p-2 bg-white">
+            <div className="flex-1 overflow-y-auto p-2 no-scrollbar">
               {renderScreen(currentScreen)}
             </div>
             <BottomNavigation />
           </div>
         )}
 
-        {/* VIEW MODE 3: 8-SCREEN GALLERY (Side-by-side exact match to reference image!) */}
+        {/* VIEW MODE 3: COMPLETE SCREENS GALLERY */}
         {viewMode === 'gallery' && (
-          <div className="w-full max-w-7xl py-4">
-            <div className="text-center mb-6">
+          <div className="w-full max-w-7xl py-3">
+            <div className="text-center mb-5">
               <h2 className="text-xl font-bold text-white tracking-tight">
-                Grow Mate — Complete 8 Screens Showcase
+                Grow Mate — Complete UI/UX Specification 1.0 Gallery
               </h2>
               <p className="text-xs text-slate-400 mt-1">
-                Pixel-accurate reconstruction of the reference design. Click any screen to interact directly.
+                Find Your People. Build Your Future. Istalgan ekranni bosib interaktiv sinab ko'ring.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {screenList.map((screen) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {screenList.slice(0, 8).map((screen) => (
                 <div
                   key={screen.id}
                   onClick={() => {
                     setCurrentScreen(screen.id);
                     setViewMode('phone');
                   }}
-                  className={`relative bg-white rounded-[36px] ring-4 cursor-pointer overflow-hidden shadow-2xl transition-all duration-300 hover:scale-[1.02] text-slate-900 flex flex-col h-[680px] ${
-                    currentScreen === screen.id
-                      ? 'ring-emerald-500 shadow-emerald-500/20'
-                      : 'ring-slate-800 hover:ring-slate-700'
-                  }`}
+                  className={`relative rounded-[36px] p-2 ring-2 cursor-pointer overflow-hidden shadow-2xl transition-all duration-300 hover:scale-[1.01] text-[#17191F] flex flex-col h-[690px] bg-slate-900 ${currentScreen === screen.id
+                    ? 'ring-[#4778F5]'
+                    : 'ring-slate-800 hover:ring-slate-700'
+                    }`}
                 >
-                  {/* Miniature Status Bar */}
-                  <div className="h-8 pt-1 px-5 flex items-center justify-between bg-white text-slate-900 shrink-0 select-none text-xs">
-                    <span className="font-bold text-[12px]">9:41</span>
-                    <div className="w-16 h-3.5 bg-black rounded-full" />
-                    <span className="text-[10px]">100%</span>
-                  </div>
-
-                  {/* Header */}
-                  <div className="pointer-events-none">
-                    <TopBar />
-                  </div>
-
-                  {/* Content Container */}
-                  <div className="flex-1 overflow-y-auto no-scrollbar pointer-events-none p-1">
-                    {renderScreen(screen.id)}
-                  </div>
-
-                  {/* Bottom Bar */}
-                  <div className="pointer-events-none">
-                    <BottomNavigation />
-                  </div>
-
-                  {/* Indicator */}
-                  <div className="h-3 bg-white flex items-center justify-center shrink-0">
-                    <div className="w-24 h-0.5 bg-slate-300 rounded-full" />
+                  <div
+                    className={`relative w-full h-full rounded-[28px] overflow-hidden flex flex-col ${getWallpaperClass(
+                      wallpaper
+                    )} ${themeClass}`}
+                  >
+                    <div className="h-7 pt-1 px-4 flex items-center justify-between text-[#17191F] shrink-0 text-[11px] font-bold">
+                      <span>9:41</span>
+                      <span className="text-[10px] text-[#4778F5]">{screen.label}</span>
+                      <span>5G</span>
+                    </div>
+                    <div className="flex-1 overflow-y-auto no-scrollbar pointer-events-none p-1">
+                      {renderScreen(screen.id)}
+                    </div>
                   </div>
                 </div>
               ))}

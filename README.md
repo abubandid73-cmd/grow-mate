@@ -97,3 +97,4 @@ In the top showcase toolbar, toggle between:
 - 📱 **iPhone 16 Pro Viewport**: Realistic mobile frame with dynamic island, status bar, and home indicator.
 - 🖼️ **8-Screens Gallery**: Displays all 8 screens from the reference design side-by-side.
 - 💻 **Responsive Viewport**: Adapts cleanly across tablets and desktop monitors.
+
