@@ -75,3 +75,4 @@ export const CommunityIllustration: React.FC<{ className?: string }> = ({ classN
     </div>
   );
 };
+

@@ -1,208 +1,206 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Plus, Check, CheckCircle2, Circle } from 'lucide-react';
+import { Check, Edit3, Trash2, Calendar as CalendarIcon, Plus, Play } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+
+const TASK_PASTEL_CIRCLES = [
+  { bg: 'bg-white text-[#111111]', emoji: '🎯' },
+  { bg: 'pastel-circle-lavender', emoji: '📊' },
+  { bg: 'pastel-circle-sky', emoji: '📚' },
+  { bg: 'pastel-circle-peach', emoji: '🚀' },
+  { bg: 'pastel-circle-blush', emoji: '💪' },
+];
 
 export const CalendarScreen: React.FC = () => {
   const {
     tasks,
     toggleTask,
+    deleteTask,
+    activePartner,
     calendarEvents,
     toggleCalendarEvent,
-    selectedDate,
-    setSelectedDate,
+    deleteCalendarEvent,
     openModal,
-    showToast,
+    t,
   } = useApp();
 
-  const [viewMode, setViewMode] = useState<'Month' | 'Week' | 'Day'>('Month');
-  const [currentMonth, setCurrentMonth] = useState('November 2026');
+  const [showEvents, setShowEvents] = useState(false);
 
-  // Days of week
-  const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-  // Calendar dates matrix matching the exact reference:
-  // Starts with Oct 26..31, then Nov 1 (Sunday), then Nov 2..29
-  const calendarCells = [
-    { day: 26, isCurrentMonth: false, fullDate: '2026-10-26' },
-    { day: 27, isCurrentMonth: false, fullDate: '2026-10-27' },
-    { day: 28, isCurrentMonth: false, fullDate: '2026-10-28' },
-    { day: 29, isCurrentMonth: false, fullDate: '2026-10-29' },
-    { day: 30, isCurrentMonth: false, fullDate: '2026-10-30' },
-    { day: 31, isCurrentMonth: false, fullDate: '2026-10-31' },
-    { day: 1, isCurrentMonth: true, fullDate: '2026-11-01', isReferenceActive: true },
-    { day: 2, isCurrentMonth: true, fullDate: '2026-11-02' },
-    { day: 3, isCurrentMonth: true, fullDate: '2026-11-03' },
-    { day: 4, isCurrentMonth: true, fullDate: '2026-11-04' },
-    { day: 5, isCurrentMonth: true, fullDate: '2026-11-05' },
-    { day: 6, isCurrentMonth: true, fullDate: '2026-11-06' },
-    { day: 7, isCurrentMonth: true, fullDate: '2026-11-07' },
-    { day: 8, isCurrentMonth: true, fullDate: '2026-11-08' },
-    { day: 9, isCurrentMonth: true, fullDate: '2026-11-09' },
-    { day: 10, isCurrentMonth: true, fullDate: '2026-11-10' },
-    { day: 11, isCurrentMonth: true, fullDate: '2026-11-11' },
-    { day: 12, isCurrentMonth: true, fullDate: '2026-11-12' },
-    { day: 13, isCurrentMonth: true, fullDate: '2026-11-13' },
-    { day: 14, isCurrentMonth: true, fullDate: '2026-11-14' },
-    { day: 15, isCurrentMonth: true, fullDate: '2026-11-15' },
-    { day: 16, isCurrentMonth: true, fullDate: '2026-11-16' },
-    { day: 17, isCurrentMonth: true, fullDate: '2026-11-17' },
-    { day: 18, isCurrentMonth: true, fullDate: '2026-11-18' },
-    { day: 19, isCurrentMonth: true, fullDate: '2026-11-19' },
-    { day: 20, isCurrentMonth: true, fullDate: '2026-11-20' },
-    { day: 21, isCurrentMonth: true, fullDate: '2026-11-21' },
-    { day: 22, isCurrentMonth: true, fullDate: '2026-11-22' },
-    { day: 23, isCurrentMonth: true, fullDate: '2026-11-23' },
-    { day: 24, isCurrentMonth: true, fullDate: '2026-11-24' },
-    { day: 25, isCurrentMonth: true, fullDate: '2026-11-25' },
-    { day: 26, isCurrentMonth: true, fullDate: '2026-11-26' },
-    { day: 27, isCurrentMonth: true, fullDate: '2026-11-27' },
-    { day: 28, isCurrentMonth: true, fullDate: '2026-11-28' },
-    { day: 29, isCurrentMonth: true, fullDate: '2026-11-29' },
-  ];
-
-  // Primary tasks shown in Reference:
-  // 1. Learn English (30 min) [checked]
-  // 2. Complete 6 tasks [checked]
-  // 3. Read a book (20 min) [unchecked]
-  const displayedTasks = tasks.slice(0, 3);
+  const partnerName = activePartner?.name || t('Hamroh', 'Партнер', 'Partner');
 
   return (
-    <div className="pb-24 px-4 pt-1 space-y-4 max-w-md mx-auto">
-      {/* Segmented View Selector */}
-      <div className="bg-slate-100 p-1 rounded-2xl flex items-center justify-between">
-        {(['Month', 'Week', 'Day'] as const).map((view) => (
-          <button
-            key={view}
-            onClick={() => setViewMode(view)}
-            className={`flex-1 py-1.5 text-xs font-bold rounded-xl transition-all ${
-              viewMode === view
-                ? 'bg-emerald-500 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {view}
-          </button>
-        ))}
-      </div>
-
-      {/* Calendar Card */}
-      <div className="bg-white rounded-3xl p-4 border border-slate-100 shadow-soft-sm">
-        {/* Month Switcher Header */}
-        <div className="flex items-center justify-between px-2 mb-3">
-          <button
-            onClick={() => showToast('Previous month')}
-            className="p-1 rounded-full text-slate-500 hover:bg-slate-100 transition-colors"
-          >
-            <ChevronLeft size={18} />
-          </button>
-
-          <span className="font-extrabold text-slate-900 text-sm tracking-tight">
-            {currentMonth}
-          </span>
-
-          <button
-            onClick={() => showToast('Next month')}
-            className="p-1 rounded-full text-slate-500 hover:bg-slate-100 transition-colors"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-
-        {/* Days of week */}
-        <div className="grid grid-cols-7 gap-1 text-center mb-1">
-          {daysOfWeek.map((d) => (
-            <span key={d} className="text-[11px] font-bold text-slate-400 py-1">
-              {d}
-            </span>
-          ))}
-        </div>
-
-        {/* Calendar Matrix */}
-        <div className="grid grid-cols-7 gap-1 text-center">
-          {calendarCells.map((cell, idx) => {
-            const isSelected = selectedDate === cell.fullDate;
-            const isRefActive = cell.isReferenceActive;
-
-            return (
-              <button
-                key={idx}
-                onClick={() => setSelectedDate(cell.fullDate)}
-                className={`h-9 flex items-center justify-center rounded-full text-xs font-semibold transition-all relative ${
-                  isRefActive || isSelected
-                    ? 'bg-emerald-500 text-white font-bold shadow-md shadow-emerald-500/25 scale-105'
-                    : cell.isCurrentMonth
-                    ? 'text-slate-700 hover:bg-slate-100'
-                    : 'text-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {cell.day}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Today's Plan Section */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h3 className="font-bold text-slate-900 text-sm">Today's Plan</h3>
+    <div className="pb-24 px-6 pt-2 space-y-4 max-w-md mx-auto">
+      {/* Quick Filter & Add Bar */}
+      <div className="flex items-center justify-between">
+        <div className="inline-flex items-center gap-1.5">
           <button
             onClick={() => openModal('all-tasks')}
-            className="text-xs font-semibold text-slate-400 hover:text-emerald-600 flex items-center gap-0.5"
+            className="px-3.5 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-bold"
           >
-            <span>View all</span>
-            <span>&rarr;</span>
+            Barchasi ({tasks.length})
+          </button>
+          <button
+            onClick={() => setShowEvents(!showEvents)}
+            className="px-3.5 py-1.5 rounded-full bg-[#F3F4F2] text-[#111111] text-[11px] font-bold flex items-center gap-1"
+          >
+            <CalendarIcon size={12} />
+            <span>Tadbirlar ({calendarEvents.length})</span>
           </button>
         </div>
 
-        {/* Plan Checklist Items */}
-        <div className="space-y-2">
-          {displayedTasks.map((t) => (
-            <motion.div
-              key={t.id}
-              whileTap={{ scale: 0.99 }}
-              onClick={() => toggleTask(t.id)}
-              className="bg-white rounded-2xl p-3.5 border border-slate-100 shadow-soft-sm flex items-center justify-between gap-3 cursor-pointer hover:border-emerald-200 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors ${
-                    t.completed
-                      ? 'bg-emerald-500 text-white shadow-xs'
-                      : 'border-2 border-slate-300 text-transparent'
-                  }`}
-                >
-                  <Check size={14} className="stroke-[3]" />
-                </div>
-
-                <span
-                  className={`text-xs font-bold transition-all ${
-                    t.completed ? 'text-slate-400 line-through' : 'text-slate-800'
-                  }`}
-                >
-                  {t.title} {t.duration ? `(${t.duration})` : ''}
-                </span>
-              </div>
-
-              {t.completed && (
-                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                  Done
-                </span>
-              )}
-            </motion.div>
-          ))}
-        </div>
+        <button
+          onClick={() => openModal('quick-add')}
+          className="text-xs font-extrabold text-[#111111] flex items-center gap-0.5"
+        >
+          <Plus size={14} />
+          <span>Yangi vazifa</span>
+        </button>
       </div>
 
-      {/* + Add Event Full Width Button */}
-      <button
-        onClick={() => openModal('add-event')}
-        className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-98 text-white font-bold text-sm py-3.5 rounded-full shadow-lg shadow-emerald-500/25 transition-all flex items-center justify-center gap-2"
-      >
-        <Plus size={18} className="stroke-[2.8]" />
-        <span>Add Event</span>
-      </button>
+      {/* DAILY TASKS & ACCOUNTABILITY STREAM (Top Featured Neon Lime Card + Clean Cards) */}
+      <div className="space-y-3.5">
+        {tasks.map((t, idx) => {
+          const isFeaturedNeon = idx === 0;
+          const circle = TASK_PASTEL_CIRCLES[idx % TASK_PASTEL_CIRCLES.length];
+
+          return (
+            <motion.div
+              key={t.id}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => toggleTask(t.id)}
+              className={`rounded-[30px] p-5 space-y-3.5 cursor-pointer relative transition-all ${
+                isFeaturedNeon
+                  ? 'gm-neon-card shadow-[0_14px_30px_-8px_rgba(163,243,92,0.55)]'
+                  : 'bg-[#F3F4F2] text-[#111111] border border-black/[0.03]'
+              }`}
+            >
+              {/* Top Row: Circle Emblem with Check + Timestamp & Task Title + Actions */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative shrink-0">
+                    <div
+                      className={`w-11 h-11 rounded-full ${circle.bg} flex items-center justify-center text-base shadow-2xs`}
+                    >
+                      {circle.emoji}
+                    </div>
+                    {t.completed && (
+                      <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#F7D154] text-[#111111] flex items-center justify-center shadow-2xs">
+                        <Check size={10} className="stroke-[3]" />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold text-[#111111]/60">
+                      {t.date} • {t.time || '09:00 AM'}
+                    </p>
+                    <h3
+                      className={`text-[15px] font-bold text-[#111111] truncate mt-0.5 ${
+                        t.completed ? 'line-through opacity-65' : ''
+                      }`}
+                    >
+                      {t.title}
+                    </h3>
+                  </div>
+                </div>
+
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    onClick={() => openModal('task-detail', t)}
+                    aria-label="Tahrirlash"
+                    className="w-7 h-7 rounded-full bg-white/75 flex items-center justify-center text-[#111111]"
+                  >
+                    <Edit3 size={12} />
+                  </button>
+                  <button
+                    onClick={() => deleteTask(t.id)}
+                    aria-label="O'chirish"
+                    className="w-7 h-7 rounded-full bg-white/75 flex items-center justify-center text-[#111111]"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Middle Pill Row: Duration, XP Reward & Priority */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="inline-flex items-center gap-1 bg-white rounded-full px-3.5 py-1.5 shadow-2xs">
+                  <span className="text-[11px] font-extrabold text-[#111111]">
+                    {t.duration || '30 min'}
+                  </span>
+                  <span className="text-xs">⏱️</span>
+                </div>
+
+                <div className="inline-flex items-center bg-white rounded-full px-3.5 py-1.5 shadow-2xs">
+                  <span className="text-[11px] font-semibold text-[#111111]/80">
+                    {t.completed ? 'Bajarildi ✓ (+30 XP)' : '+30 XP mukofot'}
+                  </span>
+                </div>
+
+                {t.isSharedWithPartner && (
+                  <div className="inline-flex items-center bg-white/75 rounded-full px-3 py-1.5">
+                    <span className="text-[10px] font-bold text-[#111111]">
+                      🤝 Sherik bilan
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Centered Partner Accountability Status */}
+              <div className="pt-1 text-center">
+                <span className="text-[11px] font-bold text-[#111111] hover:underline">
+                  {t.completed
+                    ? `✓ ${partnerName} ga bajarilgani yuborildi`
+                    : `Bajarish va ${partnerName} bilan ulashish`}
+                </span>
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Scheduled Events */}
+      {showEvents && (
+        <div className="space-y-2.5 pt-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+              Rejalashtirilgan Uchrashuvlar
+            </h3>
+            <button
+              onClick={() => openModal('add-event')}
+              className="text-xs font-bold text-slate-900 underline"
+            >
+              + Tadbir qo'shish
+            </button>
+          </div>
+          {calendarEvents.map((ev) => (
+            <div
+              key={ev.id}
+              onClick={() => toggleCalendarEvent(ev.id)}
+              className="rounded-3xl bg-[#F3F4F2] p-4 flex items-center justify-between text-xs cursor-pointer"
+            >
+              <div>
+                <p className="font-bold text-[#111111]">{ev.title}</p>
+                <p className="text-[11px] text-[#8A8A8E]">
+                  {ev.date} • {ev.time} ({ev.duration})
+                </p>
+              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteCalendarEvent(ev.id);
+                }}
+                className="p-1.5 text-[#111111]"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

@@ -1,0 +1,478 @@
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { Express, Request, Response } from 'express';
+import { createTelegramCustomToken } from './firebaseAdmin';
+
+export interface TelegramUserInfo {
+  id: string;
+  firstName: string;
+  lastName?: string;
+  username?: string;
+}
+
+interface TelegramAuthSession {
+  sessionId: string;
+  code: string;
+  status: 'waiting_bot' | 'code_sent' | 'approved';
+  attempts: number;
+  expiresAt: number;
+  chatId?: number;
+  messageId?: number;
+  telegramUser?: TelegramUserInfo;
+}
+
+const sessions = new Map<string, TelegramAuthSession>();
+const googleRelaySessions = new Map<
+  string,
+  { idToken?: string; accessToken?: string; expiresAt: number }
+>();
+let botToken = '';
+let botUsername = '';
+let pollingStarted = false;
+let pollOffset = 0;
+
+function loadEnvTokenIfNeeded(): string {
+  if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_BOT_TOKEN.trim()) {
+    return process.env.TELEGRAM_BOT_TOKEN.trim();
+  }
+  try {
+    const envPath = path.resolve(process.cwd(), '.env');
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf-8');
+      for (const line of content.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx === -1) continue;
+        const key = trimmed.slice(0, eqIdx).trim();
+        const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
+        if (key === 'TELEGRAM_BOT_TOKEN' && val) {
+          process.env.TELEGRAM_BOT_TOKEN = val;
+          return val;
+        }
+      }
+    }
+  } catch {
+    // ignore .env read errors
+  }
+  return '';
+}
+
+async function tgCall(
+  method: string,
+  body?: Record<string, any>,
+  timeoutMs = 8000
+): Promise<any> {
+  if (!botToken) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function buildDisplayName(u?: TelegramUserInfo): string {
+  if (!u) return 'Telegram Member';
+  const full = [u.firstName, u.lastName].filter(Boolean).join(' ').trim();
+  return full || (u.username ? `@${u.username}` : `User ${u.id}`);
+}
+
+function cleanupExpiredSessions() {
+  const now = Date.now();
+  for (const [id, sess] of sessions.entries()) {
+    if (now > sess.expiresAt + 60_000) {
+      sessions.delete(id);
+    }
+  }
+}
+
+async function handleTelegramUpdate(update: any) {
+  // 1. Handle /start command
+  if (update.message && typeof update.message.text === 'string') {
+    const msg = update.message;
+    const text = msg.text.trim();
+    const chatId: number = msg.chat?.id;
+    const from = msg.from;
+    if (!chatId || !from) return;
+
+    if (text.startsWith('/start')) {
+      const arg = text.slice('/start'.length).trim();
+      const sessionIdArg = arg.startsWith('login_') ? arg.slice('login_'.length).trim() : '';
+
+      const tgUser: TelegramUserInfo = {
+        id: String(from.id),
+        firstName: String(from.first_name || 'Grow Mate'),
+        lastName: from.last_name ? String(from.last_name) : undefined,
+        username: from.username ? String(from.username) : undefined,
+      };
+
+      const otpCode = String(crypto.randomInt(100000, 1000000));
+      let session = sessionIdArg ? sessions.get(sessionIdArg) : undefined;
+
+      if (session && Date.now() <= session.expiresAt) {
+        session.code = otpCode;
+        session.status = 'code_sent';
+        session.chatId = chatId;
+        session.telegramUser = tgUser;
+      } else {
+        // Standalone /start fallback session
+        const fallbackId = `tg_${crypto.randomBytes(8).toString('hex')}`;
+        session = {
+          sessionId: fallbackId,
+          code: otpCode,
+          status: 'code_sent',
+          attempts: 0,
+          expiresAt: Date.now() + 5 * 60 * 1000,
+          chatId,
+          telegramUser: tgUser,
+        };
+        sessions.set(fallbackId, session);
+      }
+
+      const sentRes = await tgCall('sendMessage', {
+        chat_id: chatId,
+        parse_mode: 'HTML',
+        text:
+          `🔐 <b>Grow Mate</b> tasdiqlash kodi: <b>${otpCode}</b>\n\n` +
+          `Kodni ilovaga kiriting yoki pastdagi tugmani bosing (5 daqiqa amal qiladi).`,
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: '✅ Kirishni tasdiqlash',
+                callback_data: `approve_${session.sessionId}`,
+              },
+            ],
+          ],
+        },
+      });
+
+      if (sentRes?.ok && sentRes.result?.message_id) {
+        session.messageId = sentRes.result.message_id;
+      }
+    }
+    return;
+  }
+
+  // 2. Handle 1-tap inline button confirmation
+  if (update.callback_query) {
+    const cq = update.callback_query;
+    const data = String(cq.data || '');
+    const fromId = String(cq.from?.id || '');
+    if (!data.startsWith('approve_')) return;
+
+    const sessionId = data.slice('approve_'.length);
+    const session = sessions.get(sessionId);
+
+    if (!session || Date.now() > session.expiresAt) {
+      await tgCall('answerCallbackQuery', {
+        callback_query_id: cq.id,
+        text: "Kod muddati tugagan. Ilovadan qaytadan urinib ko'ring.",
+        show_alert: true,
+      });
+      return;
+    }
+
+    if (!session.telegramUser || session.telegramUser.id !== fromId) {
+      await tgCall('answerCallbackQuery', {
+        callback_query_id: cq.id,
+        text: "Bu so'rov boshqa foydalanuvchiga tegishli.",
+        show_alert: true,
+      });
+      return;
+    }
+
+    session.status = 'approved';
+    await tgCall('answerCallbackQuery', {
+      callback_query_id: cq.id,
+      text: 'Tasdiqlandi! Ilovaga qayting ✅',
+    });
+
+    if (cq.message?.chat?.id && cq.message?.message_id) {
+      await tgCall('editMessageText', {
+        chat_id: cq.message.chat.id,
+        message_id: cq.message.message_id,
+        parse_mode: 'HTML',
+        text: `✅ <b>Grow Mate</b> ilovasiga kirish tasdiqlandi!\nEndi ilovaga qaytishingiz mumkin.`,
+      });
+    }
+  }
+}
+
+async function startTelegramPollingLoop() {
+  if (pollingStarted || !botToken) return;
+  pollingStarted = true;
+
+  try {
+    const me = await tgCall('getMe', undefined, 8000);
+    if (me?.ok && me.result?.username) {
+      botUsername = String(me.result.username);
+      console.log(`Telegram Auth Bot connected: @${botUsername}`);
+    } else {
+      console.warn('Telegram getMe failed — check TELEGRAM_BOT_TOKEN');
+      pollingStarted = false;
+      setTimeout(() => {
+        void startTelegramPollingLoop();
+      }, 10000);
+      return;
+    }
+  } catch (err) {
+    console.warn('Telegram API unreachable (will auto-retry in 10s):', (err as Error)?.message || err);
+    pollingStarted = false;
+    setTimeout(() => {
+      void startTelegramPollingLoop();
+    }, 10000);
+    return;
+  }
+
+  const loop = async () => {
+    while (botToken) {
+      try {
+        cleanupExpiredSessions();
+        const res = await tgCall(
+          `getUpdates?timeout=20&offset=${pollOffset}&allowed_updates=${encodeURIComponent(
+            JSON.stringify(['message', 'callback_query'])
+          )}`,
+          undefined,
+          25000
+        );
+        if (res?.ok && Array.isArray(res.result)) {
+          for (const upd of res.result) {
+            if (typeof upd.update_id === 'number' && upd.update_id >= pollOffset) {
+              pollOffset = upd.update_id + 1;
+            }
+            await handleTelegramUpdate(upd);
+          }
+        }
+      } catch {
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+    }
+  };
+
+  void loop();
+}
+
+export function registerTelegramAuthRoutes(app: Express) {
+  botToken = loadEnvTokenIfNeeded();
+  if (botToken) {
+    void startTelegramPollingLoop();
+  }
+
+  app.get('/api/auth/telegram/config', (_req: Request, res: Response) => {
+    res.json({
+      configured: Boolean(botToken && botUsername),
+      botUsername: botUsername || null,
+    });
+  });
+
+  // One-time @BotFather token setup (only when botToken is currently unset)
+  // Google OAuth System-Browser Relay (allows Android WebView users to sign in via real Chrome)
+  app.post('/api/auth/google/start', (_req: Request, res: Response) => {
+    const now = Date.now();
+    for (const [k, v] of googleRelaySessions.entries()) {
+      if (now > v.expiresAt) googleRelaySessions.delete(k);
+    }
+    const stateId = `gg_${crypto.randomBytes(8).toString('hex')}`;
+    googleRelaySessions.set(stateId, { expiresAt: now + 5 * 60 * 1000 });
+    return res.json({ stateId });
+  });
+
+  app.post('/api/auth/google/complete', (req: Request, res: Response) => {
+    const stateId = String(req.body?.stateId || '').trim();
+    const idToken = String(req.body?.idToken || '').trim();
+    const accessToken = String(req.body?.accessToken || '').trim();
+    const entry = googleRelaySessions.get(stateId);
+    if (!entry || Date.now() > entry.expiresAt) {
+      return res.status(410).json({ error: 'GOOGLE_SESSION_EXPIRED' });
+    }
+    if (!idToken && !accessToken) {
+      return res.status(400).json({ error: 'MISSING_GOOGLE_CREDENTIAL' });
+    }
+    entry.idToken = idToken || undefined;
+    entry.accessToken = accessToken || undefined;
+    return res.json({ ok: true });
+  });
+
+  app.get('/api/auth/google/status/:stateId', (req: Request, res: Response) => {
+    const stateId = String(req.params.stateId || '').trim();
+    const entry = googleRelaySessions.get(stateId);
+    if (!entry) {
+      return res.status(404).json({ error: 'GOOGLE_SESSION_NOT_FOUND' });
+    }
+    if (Date.now() > entry.expiresAt) {
+      googleRelaySessions.delete(stateId);
+      return res.status(410).json({ error: 'GOOGLE_SESSION_EXPIRED' });
+    }
+    if (entry.idToken || entry.accessToken) {
+      const idToken = entry.idToken || null;
+      const accessToken = entry.accessToken || null;
+      googleRelaySessions.delete(stateId);
+      return res.json({ status: 'completed', idToken, accessToken });
+    }
+    return res.json({ status: 'pending', idToken: null, accessToken: null });
+  });
+
+  app.post('/api/auth/telegram/start', (_req: Request, res: Response) => {
+    if (!botToken) {
+      return res.status(503).json({
+        error: 'BOT_NOT_CONFIGURED',
+        message:
+          "Telegram bot token hali ulanmagan (.env fayliga TELEGRAM_BOT_TOKEN qo'shing).",
+      });
+    }
+    if (!botUsername) {
+      return res.status(503).json({
+        error: 'TELEGRAM_API_UNREACHABLE',
+        message:
+          "Telegram API (api.telegram.org) ga ulanib bo'lmadi — kompyuterda VPN yoki mobil Hotspot yoqing (yoki serverni bulutga joylang).",
+      });
+    }
+
+    cleanupExpiredSessions();
+    const sessionId = `tg_${crypto.randomBytes(8).toString('hex')}`;
+    sessions.set(sessionId, {
+      sessionId,
+      code: '',
+      status: 'waiting_bot',
+      attempts: 0,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+
+    res.json({
+      sessionId,
+      botUsername,
+      deepLink: `https://t.me/${botUsername}?start=login_${sessionId}`,
+      tgAppLink: `tg://resolve?domain=${botUsername}&start=login_${sessionId}`,
+    });
+  });
+
+  app.get('/api/auth/telegram/status/:sessionId', async (req: Request, res: Response) => {
+    const sessionId = String(req.params.sessionId);
+    const session = sessions.get(sessionId);
+    if (!session) {
+      return res.status(404).json({ error: 'SESSION_NOT_FOUND' });
+    }
+    if (Date.now() > session.expiresAt) {
+      sessions.delete(sessionId);
+      return res.status(410).json({ error: 'SESSION_EXPIRED' });
+    }
+
+    const telegramName = session.telegramUser
+      ? buildDisplayName(session.telegramUser)
+      : undefined;
+
+    if (session.status === 'approved' && session.telegramUser) {
+      const userPayload = {
+        uid: `tg_${session.telegramUser.id}`,
+        name: telegramName || 'Telegram Member',
+        username: session.telegramUser.username || null,
+      };
+      let customToken: string;
+      try {
+        customToken = await createTelegramCustomToken(userPayload.uid, userPayload.username);
+      } catch {
+        return res.status(503).json({ error: 'AUTH_NOT_CONFIGURED' });
+      }
+      // The token is handed out once; the session cannot be replayed.
+      sessions.delete(session.sessionId);
+      return res.json({
+        status: session.status,
+        telegramName,
+        approvedUser: userPayload,
+        customToken,
+      });
+    }
+
+    return res.json({
+      status: session.status,
+      telegramName,
+      approvedUser: null,
+    });
+  });
+
+  app.post('/api/auth/telegram/verify', async (req: Request, res: Response) => {
+    const { sessionId, code } = req.body || {};
+    const cleanCode = String(code || '').replace(/[^0-9]/g, '');
+    if (cleanCode.length !== 6) {
+      return res.status(400).json({
+        error: 'INVALID_CODE_FORMAT',
+        message: '6 xonali tasdiqlash kodini kiriting.',
+      });
+    }
+
+    let session = sessionId ? sessions.get(String(sessionId)) : undefined;
+    // Allow code lookup across active code_sent sessions if user used plain /start
+    if (session && !session.code) {
+      for (const s of sessions.values()) {
+        if (s.status === 'code_sent' && s.code === cleanCode && Date.now() <= s.expiresAt) {
+          session = s;
+          break;
+        }
+      }
+    }
+
+    if (!session || Date.now() > session.expiresAt) {
+      return res.status(410).json({
+        error: 'SESSION_EXPIRED',
+        message: "Tasdiqlash kodi muddati tugagan. Qaytadan kod so'rang.",
+      });
+    }
+
+    if (session.attempts >= 5) {
+      sessions.delete(session.sessionId);
+      return res.status(429).json({
+        error: 'TOO_MANY_ATTEMPTS',
+        message: "Urinishlar soni oshib ketdi. Qaytadan kirishni boshlang.",
+      });
+    }
+
+    session.attempts += 1;
+    if (!session.code || cleanCode !== session.code) {
+      return res.status(401).json({
+        error: 'INCORRECT_CODE',
+        message: "Kod noto'g'ri. Telegram bot yuborgan 6 xonali kodni tekshiring.",
+      });
+    }
+
+    const tgUser = session.telegramUser;
+    if (!tgUser) {
+      return res.status(409).json({
+        error: 'TELEGRAM_USER_UNKNOWN',
+        message: "Telegram foydalanuvchisi aniqlanmadi. Qaytadan kirishni boshlang.",
+      });
+    }
+    const resolvedName = buildDisplayName(tgUser);
+    const uid = `tg_${tgUser.id}`;
+
+    let customToken: string;
+    try {
+      customToken = await createTelegramCustomToken(uid, tgUser.username || null);
+    } catch {
+      return res.status(503).json({
+        error: 'AUTH_NOT_CONFIGURED',
+        message: "Server Firebase bilan ulanmagan (FIREBASE_SERVICE_ACCOUNT).",
+      });
+    }
+    sessions.delete(session.sessionId);
+
+    return res.json({
+      verified: true,
+      user: {
+        uid,
+        name: resolvedName,
+        username: tgUser.username || null,
+      },
+      customToken,
+    });
+  });
+}

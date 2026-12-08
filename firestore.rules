@@ -1,0 +1,104 @@
+rules_version = '2';
+
+// Grow Mate — Cloud Firestore Security Rules
+//
+// Every request must come from a Firebase Auth user:
+//  - Google users sign in with Firebase Auth directly.
+//  - Telegram users get a Firebase custom token from the Grow Mate server (uid `tg_<telegramId>`).
+// Nothing here trusts a uid that the client merely writes into a document.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // `dm__<uidA>__<uidB>` rooms are private to their two members.
+    // Group rooms (`post_group__*`, `team-*`) are open to signed-in users.
+    function canAccessRoom(roomId) {
+      return isSignedIn() && (
+        !roomId.matches('dm__.*')
+        || roomId.split('__')[1] == request.auth.uid
+        || roomId.split('__')[2] == request.auth.uid
+      );
+    }
+
+    // Users (`users/{userId}`): public profile, written only by its owner.
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSelf(userId)
+        && request.resource.data.get('uid', userId) == userId;
+      allow delete: if isSelf(userId);
+    }
+
+    // Goal posts: the author owns the post; other members may join (update) but not take it over.
+    match /goal_posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.id == postId
+        && request.resource.data.title is string
+        && request.resource.data.authorId == request.auth.uid;
+      allow update: if isSignedIn()
+        && request.resource.data.id == postId
+        && request.resource.data.authorId == resource.data.get('authorId', request.resource.data.authorId);
+      allow delete: if isSignedIn() && resource.data.get('authorId', '') == request.auth.uid;
+    }
+
+    // Accountability teams / clubs: the owner owns the team; members may join (update).
+    match /teams/{teamId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.id == teamId
+        && request.resource.data.name is string
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn()
+        && request.resource.data.id == teamId
+        && request.resource.data.get('ownerId', '') == resource.data.get('ownerId', request.resource.data.get('ownerId', ''));
+      allow delete: if isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid;
+    }
+
+    // 1:1 partner requests: only the two people involved may write them.
+    match /connection_requests/{reqId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.status in ['pending', 'accepted', 'rejected', 'cancelled', 'ended'];
+      allow update: if isSignedIn()
+        && request.auth.uid in [resource.data.fromUid, resource.data.toUid]
+        && request.resource.data.fromUid in [resource.data.fromUid, resource.data.toUid]
+        && request.resource.data.toUid in [resource.data.fromUid, resource.data.toUid]
+        && request.resource.data.status in ['pending', 'accepted', 'rejected', 'cancelled', 'ended'];
+      allow delete: if false;
+    }
+
+    // Chat rooms and messages.
+    match /chat_rooms/{roomId} {
+      allow read, write: if canAccessRoom(roomId);
+
+      match /messages/{msgId} {
+        allow read: if canAccessRoom(roomId);
+        allow create: if canAccessRoom(roomId)
+          && request.resource.data.id == msgId
+          && (
+            request.resource.data.authorId == request.auth.uid
+            || (request.resource.data.authorId == 'system' && request.resource.data.get('isSystem', false) == true)
+          )
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000;
+        allow update: if false;
+        allow delete: if isSignedIn() && resource.data.authorId == request.auth.uid;
+      }
+    }
+
+    // Legacy thread mirror (`threads/{threadId}`), used only as an offline fallback.
+    match /threads/{threadId} {
+      allow read, write: if canAccessRoom(threadId);
+    }
+  }
+}

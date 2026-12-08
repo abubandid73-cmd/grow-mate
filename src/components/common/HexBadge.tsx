@@ -75,3 +75,4 @@ export const HexBadge: React.FC<HexBadgeProps> = ({ level = 12, className = '', 
     </div>
   );
 };
+

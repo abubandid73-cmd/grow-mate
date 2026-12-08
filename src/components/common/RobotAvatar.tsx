@@ -142,3 +142,4 @@ export const RobotAvatar: React.FC<RobotAvatarProps> = ({ className = '' }) => {
     </div>
   );
 };
+

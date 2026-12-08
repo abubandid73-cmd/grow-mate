@@ -1,0 +1,385 @@
+import {
+  collection,
+  doc,
+  setDoc,
+  deleteDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  limit,
+  Unsubscribe,
+} from 'firebase/firestore';
+import { firestoreDb } from './firebase';
+import { GoalPost, Team, ThreadMessage } from '../types';
+
+export function getGoalGroupThreadId(postId: string): string {
+  return `post_group__${postId}`;
+}
+
+/**
+ * Canonical 1:1 DM room ID so Phone A and Phone B always share the exact same Firestore thread.
+ */
+export function getDirectThreadId(uidA: string, uidB: string): string {
+  const a = (uidA || '').trim();
+  const b = (uidB || '').trim();
+  if (a.startsWith('post_group__')) return a;
+  if (!a || !b || a === b) return b || a || 'general';
+  // If threadId is already a canonical room ID or a group/team ID, keep it intact
+  if (b.startsWith('dm__') || b.startsWith('team-') || b.startsWith('post_group__')) return b;
+  const sorted = [a, b].sort();
+  return `dm__${sorted[0]}__${sorted[1]}`;
+}
+
+export interface LivePartnerRequest {
+  id: string;
+  fromUid: string;
+  fromName: string;
+  toUid: string;
+  toName: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'ended';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LiveFirestoreUser {
+  id: string;
+  name: string;
+  age: number;
+  location: string;
+  avatar: string;
+  bio: string;
+  goals: string[];
+  streak: number;
+  xp: number;
+  level: number;
+  availability: string;
+  commitmentLevel: string;
+  language: string;
+  isPro?: boolean;
+  verified?: boolean;
+  online?: boolean;
+  updatedAt?: string;
+}
+
+/**
+ * Strip undefined values recursively before writing to Firestore (Firestore rejects `undefined`).
+ */
+function stripUndefined<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function parseDocPayload<T>(data: Record<string, any>, fallbackId: string): T | null {
+  if (!data) return null;
+  if (typeof data.payload === 'string') {
+    try {
+      const parsed = JSON.parse(data.payload);
+      return { id: fallbackId, ...parsed } as T;
+    } catch {
+      return null;
+    }
+  }
+  return { id: fallbackId, ...data } as T;
+}
+
+/**
+ * Subscribe in real time to all Goal Posts (`goal_posts` collection).
+ */
+export function subscribeToGoalPosts(
+  onUpdate: (posts: GoalPost[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const colRef = collection(firestoreDb, 'goal_posts');
+  const q = query(colRef, limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const posts: GoalPost[] = [];
+      snap.forEach((docSnap) => {
+        const parsed = parseDocPayload<GoalPost>(docSnap.data(), docSnap.id);
+        if (parsed && parsed.title) {
+          posts.push(parsed);
+        }
+      });
+      posts.sort(
+        (a, b) =>
+          new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
+      onUpdate(posts);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
+/**
+ * Upsert a Goal Post to live Cloud Firestore (native fields + legacy payload for compatibility).
+ */
+export async function upsertGoalPostLive(post: GoalPost): Promise<void> {
+  if (!post?.id) return;
+  const clean = stripUndefined(post);
+  await setDoc(
+    doc(firestoreDb, 'goal_posts', post.id),
+    {
+      ...clean,
+      payload: JSON.stringify(clean),
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function removeGoalPostLive(postId: string): Promise<void> {
+  if (!postId) return;
+  await deleteDoc(doc(firestoreDb, 'goal_posts', postId));
+}
+
+/**
+ * Subscribe in real time to all Teams / Clubs (`teams` collection).
+ */
+export function subscribeToTeams(
+  onUpdate: (teams: Team[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const colRef = collection(firestoreDb, 'teams');
+  const q = query(colRef, limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const teams: Team[] = [];
+      snap.forEach((docSnap) => {
+        const parsed = parseDocPayload<Team>(docSnap.data(), docSnap.id);
+        if (parsed && parsed.name) {
+          teams.push(parsed);
+        }
+      });
+      onUpdate(teams);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
+export async function upsertTeamLive(team: Team): Promise<void> {
+  if (!team?.id) return;
+  const clean = stripUndefined(team);
+  await setDoc(
+    doc(firestoreDb, 'teams', team.id),
+    {
+      ...clean,
+      payload: JSON.stringify(clean),
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
+}
+
+export async function removeTeamLive(teamId: string): Promise<void> {
+  if (!teamId) return;
+  await deleteDoc(doc(firestoreDb, 'teams', teamId));
+}
+
+/**
+ * Subscribe in real time to all registered real users (`users` collection).
+ */
+export function subscribeToUsers(
+  onUpdate: (users: LiveFirestoreUser[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const colRef = collection(firestoreDb, 'users');
+  const q = query(colRef, limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const users: LiveFirestoreUser[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        const uid = d.uid || docSnap.id;
+        if (!uid) return;
+        users.push({
+          id: uid,
+          name: d.name || 'Grow Mate Member',
+          age: Number(d.age || 20),
+          location: d.location || 'Toshkent',
+          avatar:
+            d.photoUrl ||
+            d.avatar ||
+            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+          bio: d.bio || 'Growing every day on Grow Mate',
+          goals: Array.isArray(d.goals) ? d.goals : [],
+          streak: Number(d.streak || 0),
+          xp: Number(d.xp || 0),
+          level: Number(d.level || 1),
+          availability: d.availability || '60 daqiqa / kun',
+          commitmentLevel: d.commitmentLevel || 'consistent',
+          language: d.language || "O'zbek",
+          isPro: Boolean(d.isPro),
+          verified: true,
+          online: true,
+          updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined,
+        });
+      });
+      onUpdate(users);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
+/**
+ * Upsert current user's live public profile to `users/{uid}`.
+ */
+export async function upsertUserProfileLive(user: {
+  id: string;
+  uid?: string;
+  name: string;
+  age?: number;
+  location?: string;
+  bio?: string;
+  avatar?: string;
+  streak?: number;
+  xp?: number;
+  level?: number;
+  availability?: string;
+  isPro?: boolean;
+}): Promise<void> {
+  const uid = user.uid || user.id;
+  if (!uid) return;
+  await setDoc(
+    doc(firestoreDb, 'users', uid),
+    stripUndefined({
+      uid,
+      name: user.name || 'Grow Mate Member',
+      age: Number(user.age || 20),
+      location: user.location || 'Toshkent',
+      bio: user.bio || '',
+      photoUrl:
+        user.avatar ||
+        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+      streak: Number(user.streak || 0),
+      xp: Number(user.xp || 0),
+      level: Number(user.level || 1),
+      availability: user.availability || '60 daqiqa / kun',
+      isPro: Boolean(user.isPro),
+      updatedAt: new Date().toISOString(),
+    }),
+    { merge: true }
+  );
+}
+
+/**
+ * Real-time Partner Connection Requests (`connection_requests` collection).
+ */
+export function getConnectionRequestId(uidA: string, uidB: string): string {
+  const sorted = [uidA, uidB].sort();
+  return `req__${sorted[0]}__${sorted[1]}`;
+}
+
+export async function upsertConnectionRequestLive(
+  req: LivePartnerRequest
+): Promise<void> {
+  await setDoc(
+    doc(firestoreDb, 'connection_requests', req.id),
+    stripUndefined({
+      ...req,
+      updatedAt: new Date().toISOString(),
+    }),
+    { merge: true }
+  );
+}
+
+export function subscribeToConnectionRequests(
+  currentUid: string,
+  onUpdate: (requests: LivePartnerRequest[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const colRef = collection(firestoreDb, 'connection_requests');
+  const q = query(colRef, limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const relevant: LivePartnerRequest[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as LivePartnerRequest;
+        if (d.fromUid === currentUid || d.toUid === currentUid) {
+          relevant.push({ ...d, id: docSnap.id });
+        }
+      });
+      onUpdate(relevant);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
+/**
+ * Real-time Chat Messages using subcollection `chat_rooms/{roomId}/messages`
+ * AND mirror to `threads/{roomId}` so both phones receive messages in <200ms.
+ */
+export function subscribeToChatRoom(
+  roomId: string,
+  onUpdate: (messages: ThreadMessage[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const msgsRef = collection(firestoreDb, 'chat_rooms', roomId, 'messages');
+  const q = query(msgsRef, orderBy('createdAt', 'asc'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: ThreadMessage[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        list.push({
+          id: docSnap.id,
+          authorId: d.authorId || '',
+          authorName: d.authorName || undefined,
+          authorAvatar: d.authorAvatar || undefined,
+          isSystem: Boolean(d.isSystem),
+          text: d.text || '',
+          attachmentName: d.attachmentName,
+          attachmentUrl: d.attachmentUrl,
+          createdAt: d.createdAt || new Date().toISOString(),
+          read: Boolean(d.read),
+        });
+      });
+      onUpdate(list);
+    },
+    (err) => {
+      onError?.(err);
+    }
+  );
+}
+
+export async function sendChatMessageLive(
+  roomId: string,
+  message: ThreadMessage
+): Promise<void> {
+  if (!roomId || !message?.id) return;
+  const clean = stripUndefined(message);
+  await setDoc(
+    doc(firestoreDb, 'chat_rooms', roomId, 'messages', message.id),
+    clean
+  );
+  // Update room metadata for quick inbox sorting
+  await setDoc(
+    doc(firestoreDb, 'chat_rooms', roomId),
+    {
+      roomId,
+      lastMessage: clean.text,
+      lastAuthorId: clean.authorId,
+      updatedAt: clean.createdAt,
+    },
+    { merge: true }
+  );
+}
+
+export async function deleteChatMessageLive(
+  roomId: string,
+  messageId: string
+): Promise<void> {
+  if (!roomId || !messageId) return;
+  await deleteDoc(doc(firestoreDb, 'chat_rooms', roomId, 'messages', messageId));
+}

@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "987019749815",
+    "project_id": "growmate-246f5",
+    "storage_bucket": "growmate-246f5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:987019749815:android:ad90c4c7a52ea6b0142032",
+        "android_client_info": {
+          "package_name": "uz.growmate.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "987019749815-r8kjmr40j9ca6q52i6t3ddn2615bch2d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChQpSH2KWGRLDCqYY8ayhHmqt-IAxR4wM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "987019749815-r8kjmr40j9ca6q52i6t3ddn2615bch2d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
