@@ -169,8 +169,8 @@ export const CreateGoalScreen: React.FC = () => {
       className="pb-28 px-4 pt-3 space-y-4 max-w-md mx-auto"
     >
       {editingGoalPost && (
-        <div className="p-3 rounded-2xl bg-[#EAF0FF] border border-[#4778F5]/30 flex items-center justify-between text-xs">
-          <span className="font-bold text-[#315ED1]">
+        <div className="p-3 rounded-2xl bg-accent-soft border border-accent-soft flex items-center justify-between text-xs">
+          <span className="font-bold text-accent">
             ✏️ Maqsad tahrirlanmoqda: {editingGoalPost.title}
           </span>
           <button
@@ -180,7 +180,7 @@ export const CreateGoalScreen: React.FC = () => {
               setTitle('');
               setDescription('');
             }}
-            className="text-[#4778F5] font-bold underline"
+            className="text-accent font-bold underline"
           >
             Yangi yaratish
           </button>
@@ -190,7 +190,7 @@ export const CreateGoalScreen: React.FC = () => {
       {errorMsg && (
         <div
           role="alert"
-          className="p-3 rounded-2xl bg-[#E45D65]/12 border border-[#E45D65]/30 text-xs font-semibold text-[#E45D65]"
+          className="p-3 rounded-2xl bg-coral-soft border border-coral text-xs font-semibold text-coral"
         >
           {errorMsg}
         </div>
@@ -201,14 +201,14 @@ export const CreateGoalScreen: React.FC = () => {
         <div className="flex items-center justify-between px-1">
           <label
             htmlFor="goal-title"
-            className="flex items-center gap-1.5 text-[13px] font-bold text-[#17191F]"
+            className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
           >
-            <Target size={16} className="text-[#17191F]" />
+            <Target size={16} className="text-ink" />
             <span>{t('Maqsad nomi', 'Название цели', 'Goal Title')}</span>
           </label>
           <span
             className={`text-[11px] font-semibold ${
-              wordCount > 5 ? 'text-[#E45D65]' : 'text-[#777E8B]'
+              wordCount > 5 ? 'text-coral' : 'text-muted'
             }`}
           >
             {wordCount}/5 {t("so'z", 'слов', 'words')}
@@ -236,7 +236,7 @@ export const CreateGoalScreen: React.FC = () => {
       <div className="space-y-2.5">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+            <label className="block px-1 text-[12px] font-semibold text-muted">
               {t('Kategoriya', 'Категория', 'Category')}
             </label>
             <div className="relative">
@@ -254,7 +254,7 @@ export const CreateGoalScreen: React.FC = () => {
                     if (firstSub) setSubcategoryId(firstSub.id);
                   }
                 }}
-                className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-white border border-[#E9EBF0] text-[13px] font-semibold text-[#17191F] appearance-none focus:outline-none focus:border-[#4778F5]"
+                className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
               >
                 {goalCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -272,13 +272,13 @@ export const CreateGoalScreen: React.FC = () => {
               </select>
               <Plus
                 size={17}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#17191F]"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+            <label className="block px-1 text-[12px] font-semibold text-muted">
               {t('Sub kategoriya', 'Подкатегория', 'Sub-category')}
             </label>
             <div className="relative">
@@ -289,7 +289,7 @@ export const CreateGoalScreen: React.FC = () => {
                   setSubcategoryId(e.target.value);
                   setErrorMsg(null);
                 }}
-                className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-white border border-[#E9EBF0] text-[13px] font-semibold text-[#17191F] appearance-none focus:outline-none focus:border-[#4778F5]"
+                className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
               >
                 {categoryId !== 'other' &&
                   selectedCategory.subcategories.map((sub) => (
@@ -308,7 +308,7 @@ export const CreateGoalScreen: React.FC = () => {
               </select>
               <Plus
                 size={17}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#777E8B]"
+                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
               />
             </div>
           </div>
@@ -351,7 +351,7 @@ export const CreateGoalScreen: React.FC = () => {
 
       {/* 3. Necha kishi kerak? (5 | 10 | 20 | Boshqa) */}
       <div className="space-y-1.5">
-        <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+        <label className="block px-1 text-[12px] font-semibold text-muted">
           {t('Necha kishi kerak?', 'Сколько человек нужно?', 'How many people needed?')}
         </label>
         <div className="grid grid-cols-4 gap-2.5">
@@ -364,8 +364,8 @@ export const CreateGoalScreen: React.FC = () => {
                 onClick={() => setPeoplePreset(item)}
                 className={`h-[52px] rounded-2xl text-[14px] font-bold transition-all border ${
                   active
-                    ? 'bg-[#EAF0FF] border-[#4778F5] text-[#4778F5] shadow-2xs'
-                    : 'bg-white border-[#E9EBF0] text-[#17191F] hover:bg-[#F7F8FA]'
+                    ? 'bg-accent-soft border-accent text-accent shadow-2xs'
+                    : 'bg-surface border-line text-ink hover:bg-surface-2'
                 }`}
               >
                 {item === 'other' ? t('Boshqa', 'Другое', 'Other') : item}
@@ -393,7 +393,7 @@ export const CreateGoalScreen: React.FC = () => {
       {/* 4. Format & Gender + Hudud */}
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+          <label className="block px-1 text-[12px] font-semibold text-muted">
             {t('Format', 'Формат', 'Format')}
           </label>
           <div className="relative">
@@ -401,7 +401,7 @@ export const CreateGoalScreen: React.FC = () => {
               aria-label="Format"
               value={format}
               onChange={(e) => setFormat(e.target.value as GoalFormat)}
-              className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-white border border-[#E9EBF0] text-[13px] font-semibold text-[#17191F] appearance-none focus:outline-none focus:border-[#4778F5]"
+              className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
             >
               <option value="online">Online</option>
               <option value="offline">Offline</option>
@@ -409,13 +409,13 @@ export const CreateGoalScreen: React.FC = () => {
             </select>
             <ChevronDown
               size={16}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#777E8B]"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+          <label className="block px-1 text-[12px] font-semibold text-muted">
             {t('Jins (Gender)', 'Пол (Gender)', 'Gender')}
           </label>
           <div className="relative">
@@ -423,7 +423,7 @@ export const CreateGoalScreen: React.FC = () => {
               aria-label="Gender"
               value={gender}
               onChange={(e) => setGender(e.target.value as GenderPreference)}
-              className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-white border border-[#E9EBF0] text-[13px] font-semibold text-[#17191F] appearance-none focus:outline-none focus:border-[#4778F5]"
+              className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
             >
               <option value="any">{t("Farqi yo'q", 'Не важно', 'Any')}</option>
               <option value="male">{t('Faqat yigitlar', 'Только парни', 'Male only')}</option>
@@ -431,7 +431,7 @@ export const CreateGoalScreen: React.FC = () => {
             </select>
             <ChevronDown
               size={16}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#777E8B]"
+              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
             />
           </div>
         </div>
@@ -439,7 +439,7 @@ export const CreateGoalScreen: React.FC = () => {
 
       {/* Hudud selector */}
       <div className="space-y-1.5">
-        <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+        <label className="block px-1 text-[12px] font-semibold text-muted">
           {t('Hudud', 'Регион / Город', 'Location')}
         </label>
         <div className="relative">
@@ -450,7 +450,7 @@ export const CreateGoalScreen: React.FC = () => {
               setLocation(e.target.value);
               setErrorMsg(null);
             }}
-            className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-white border border-[#E9EBF0] text-[13px] font-semibold text-[#17191F] appearance-none focus:outline-none focus:border-[#4778F5]"
+            className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
           >
             {uzbekRegions.map((reg) => (
               <option key={reg} value={reg}>
@@ -468,7 +468,7 @@ export const CreateGoalScreen: React.FC = () => {
           </select>
           <ChevronDown
             size={16}
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#777E8B]"
+            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
           />
         </div>
         {location === 'other' && (
@@ -491,7 +491,7 @@ export const CreateGoalScreen: React.FC = () => {
 
       {/* 5. Necha kun? (7 | 30 | 90 | Boshqa) */}
       <div className="space-y-1.5">
-        <label className="block px-1 text-[12px] font-semibold text-[#777E8B]">
+        <label className="block px-1 text-[12px] font-semibold text-muted">
           {t('Necha kun?', 'На сколько дней?', 'Duration (Days)')}
         </label>
         <div className="grid grid-cols-4 gap-2.5">
@@ -504,8 +504,8 @@ export const CreateGoalScreen: React.FC = () => {
                 onClick={() => setDaysPreset(item)}
                 className={`h-[52px] rounded-2xl text-[14px] font-bold transition-all border ${
                   active
-                    ? 'bg-[#EAF0FF] border-[#4778F5] text-[#4778F5] shadow-2xs'
-                    : 'bg-white border-[#E9EBF0] text-[#17191F] hover:bg-[#F7F8FA]'
+                    ? 'bg-accent-soft border-accent text-accent shadow-2xs'
+                    : 'bg-surface border-line text-ink hover:bg-surface-2'
                 }`}
               >
                 {item === 'other' ? t('Boshqa', 'Другое', 'Other') : item}
@@ -535,12 +535,12 @@ export const CreateGoalScreen: React.FC = () => {
         <div className="flex items-center justify-between px-1">
           <label
             htmlFor="goal-desc"
-            className="flex items-center gap-1.5 text-[13px] font-bold text-[#17191F]"
+            className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
           >
             <AlignLeft size={16} />
             <span>{t('Tavsif', 'Описание', 'Description')}</span>
           </label>
-          <span className="text-[11px] font-medium text-[#777E8B]">
+          <span className="text-[11px] font-medium text-muted">
             {description.length}/320
           </span>
         </div>
@@ -558,9 +558,9 @@ export const CreateGoalScreen: React.FC = () => {
             'Write about your goal'
           )}
           rows={5}
-          className="w-full rounded-2xl bg-white border border-[#E9EBF0] p-4 text-[13px] text-[#17191F] placeholder-[#777E8B] focus:outline-none focus:border-[#4778F5] resize-none"
+          className="w-full rounded-2xl bg-surface border border-line p-4 text-[13px] text-ink placeholder-[#777E8B] focus:outline-none focus:border-accent resize-none"
         />
-        <p className="text-[11px] text-[#777E8B] px-1">
+        <p className="text-[11px] text-muted px-1">
           {t(
             "Matn maksimum 320 ta belgidan iborat bo'lishi kerak.",
             'Максимум 320 символов.',
@@ -574,7 +574,7 @@ export const CreateGoalScreen: React.FC = () => {
         whileTap={{ scale: 0.98 }}
         type="submit"
         disabled={isSubmitting}
-        className="w-full h-[54px] rounded-2xl bg-[#4778F5] hover:bg-[#315ED1] disabled:bg-[#777E8B] text-white font-bold text-[15px] shadow-glow-blue flex items-center justify-center gap-2 transition-all"
+        className="w-full h-[54px] rounded-2xl bg-accent hover:bg-accent disabled:bg-dim text-white font-bold text-[15px] shadow-glow-blue flex items-center justify-center gap-2 transition-all"
       >
         <Check size={19} className="stroke-[2.8]" />
         <span>

@@ -1,321 +1,203 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { ChevronDown } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { addDays, minutesByDay, skillBreakdown, weekDays, weekStart } from '../services/growth';
+import { dayMonth, minutesToHours, shortWeekdays } from '../services/format';
+import { Screen, Segmented, StatTile } from '../components/ui';
 
-const TIMEFRAME_LABELS = {
-  '7D': {
-    dropdownLabel: 'This week',
-    labels: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-  },
-  '30D': {
-    dropdownLabel: 'This month',
-    labels: ['W1', 'W2', 'W3', 'W4'],
-  },
-  '90D': {
-    dropdownLabel: 'Last 90 days',
-    labels: ['Sep', 'Oct', 'Nov'],
-  },
-} as const;
+type Range = 'week' | 'month';
+
+interface Group {
+  label: string;
+  title: string;
+  days: string[];
+}
+
+const BAR_AREA_PX = 176;
 
 export const AnalyticsScreen: React.FC = () => {
-  const { user, tasks, weeklyAnalytics, t } = useApp();
+  const { t, language, today, myCheckIns, partnerCheckIns, isPartnerConnected, activePartner, personalStreak, sharedStreak } =
+    useApp();
+  const [range, setRange] = useState<Range>('week');
+  const [focus, setFocus] = useState<number | null>(null);
 
-  const [timeframe, setTimeframe] = useState<'7D' | '30D' | '90D'>('7D');
-  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const partnerName = isPartnerConnected ? activePartner.name.split(' ')[0] : '';
 
-  const timeframeMap = {
-    '7D': {
-      dropdownLabel: t('Shu hafta', 'На этой неделе', 'This week'),
-      labels: [
-        t('Yak', 'Вс', 'Sun'),
-        t('Du', 'Пн', 'Mon'),
-        t('Se', 'Вт', 'Tue'),
-        t('Cho', 'Ср', 'Wed'),
-        t('Pay', 'Чт', 'Thu'),
-        t('Ju', 'Пт', 'Fri'),
-        t('Sha', 'Сб', 'Sat'),
-      ],
-    },
-    '30D': {
-      dropdownLabel: t('Shu oy', 'В этом месяце', 'This month'),
-      labels: [t('1-h', '1н', 'W1'), t('2-h', '2н', 'W2'), t('3-h', '3н', 'W3'), t('4-h', '4н', 'W4')],
-    },
-    '90D': {
-      dropdownLabel: t('Oxirgi 90 kun', 'Последние 90 дней', 'Last 90 days'),
-      labels: [t('Sen', 'Сен', 'Sep'), t('Okt', 'Окт', 'Oct'), t('Noy', 'Ноя', 'Nov')],
-    },
-  } as const;
+  const groups: Group[] = useMemo(() => {
+    if (range === 'week') {
+      const labels = shortWeekdays(language);
+      return weekDays(today).map((d, i) => ({ label: labels[i], title: dayMonth(d, language), days: [d] }));
+    }
+    const thisWeek = weekStart(today);
+    return [3, 2, 1, 0].map((back) => {
+      const start = addDays(thisWeek, -7 * back);
+      return {
+        label: dayMonth(start, language).replace(/\s.*/, ''),
+        title: `${dayMonth(start, language)} – ${dayMonth(addDays(start, 6), language)}`,
+        days: Array.from({ length: 7 }, (_, i) => addDays(start, i)),
+      };
+    });
+  }, [range, today, language]);
 
-  const config = timeframeMap[timeframe];
-  const bucketCount = config.labels.length;
-  const activeIdx = Math.min(selectedIdx, bucketCount - 1);
+  const allDays = groups.flatMap((g) => g.days);
+  const elapsedDays = allDays.filter((d) => d <= today);
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  const mine = groups.map((g) => sum(minutesByDay(myCheckIns, g.days)));
+  const theirs = groups.map((g) => sum(minutesByDay(partnerCheckIns, g.days)));
+  const myTotal = sum(mine);
+  const partnerTotal = sum(theirs);
+  const maxMinutes = Math.max(60, ...mine, ...(isPartnerConnected ? theirs : []));
 
-  const handleTimeframeChange = (tf: '7D' | '30D' | '90D') => {
-    setTimeframe(tf);
-    setSelectedIdx(0);
-  };
+  const inRange = myCheckIns.filter((c) => elapsedDays.includes(c.date));
+  const proven = inRange.filter((c) => c.proofType !== 'none').length;
+  const proofPct = inRange.length ? Math.round((proven / inRange.length) * 100) : 0;
+  const skills = skillBreakdown(myCheckIns, elapsedDays);
+  const maxSkill = Math.max(1, ...skills.map((s) => s.minutes));
 
-  // Pure Zero-Based Single Source of Truth Calculations (Tasks)
-  const completedTasksCount = tasks.filter((t) => t.completed).length;
-  const totalTasksCount = tasks.length;
+  const diffH = minutesToHours(Math.abs(partnerTotal - myTotal));
+  const comparison = !isPartnerConnected
+    ? t('sherik bilan solishtirish uchun sherik toping', 'найдите партнёра для сравнения', 'find a partner to compare')
+    : partnerTotal > myTotal
+    ? t(`${partnerName} sizdan ${diffH} soat oldinda`, `${partnerName} впереди на ${diffH} ч`, `${partnerName} is ${diffH}h ahead`)
+    : myTotal > partnerTotal
+    ? t(`Siz ${partnerName}dan ${diffH} soat oldindasiz`, `Вы впереди ${partnerName} на ${diffH} ч`, `You are ${diffH}h ahead of ${partnerName}`)
+    : t(`${partnerName} bilan teng`, `Наравне с ${partnerName}`, `Level with ${partnerName}`);
 
-  // Starts at 0% when no tasks exist or none completed
-  const liveCompletionRate =
-    totalTasksCount === 0
-      ? 0
-      : Math.min(100, Math.round((completedTasksCount / totalTasksCount) * 100));
-
-  const totalFocusHours = Number(
-    weeklyAnalytics.reduce((acc, d) => acc + d.focusHours, 0).toFixed(1)
-  );
-
-  // Build comb bars proportional to real liveCompletionRate (starts at flat 12% baseline when 0%)
-  const totalBars = timeframe === '7D' ? 35 : timeframe === '30D' ? 28 : 27;
-  const barsPerBucket = Math.floor(totalBars / bucketCount);
-  const combBars = Array.from({ length: totalBars }, (_, idx) => {
-    const progress = idx / Math.max(1, totalBars - 1);
-    const heightPct =
-      liveCompletionRate === 0
-        ? 12
-        : Math.round(14 + progress * (liveCompletionRate * 0.78));
-    const bucket = Math.min(bucketCount - 1, Math.floor(idx / barsPerBucket));
-    const isBucketCenter =
-      bucket === activeIdx &&
-      idx === bucket * barsPerBucket + Math.floor(barsPerBucket / 2);
-    return { idx, heightPct, bucket, isBucketCenter };
-  });
-
-  const xStep = 280 / Math.max(1, bucketCount - 1);
-  const activeX = Math.round(20 + activeIdx * xStep);
-  const activeY = liveCompletionRate === 0 ? 72 : Math.max(28, 72 - Math.round(liveCompletionRate * 0.4));
-  const tooltipLeftPct = Math.min(Math.max((activeX / 320) * 100 - 16, 4), 72);
+  const barHeight = (m: number) => (m <= 0 ? 4 : Math.max(6, Math.round((m / maxMinutes) * BAR_AREA_PX)));
 
   return (
-    <div className="pb-4 px-5 pt-1 space-y-4 max-w-md mx-auto">
-      {/* Timeframe Segmented Pills: 7D | 30D | 90D */}
-      <div className="flex items-center justify-between">
-        <div className="ios-segmented-container inline-flex items-center">
-          {(['7D', '30D', '90D'] as const).map((tf) => (
-            <button
-              key={tf}
-              onClick={() => handleTimeframeChange(tf)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
-                timeframe === tf
-                  ? 'bg-[#0B1641] text-white font-extrabold shadow-xs'
-                  : 'text-[var(--gm-text-secondary)] hover:text-[var(--gm-text)]'
-              }`}
-            >
-              {tf}
-            </button>
-          ))}
-        </div>
+    <Screen>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-[34px] font-extrabold tracking-tight">{t('Analitika', 'Аналитика', 'Analytics')}</h1>
+        <Segmented
+          className="w-[200px]"
+          value={range}
+          onChange={(v) => {
+            setRange(v);
+            setFocus(null);
+          }}
+          options={[
+            { id: 'week', label: t('Hafta', 'Неделя', 'Week') },
+            { id: 'month', label: t('Oy', 'Месяц', 'Month') },
+          ]}
+        />
       </div>
 
-      {/* 1. GOAL COMPLETION RATE BENTO CARD */}
-      <div className="gm-bento-card p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-semibold text-[var(--gm-text-secondary)]">
-            {t('Maqsad Bajarilish Ko‘rsatkichi', 'Уровень выполнения целей', 'Goal Completion Rate')}
-          </span>
-          <button
-            onClick={() =>
-              handleTimeframeChange(
-                timeframe === '7D' ? '30D' : timeframe === '30D' ? '90D' : '7D'
-              )
-            }
-            className="px-3 py-1 rounded-full gm-bento-elevated text-[11px] font-bold text-[var(--gm-text)] flex items-center gap-1"
-          >
-            <span>{config.dropdownLabel}</span>
-            <ChevronDown size={12} />
-          </button>
-        </div>
-
-        <div>
-          <div className="flex items-baseline">
-            <span className="text-[32px] font-extrabold text-[var(--gm-text)] tracking-tight leading-none">
-              {liveCompletionRate}
-            </span>
-            <span className="text-[22px] font-normal text-[var(--gm-text-muted)] leading-none">
-              .0%
-            </span>
-          </div>
-          <p className="text-[11px] font-semibold text-[var(--gm-text-secondary)] mt-1.5 flex items-center gap-1">
-            <span className="text-[var(--gm-accent-text)] font-extrabold">
-              {completedTasksCount}/{totalTasksCount} {t('vazifa bajarildi', 'задач выполнено', 'tasks completed')}
-            </span>
-          </p>
-        </div>
-
-        {/* Vertical Comb Bar Chart */}
-        <div className="pt-7 pb-1 relative">
-          <motion.div
-            key={`${timeframe}-${activeIdx}-${liveCompletionRate}`}
-            initial={{ opacity: 0, y: 6, rotate: -6 }}
-            animate={{ opacity: 1, y: 0, rotate: -6 }}
-            style={{ left: `${tooltipLeftPct}%` }}
-            className="absolute top-0 z-20 px-3 py-1 rounded-full bg-[#0B1641] text-white text-[11px] font-extrabold shadow-lg pointer-events-none"
-          >
-            {liveCompletionRate}% • {config.labels[activeIdx]}
-          </motion.div>
-
-          <div className="h-24 flex items-end justify-between gap-[3px] px-1">
-            {combBars.map((bar) => {
-              if (bar.isBucketCenter) {
-                return (
-                  <motion.div
-                    key={bar.idx}
-                    layout
-                    onClick={() => setSelectedIdx(bar.bucket)}
-                    style={{ height: `${bar.heightPct}%` }}
-                    className="w-5 rounded-t-md bg-[#0B1641] cursor-pointer shrink-0 shadow-sm"
-                  />
-                );
-              }
-              return (
-                <div
-                  key={bar.idx}
-                  onClick={() => setSelectedIdx(bar.bucket)}
-                  style={{ height: `${bar.heightPct}%` }}
-                  className={`flex-1 rounded-full transition-colors cursor-pointer ${
-                    bar.bucket === activeIdx
-                      ? 'bg-[#5A65BA]'
-                      : 'bg-[#C5BBE6]/55 hover:bg-[#5A65BA]/60'
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between px-2 pt-2.5">
-            {config.labels.map((label, idx) => (
-              <button
-                key={label}
-                onClick={() => setSelectedIdx(idx)}
-                className={`text-[11px] transition-colors ${
-                  activeIdx === idx
-                    ? 'font-extrabold text-[var(--gm-accent-text)]'
-                    : 'font-medium text-[var(--gm-text-muted)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+      <section className="gm-hero mt-6 p-5">
+        <div className="flex items-center gap-4">
+          <span className="text-[72px] leading-[0.9] font-extrabold tabular">{minutesToHours(myTotal)}</span>
+          <div className="min-w-0">
+            <p className="text-[20px] font-extrabold">
+              {range === 'week' ? t('soat bu hafta', 'ч на этой неделе', 'h this week') : t('soat 4 haftada', 'ч за 4 недели', 'h in 4 weeks')}
+            </p>
+            <p className="text-[15px] text-hero-muted">{comparison}</p>
           </div>
         </div>
-      </div>
-
-      {/* 2. ACTIVITY & STREAK BREAKDOWN BENTO CARD */}
-      <div className="gm-bento-card p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-semibold text-[var(--gm-text-secondary)]">
-            {t('Faollik va Streak Tahlili', 'Статистика активности и стрика', 'Activity & Streak Breakdown')}
-          </span>
-          <button
-            onClick={() => setSelectedIdx((prev) => (prev + 1) % bucketCount)}
-            className="px-3 py-1 rounded-full gm-bento-elevated text-[11px] font-bold text-[var(--gm-text)] flex items-center gap-1"
-          >
-            <span>{config.dropdownLabel}</span>
-            <ChevronDown size={12} />
-          </button>
+        <div className="mt-5 flex gap-3">
+          <StatTile value={`${inRange.length}/${elapsedDays.length}`} label="check-in" />
+          <StatTile value={`${proofPct}%`} label={t('isbotli', 'с пруфом', 'with proof')} tone="accent" />
+          <StatTile value={isPartnerConnected ? sharedStreak : personalStreak} label="streak" />
         </div>
+      </section>
 
-        <div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-[30px] font-extrabold text-[var(--gm-text)] tracking-tight leading-none">
-              {completedTasksCount}
+      <section className="gm-card mt-4 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[19px] font-extrabold">
+            {range === 'week' ? t('Kunlik soatlar', 'Часы по дням', 'Daily hours') : t('Haftalik soatlar', 'Часы по неделям', 'Weekly hours')}
+          </h2>
+          <div className="flex items-center gap-3 text-[14px] text-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--series-you)' }} />
+              {t('Siz', 'Вы', 'You')}
             </span>
-            <span className="text-[16px] font-normal text-[var(--gm-text-secondary)] leading-none">
-              {t('Bajarilgan Sessiya', 'Сессий выполнено', 'Sessions Done')}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 mt-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full gm-bento-elevated text-[var(--gm-text)] text-[11px] font-bold">
-              🔥 {user.streak} {t('Faol Streak', 'Активный стрик', 'Active Streak')}
-            </span>
+            {isPartnerConnected && (
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: 'var(--series-partner)' }} />
+                {partnerName}
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="pt-4 pb-1 relative">
-          <div className="relative h-28 w-full">
-            <motion.div
-              key={`wave-${timeframe}-${activeIdx}-${completedTasksCount}`}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              style={{
-                left: `${tooltipLeftPct}%`,
-                top: `${Math.max(activeY - 30, 0)}px`,
-              }}
-              className="absolute z-20 px-3 py-1 rounded-full bg-[#0B1641] text-white text-[11px] font-extrabold shadow-md pointer-events-none"
+        <div className="relative mt-5">
+          {focus !== null && (
+            <div
+              role="status"
+              className="absolute -top-2 z-10 px-3 py-2 rounded-xl bg-invert text-invert-ink text-[13px] leading-snug pointer-events-none -translate-x-1/2 -translate-y-full whitespace-nowrap"
+              style={{ left: `${((focus + 0.5) / groups.length) * 100}%` }}
             >
-              {completedTasksCount} {t('Sessiya', 'Сессий', 'Sessions')} • {config.labels[activeIdx]}
-            </motion.div>
-
-            <svg viewBox="0 0 320 100" className="w-full h-full overflow-visible">
-              <line
-                x1="8"
-                y1="72"
-                x2="312"
-                y2="72"
-                stroke="currentColor"
-                strokeOpacity="0.16"
-                strokeWidth="1"
-              />
-              {completedTasksCount === 0 ? (
-                <line
-                  x1="10"
-                  y1="72"
-                  x2="312"
-                  y2="72"
-                  stroke="#5A65BA"
-                  strokeWidth="2.4"
-                />
-              ) : (
-                <path
-                  d={`M 10 72 C 90 72, 180 ${activeY}, 312 ${activeY}`}
-                  fill="none"
-                  stroke="#5A65BA"
-                  strokeWidth="2.4"
-                />
+              <p className="font-bold">{groups[focus].title}</p>
+              <p>
+                {t('Siz', 'Вы', 'You')}: {minutesToHours(mine[focus])} {t('soat', 'ч', 'h')}
+              </p>
+              {isPartnerConnected && (
+                <p>
+                  {partnerName}: {minutesToHours(theirs[focus])} {t('soat', 'ч', 'h')}
+                </p>
               )}
-              <line
-                x1={activeX}
-                y1={activeY}
-                x2={activeX}
-                y2="92"
-                stroke="#5A65BA"
-                strokeOpacity="0.5"
-                strokeWidth="1.5"
-              />
-              <circle
-                cx={activeX}
-                cy={activeY}
-                r="5"
-                fill="#0B1641"
-                stroke="#C5BBE6"
-                strokeWidth="2"
-              />
-            </svg>
-          </div>
-
-          <div className="flex items-center justify-between px-2 pt-1">
-            {config.labels.map((label, idx) => (
+            </div>
+          )}
+          <div className="flex items-end" style={{ height: BAR_AREA_PX }} onMouseLeave={() => setFocus(null)}>
+            {groups.map((g, i) => (
               <button
-                key={label}
-                onClick={() => setSelectedIdx(idx)}
-                className={`text-[11px] transition-colors ${
-                  activeIdx === idx
-                    ? 'font-extrabold text-[var(--gm-accent-text)]'
-                    : 'font-medium text-[var(--gm-text-muted)]'
+                key={g.label + i}
+                type="button"
+                aria-label={`${g.title}: ${minutesToHours(mine[i])}${isPartnerConnected ? ` / ${minutesToHours(theirs[i])}` : ''}`}
+                onMouseEnter={() => setFocus(i)}
+                onClick={() => setFocus(focus === i ? null : i)}
+                className={`flex-1 h-full flex items-end justify-center gap-[2px] rounded-xl transition-opacity ${
+                  focus !== null && focus !== i ? 'opacity-50' : ''
                 }`}
               >
-                {label}
+                {g.days[0] <= today && (
+                  <span
+                    className="w-3 rounded-t-[4px]"
+                    style={{ height: barHeight(mine[i]), background: 'var(--series-you)' }}
+                  />
+                )}
+                {isPartnerConnected && g.days[0] <= today && (
+                  <span
+                    className="w-3 rounded-t-[4px]"
+                    style={{ height: barHeight(theirs[i]), background: 'var(--series-partner)' }}
+                  />
+                )}
               </button>
             ))}
           </div>
+          <div className="mt-3 flex border-t border-line pt-3">
+            {groups.map((g, i) => (
+              <span key={g.label + i} className={`flex-1 text-center text-[14px] ${g.days.includes(today) ? 'font-bold text-ink' : 'text-muted'}`}>
+                {g.label}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
-    </div>
+      </section>
+
+      <section className="gm-card mt-4 p-5">
+        <h2 className="text-[19px] font-extrabold">{t("Ko'nikmalar bo'yicha (sizniki)", 'По навыкам (ваши)', 'By skill (yours)')}</h2>
+        {skills.length === 0 ? (
+          <p className="mt-3 text-[15px] text-muted">
+            {t('Check-in qilganingizda shu yerda ko‘rinadi.', 'Появится после check-in.', 'Shows up after your check-ins.')}
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3.5">
+            {skills.slice(0, 6).map((s) => (
+              <li key={s.skill} className="grid grid-cols-[96px_1fr_48px] items-center gap-3">
+                <span className="text-[16px] font-semibold truncate">{s.skill}</span>
+                <span className="h-2.5 rounded-full bg-surface-3 overflow-hidden">
+                  <span
+                    className="block h-full rounded-full"
+                    style={{ width: `${(s.minutes / maxSkill) * 100}%`, background: 'var(--series-you)' }}
+                  />
+                </span>
+                <span className="text-right text-[15px] text-muted tabular">
+                  {minutesToHours(s.minutes)} {t('s', 'ч', 'h')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </Screen>
   );
 };

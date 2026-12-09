@@ -1,368 +1,311 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import {
-  ArrowLeft,
-  Send,
-  Paperclip,
-  MessageSquare,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronLeft, Image as ImageIcon, MoreVertical, Plus, Sparkles, UserPlus, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { CheckIn, ThreadMessage } from '../types';
+import { checkInMinutes, PROOF_POINTS, toDateKey, weekDays } from '../services/growth';
+import { relativeDay } from '../services/format';
 import { getGoalGroupThreadId } from '../services/firestoreSync';
+import { Avatar, PrimaryButton, Screen } from '../components/ui';
 
-function formatMessageTime(iso?: string): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
+const isGroupThread = (id: string) => id.startsWith('post_group__') || id.startsWith('team-');
+
+const CheckInCard: React.FC<{
+  checkIn: CheckIn | undefined;
+  fallbackText: string;
+  mine: boolean;
+  onVerify: () => Promise<void>;
+}> = ({ checkIn, fallbackText, mine, onVerify }) => {
+  const { t } = useApp();
+  const [verifying, setVerifying] = useState(false);
+  if (!checkIn) {
+    return <div className="gm-card px-5 py-4 text-[16px]">{fallbackText}</div>;
+  }
+  const headline = checkIn.items[0]?.skill || checkIn.items[0]?.title || 'Check-in';
+  const isImage = checkIn.proofUrl && (checkIn.proofType === 'photo' || checkIn.proofType === 'screen');
+
+  return (
+    <div className="gm-card gm-card-accent p-4 w-full">
+      <div className="flex items-center justify-between px-1">
+        <span className="flex items-center gap-1.5 text-[16px] font-bold text-accent">
+          <Check size={18} strokeWidth={3} /> Check-in · {headline}
+        </span>
+        <span className="text-[16px] font-extrabold text-amber">+{PROOF_POINTS[checkIn.proofType]}</span>
+      </div>
+
+      {isImage ? (
+        <a href={checkIn.proofUrl} target="_blank" rel="noreferrer" className="mt-3 block">
+          <img src={checkIn.proofUrl} alt="" className="w-full h-40 object-cover rounded-[18px]" />
+        </a>
+      ) : checkIn.proofType === 'audio' && checkIn.proofUrl ? (
+        <audio src={checkIn.proofUrl} controls className="mt-3 w-full" />
+      ) : (
+        <div className="mt-3 rounded-[18px] p-4 bg-surface-2 flex items-center gap-2 text-[15px] text-muted">
+          <ImageIcon size={18} /> {t('isbotsiz', 'без доказательства', 'no proof')}
+        </div>
+      )}
+
+      <ul className="mt-3 px-1 space-y-1 text-[15px]">
+        {checkIn.items.map((it, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span className="truncate">{it.title}</span>
+            <span className="text-muted tabular shrink-0">{it.minutes} {t('daq', 'мин', 'min')}</span>
+          </li>
+        ))}
+      </ul>
+
+      {checkIn.verifiedBy ? (
+        <p className="mt-3 h-12 rounded-full bg-accent-soft text-accent text-[15px] font-bold flex items-center justify-center gap-1.5">
+          <Check size={18} strokeWidth={3} /> {t('Tasdiqlandi', 'Подтверждено', 'Verified')}
+        </p>
+      ) : mine ? (
+        <p className="mt-3 text-center text-[14px] text-muted">{t('Sherik tasdig‘i kutilmoqda', 'Ждёт подтверждения', 'Waiting for partner')}</p>
+      ) : (
+        checkIn.proofType !== 'none' && (
+          <button
+            type="button"
+            disabled={verifying}
+            onClick={async () => {
+              setVerifying(true);
+              try {
+                await onVerify();
+              } finally {
+                setVerifying(false);
+              }
+            }}
+            className="mt-3 w-full h-14 rounded-full bg-invert text-invert-ink text-[16px] font-bold disabled:opacity-60"
+          >
+            {t('Isbotni tasdiqlayman', 'Подтверждаю', 'I confirm the proof')}
+          </button>
+        )
+      )}
+    </div>
+  );
+};
 
 export const ChatScreen: React.FC = () => {
   const {
+    t,
+    language,
     user,
-    people,
-    connectionStates,
+    today,
     goalPosts,
+    teams,
+    activePartner,
+    isPartnerConnected,
     threadMessages,
     activeThreadId,
-    setActiveThreadId,
     sendThreadMessage,
+    myCheckIns,
+    partnerCheckIns,
+    partnerTrust,
+    sharedStreak,
+    verifyPartnerCheckIn,
     navigateBack,
     setCurrentScreen,
     openModal,
-    isCloudConnected,
-    t,
   } = useApp();
 
-  const [inputText, setInputText] = useState('');
+  const [input, setInput] = useState('');
+  const bottomRef = useRef<HTMLDivElement>(null);
   const myUid = user.uid || user.id;
 
-  const isSameUser = (id?: string) =>
-    Boolean(id && (id === user.id || (user.uid && id === user.uid)));
+  const groupId = activeThreadId && isGroupThread(activeThreadId) ? activeThreadId : '';
+  const groupTitle = useMemo(() => {
+    if (!groupId) return '';
+    const post = goalPosts.find((p) => getGoalGroupThreadId(p.id) === groupId);
+    return post?.title || teams.find((tm) => tm.id === groupId)?.name || t('Guruh', 'Группа', 'Group');
+  }, [groupId, goalPosts, teams]);
 
-  // Only real accepted partners appear in chat (no random registered users / bots)
-  const chatPartners = useMemo(
-    () => people.filter((p) => connectionStates[p.id] === 'connected'),
-    [people, connectionStates]
-  );
-
-  const joinedGroupPosts = useMemo(() => {
-    return goalPosts.filter(
-      (post) =>
-        isSameUser(post.authorId) ||
-        (post.memberIds || []).some((id) => isSameUser(id))
-    );
-  }, [goalPosts, user.id, user.uid]);
+  const threadKey = groupId || (isPartnerConnected ? activePartner.id : '');
+  const messages: ThreadMessage[] = threadKey ? threadMessages[threadKey] || [] : [];
 
   useEffect(() => {
-    if (!activeThreadId && joinedGroupPosts.length > 0) {
-      setActiveThreadId(getGoalGroupThreadId(joinedGroupPosts[0].id));
-    }
-  }, [activeThreadId, joinedGroupPosts, setActiveThreadId]);
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [messages.length]);
 
-  const activeGroupPost = useMemo(() => {
-    if (activeThreadId?.startsWith('post_group__')) {
-      return (
-        joinedGroupPosts.find(
-          (post) => getGoalGroupThreadId(post.id) === activeThreadId
-        ) || null
-      );
-    }
-    return null;
-  }, [activeThreadId, joinedGroupPosts]);
-
-  const activePartner = activeGroupPost
-    ? null
-    : chatPartners.find((p) => p.id === activeThreadId) || null;
-
-  const threadKey = activeGroupPost
-    ? getGoalGroupThreadId(activeGroupPost.id)
-    : activePartner?.id || 'general';
-  const messages = threadMessages[threadKey] || [];
-
-  const handleSend = () => {
-    if (!inputText.trim()) return;
-    sendThreadMessage(threadKey, inputText.trim());
-    setInputText('');
+  const send = () => {
+    if (!input.trim() || !threadKey) return;
+    sendThreadMessage(threadKey, input.trim());
+    setInput('');
   };
 
+  if (!threadKey) {
+    return (
+      <Screen withNav={false} className="min-h-[100dvh] flex flex-col">
+        <button type="button" onClick={navigateBack} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-14 h-14 rounded-full bg-surface-2 border border-line flex items-center justify-center">
+          <ChevronLeft size={24} />
+        </button>
+        <div className="my-auto text-center">
+          <div className="mx-auto w-20 h-20 rounded-full bg-accent-soft text-accent flex items-center justify-center">
+            <UserPlus size={34} />
+          </div>
+          <h1 className="mt-6 text-[30px] font-extrabold tracking-tight">{t('Hali sherik yo‘q', 'Пока нет партнёра', 'No partner yet')}</h1>
+          <p className="mt-2 text-[16px] text-muted">
+            {t('Sherik topilgach, shu yerda kunlik check-in va suhbat bo‘ladi.', 'Когда найдёте партнёра, здесь будут чат и check-in.', 'Once you have a partner, your chat and daily check-ins live here.')}
+          </p>
+        </div>
+        <PrimaryButton onClick={() => setCurrentScreen('matches')}>
+          {t('Sherik topish', 'Найти партнёра', 'Find a partner')} <ArrowRight size={22} />
+        </PrimaryButton>
+      </Screen>
+    );
+  }
+
+  const partnerName = activePartner?.name.split(' ')[0] || '';
+  const myToday = myCheckIns.find((c) => c.date === today);
+  const partnerToday = partnerCheckIns.find((c) => c.date === today);
+  const fraction = (c?: CheckIn) => (c ? `${c.items.length}/${c.plannedCount || c.items.length}` : '0');
+  const week = weekDays(today);
+  const weekMinutes = myCheckIns.filter((c) => week.includes(c.date)).reduce((s, c) => s + checkInMinutes(c), 0);
+  const weekTarget = user.growth?.weeklyTargetMinutes || 0;
+  const weekPct = weekTarget > 0 ? Math.min(100, Math.round((weekMinutes / weekTarget) * 100)) : 0;
+
+  const findCheckIn = (m: ThreadMessage) =>
+    m.kind === 'checkin' && m.checkInDate
+      ? (m.authorId === myUid ? myCheckIns : partnerCheckIns).find((c) => c.date === m.checkInDate)
+      : undefined;
+
+  let lastDay = '';
+
   return (
-    <div className="h-full min-h-[calc(100vh-90px)] flex flex-col justify-between pt-3 max-w-md mx-auto">
-      <div className="px-6 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <button
-            onClick={navigateBack}
-            aria-label="Back"
-            className="w-10 h-10 rounded-full ios-glass-button flex items-center justify-center shrink-0"
-          >
-            <ArrowLeft size={18} className="stroke-[2.2]" />
+    <div className="relative h-[100dvh] flex flex-col">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
+        style={{ background: 'radial-gradient(60% 50% at 10% 0%, var(--glow-green), transparent 70%), radial-gradient(40% 50% at 100% 25%, var(--glow-blue), transparent 72%)' }}
+      />
+
+      <div className="relative shrink-0 px-5 pt-[max(16px,env(safe-area-inset-top))]">
+        <div className="gm-nav rounded-full p-2 pr-3 flex items-center gap-3">
+          <button type="button" onClick={navigateBack} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-12 h-12 rounded-full flex items-center justify-center">
+            <ChevronLeft size={24} />
           </button>
-
-          {activeGroupPost ? (
-            <button
-              type="button"
-              onClick={() => openModal('goal-post-detail', activeGroupPost)}
-              className="text-center flex-1 min-w-0 hover:opacity-80 transition-opacity"
-            >
-              <h2 className="text-[15px] font-bold text-[#111315] truncate flex items-center justify-center gap-1.5">
-                <Users size={14} className="shrink-0 text-[#4778F5]" />
-                <span className="truncate">{activeGroupPost.title}</span>
-              </h2>
-              <p className="text-[11px] font-semibold text-[#6B7280] truncate flex items-center justify-center gap-1.5">
-                {isCloudConnected && (
-                  <span className="inline-block w-2 h-2 rounded-full bg-[#10B981]" />
-                )}
-                <span>
-                  {activeGroupPost.memberIds?.length || 1}/{activeGroupPost.peopleNeeded}{' '}
-                  {t("a'zo • Guruh chati", 'участников • Групповой чат', 'members • Group chat')}
-                </span>
-              </p>
-            </button>
+          {groupId ? (
+            <>
+              <span className="w-14 h-14 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                <Users size={24} />
+              </span>
+              <p className="flex-1 min-w-0 text-[20px] font-extrabold truncate">{groupTitle}</p>
+            </>
           ) : (
-            <div className="text-center flex-1 min-w-0">
-              <h2 className="text-[15px] font-bold text-[#111315] truncate">
-                {activePartner
-                  ? activePartner.name
-                  : t('1:1 Hamroh Chati', '1:1 Чат с партнером', '1:1 Partner Chat')}
-              </h2>
-              <p className="text-[11px] font-semibold text-[#6B7280] truncate flex items-center justify-center gap-1.5">
-                {isCloudConnected && (
-                  <span className="inline-block w-2 h-2 rounded-full bg-[#10B981]" />
-                )}
-                <span>
-                  {activePartner
-                    ? `${activePartner.location || 'Online'} • ${
-                        isCloudConnected
-                          ? t('Jonli chat', 'Онлайн чат', 'Live chat')
-                          : t('Oflayn', 'Офлайн', 'Offline')
-                      }`
-                    : t('0 faol hamroh', '0 активных партнеров', '0 active partners')}
-                </span>
-              </p>
-            </div>
+            <>
+              <Avatar name={activePartner.name} seed={activePartner.id} size={56} />
+              <div className="flex-1 min-w-0">
+                <p className="text-[21px] font-extrabold truncate">{partnerName}</p>
+                <p className="text-[14px] font-semibold text-accent">trust {partnerTrust?.score ?? activePartner.trust ?? 100}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => openModal('partner-profile', activePartner)}
+                aria-label={t('Ko‘proq', 'Ещё', 'More')}
+                className="w-11 h-11 rounded-full flex items-center justify-center"
+              >
+                <MoreVertical size={22} />
+              </button>
+            </>
           )}
-
-          <div className="w-10" />
         </div>
 
-        {/* Telegram-Style Goal Groups & 1:1 Online Users Switcher */}
-        {(joinedGroupPosts.length > 0 || chatPartners.length > 0) && (
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-            {joinedGroupPosts.map((post) => {
-              const roomId = getGoalGroupThreadId(post.id);
-              const isSelected = activeGroupPost?.id === post.id;
-              return (
-                <button
-                  key={roomId}
-                  type="button"
-                  onClick={() => setActiveThreadId(roomId)}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all ${
-                    isSelected
-                      ? 'bg-[#111315] text-white shadow-xs'
-                      : 'bg-white/90 text-[#111315] border border-white'
-                  }`}
-                >
-                  <Users size={12} className={isSelected ? 'text-[#10B981]' : 'text-[#4778F5]'} />
-                  <span className="max-w-[115px] truncate">{post.title}</span>
-                  <span className="opacity-70">({post.memberIds?.length || 1})</span>
-                </button>
-              );
-            })}
-
-            {chatPartners.slice(0, 12).map((p) => {
-              const isSelected = !activeGroupPost && activePartner?.id === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setActiveThreadId(p.id)}
-                  className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 transition-all ${
-                    isSelected
-                      ? 'bg-[#111315] text-white shadow-xs'
-                      : 'bg-white/80 text-[#111315] border border-white'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-                  <span className="max-w-[100px] truncate">{p.name}</span>
-                </button>
-              );
-            })}
+        {!groupId && (
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
+            {[
+              { v: `${sharedStreak} ${t('kun', 'дн', 'd')}`, l: 'streak' },
+              { v: `${fraction(myToday)} · ${fraction(partnerToday)}`, l: t('bugun', 'сегодня', 'today') },
+              { v: `${weekPct}%`, l: t('hafta rejasi', 'план недели', 'week plan') },
+            ].map((s) => (
+              <div key={s.l} className="gm-card rounded-[20px] px-4 py-3">
+                <p className="text-[20px] font-extrabold tabular truncate">{s.v}</p>
+                <p className="text-[13px] text-muted">{s.l}</p>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
-      <div className="zenvest-bottom-sheet mt-3 px-6 pt-5 pb-4 flex-1 flex flex-col justify-between">
-        <div className="flex-1 overflow-y-auto no-scrollbar space-y-3 pr-0.5 flex flex-col">
-          {messages.length === 0 ? (
-            <div className="my-auto p-6 rounded-3xl bg-[#F2F4F7]/70 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-white mx-auto flex items-center justify-center text-[#111315] shadow-2xs">
-                <MessageSquare size={20} />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-bold text-[#111315]">
-                  {t('Hozircha xabarlar yo‘q (0)', 'Сообщений пока нет (0)', 'No messages yet (0)')}
-                </p>
-                <p className="text-xs font-medium text-[#6B7280] max-w-[230px] mx-auto">
-                  {activeGroupPost
-                    ? t(
-                        `«${activeGroupPost.title}» guruh chatiga birinchi xabarni yozing!`,
-                        `Напишите первое сообщение в группу «${activeGroupPost.title}»!`,
-                        `Send the first message to «${activeGroupPost.title}»!`
-                      )
-                    : activePartner
-                    ? `${activePartner.name} ${t('ga birinchi xabarni yozing!', '— напишите первое сообщение!', '— send your first message!')}`
-                    : t(
-                        'Avval hamroh toping yoki maqsad e’loniga qo‘shiling.',
-                        'Сначала найдите партнера или вступите в группу цели.',
-                        'Match with a growth partner or join a goal group first.'
-                      )}
-                </p>
-              </div>
-              {!activeGroupPost && !activePartner && (
-                <button
-                  onClick={() => setCurrentScreen('discover')}
-                  className="px-4 py-2 rounded-full bg-[#111315] text-white text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  <UserPlus size={14} />
-                  <span>{t('Hamroh Qidirishga O‘tish', 'Перейти к поиску партнера', 'Go to Matching Radar')}</span>
-                </button>
+      <div className="relative flex-1 overflow-y-auto no-scrollbar px-5 pt-4 pb-4 space-y-3">
+        {messages.length === 0 && (
+          <p className="pt-16 text-center text-[15px] text-muted">
+            {t('Birinchi xabarni yozing', 'Напишите первое сообщение', 'Write the first message')}
+          </p>
+        )}
+        {messages.map((m) => {
+          const mine = m.authorId === myUid;
+          const day = toDateKey(new Date(m.createdAt));
+          const showDay = day !== lastDay;
+          lastDay = day;
+          return (
+            <React.Fragment key={m.id}>
+              {showDay && (
+                <p className="pt-4 pb-1 text-center text-[14px] font-semibold text-muted">{relativeDay(day, today, language)}</p>
               )}
-            </div>
-          ) : (
-            messages.map((msg) => {
-              if (msg.isSystem) {
-                return (
-                  <div
-                    key={msg.id}
-                    className="mx-auto px-3.5 py-1 rounded-full bg-[#F2F4F7] text-[11px] font-semibold text-[#6B7280] text-center max-w-[85%]"
-                  >
-                    {msg.text}
+              {m.kind === 'checkin' ? (
+                <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                  <div className="w-[88%]">
+                    <CheckInCard
+                      checkIn={findCheckIn(m)}
+                      fallbackText={m.text}
+                      mine={mine}
+                      onVerify={() => verifyPartnerCheckIn(m.checkInDate!)}
+                    />
                   </div>
-                );
-              }
-
-              const isMe = isSameUser(msg.authorId);
-              const timeStr = formatMessageTime(msg.createdAt);
-
-              if (activeGroupPost && !isMe) {
-                const memberMeta = activeGroupPost.members?.find(
-                  (m) => m.id === msg.authorId
-                );
-                const peerMeta = people.find((p) => p.id === msg.authorId);
-                const senderName =
-                  msg.authorName || memberMeta?.name || peerMeta?.name || 'Member';
-                const senderAvatar =
-                  msg.authorAvatar || memberMeta?.avatar || peerMeta?.avatar;
-                const isGroupAuthor = msg.authorId === activeGroupPost.authorId;
-
-                return (
-                  <motion.div
-                    key={msg.id}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-end gap-2 justify-start"
-                  >
-                    <div className="w-[30px] h-[30px] rounded-full bg-[#111315] text-white flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden mb-0.5">
-                      {senderAvatar ? (
-                        <img
-                          src={senderAvatar}
-                          alt={senderName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span>{senderName.trim().charAt(0).toUpperCase()}</span>
-                      )}
-                    </div>
-
-                    <div className="max-w-[78%] px-3.5 py-2.5 rounded-[20px] rounded-bl-md bg-[#F2F4F7] text-[#111315]">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="text-[11px] font-extrabold text-[#2563EB]">
-                          {senderName}
-                        </span>
-                        {isGroupAuthor && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-800 text-[9px] font-extrabold">
-                            {t('Muallif', 'Автор', 'Author')}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[12.5px] font-medium leading-relaxed">{msg.text}</p>
-                      {timeStr && (
-                        <p className="text-[10px] text-[#9CA3AF] text-right mt-0.5">
-                          {timeStr}
-                        </p>
-                      )}
-                    </div>
-                  </motion.div>
-                );
-              }
-
-              return (
-                <motion.div
-                  key={msg.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`flex items-end gap-2 ${
-                    isMe ? 'justify-end' : 'justify-start'
-                  }`}
-                >
+                </div>
+              ) : m.kind === 'ai' || m.isSystem ? (
+                <div className="rounded-[24px] p-4 bg-blue-soft border border-line text-[16px] leading-relaxed flex gap-2.5">
+                  <Sparkles size={18} className="text-blue shrink-0 mt-1" />
+                  <p>
+                    <b>{t('AI yordamchi', 'AI помощник', 'AI assistant')}:</b> {m.text}
+                  </p>
+                </div>
+              ) : (
+                <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div
-                    className={`max-w-[80%] px-4 py-3 rounded-[22px] text-[12px] font-medium leading-relaxed ${
-                      isMe
-                        ? 'bg-[#111315] text-white rounded-br-md shadow-sm'
-                        : 'bg-[#F2F4F7] text-[#111315] rounded-bl-md'
+                    className={`max-w-[82%] px-5 py-3.5 text-[17px] leading-snug ${
+                      mine
+                        ? 'gm-pill-accent !shadow-none rounded-[24px] rounded-br-[8px]'
+                        : 'bg-surface border border-line rounded-[24px] rounded-bl-[8px]'
                     }`}
                   >
-                    <p>{msg.text}</p>
-                    {timeStr && (
-                      <p
-                        className={`text-[10px] text-right mt-0.5 ${
-                          isMe ? 'text-white/60' : 'text-[#9CA3AF]'
-                        }`}
-                      >
-                        {timeStr}
-                      </p>
+                    {groupId && !mine && m.authorName && (
+                      <p className="mb-1 text-[13px] font-bold text-accent">{m.authorName}</p>
                     )}
+                    {m.text}
                   </div>
-                </motion.div>
-              );
-            })
+                </div>
+              )}
+            </React.Fragment>
+          );
+        })}
+        <div ref={bottomRef} />
+      </div>
+
+      <div className="relative shrink-0 px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-2">
+        <div className="gm-nav rounded-full p-2 flex items-center gap-2">
+          {!groupId && (
+            <button
+              type="button"
+              onClick={() => setCurrentScreen('checkin')}
+              aria-label="Check-in"
+              className="w-14 h-14 shrink-0 rounded-full bg-surface-3 flex items-center justify-center"
+            >
+              <Plus size={24} />
+            </button>
           )}
-        </div>
-
-        <div className="mt-3 rounded-full bg-[#F2F4F7] p-1.5 pl-4 flex items-center gap-2">
-          <button
-            onClick={() =>
-              sendThreadMessage(
-                threadKey,
-                t('📎 Kunlik maqsad qaydi ulashildi', '📎 Отправлена заметка по цели', '📎 Shared daily goal note')
-              )
-            }
-            aria-label="Attach file"
-            className="text-[#6B7280] hover:text-[#111315]"
-          >
-            <Paperclip size={16} />
-          </button>
-
           <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSend();
-            }}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && send()}
             placeholder={t('Xabar yozing...', 'Напишите сообщение...', 'Write a message...')}
-            className="flex-1 bg-transparent text-xs font-medium text-[#111315] placeholder:text-[#6B7280] focus:outline-none"
+            className="flex-1 min-w-0 h-14 px-3 bg-transparent text-[17px] focus:outline-none"
           />
-
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={handleSend}
-            aria-label="Send message"
-            className="w-9 h-9 rounded-full bg-[#111315] text-white flex items-center justify-center shrink-0 shadow-xs"
+          <button
+            type="button"
+            onClick={send}
+            disabled={!input.trim()}
+            aria-label={t('Yuborish', 'Отправить', 'Send')}
+            className="w-14 h-14 shrink-0 rounded-full gm-pill-accent !shadow-none flex items-center justify-center disabled:opacity-60"
           >
-            <Send size={14} />
-          </motion.button>
+            <ArrowRight size={24} />
+          </button>
         </div>
       </div>
     </div>

@@ -33,27 +33,27 @@ export const TeamsScreen: React.FC = () => {
 
   return (
     <div className="pb-4 pt-2 px-5 space-y-3.5 max-w-md mx-auto">
-      <h1 className="text-[24px] font-extrabold text-[var(--gm-text)] tracking-tight leading-tight">
+      <h1 className="text-[24px] font-extrabold text-[var(--ink)] tracking-tight leading-tight">
         {t('Guruhlar va klublar', 'Группы и клубы', 'Groups & clubs')}
       </h1>
 
       {/* Search + + New CTA */}
       <div className="flex items-center gap-2">
         <div className="gm-input flex-1 h-10 flex items-center gap-2 px-3.5">
-          <Search size={15} className="text-[var(--gm-text-muted)] shrink-0" />
+          <Search size={15} className="text-[var(--dim)] shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('Guruhlarni qidirish', 'Поиск групп', 'Search groups')}
-            className="w-full bg-transparent text-xs font-medium text-[var(--gm-text)] placeholder:text-[var(--gm-text-muted)] focus:outline-none"
+            className="w-full bg-transparent text-xs font-medium text-[var(--ink)] placeholder:text-[var(--dim)] focus:outline-none"
           />
         </div>
 
         <button
           onClick={() => openModal('create-team')}
           aria-label="Create group"
-          className="h-10 px-4 rounded-xl bg-[#0B1641] text-white text-xs font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+          className="h-10 px-4 rounded-xl bg-invert text-invert-ink text-xs font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
         >
           <Plus size={14} className="stroke-[2.5]" />
           <span>{t('Yangi', 'Создать', 'New')}</span>
@@ -73,8 +73,8 @@ export const TeamsScreen: React.FC = () => {
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
               activeTab === tab.id
-                ? 'bg-[#0B1641] text-white shadow-xs'
-                : 'gm-bento-card text-[var(--gm-text)]'
+                ? 'bg-invert text-invert-ink shadow-xs'
+                : 'gm-bento-card text-[var(--ink)]'
             }`}
           >
             {tab.label}
@@ -82,24 +82,24 @@ export const TeamsScreen: React.FC = () => {
         ))}
       </div>
 
-      <h2 className="text-[15px] font-extrabold text-[var(--gm-text)] pt-1">
+      <h2 className="text-[15px] font-extrabold text-[var(--ink)] pt-1">
         {t('O‘z davrangizni toping', 'Найдите свой круг', 'Find your circle')}
       </h2>
 
       {/* Clean Group Cards */}
       {filteredTeams.length === 0 ? (
         <div className="gm-bento-card p-6 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--gm-lavender-soft)] mx-auto flex items-center justify-center text-[var(--gm-text)]">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] mx-auto flex items-center justify-center text-[var(--ink)]">
             <Users size={20} />
           </div>
-          <p className="text-xs font-semibold text-[var(--gm-text-secondary)]">
+          <p className="text-xs font-semibold text-[var(--muted)]">
             {activeTab === 'My groups'
               ? t('Hali guruhlarga qo‘shilmagansiz', 'Вы еще не вступили в группы', 'No joined groups yet')
               : t('Hali guruhlar yo‘q', 'Групп пока нет', 'No groups yet')}
           </p>
           <button
             onClick={() => openModal('create-team')}
-            className="px-4 py-2 rounded-xl bg-[#0B1641] text-white text-xs font-bold inline-flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-invert text-invert-ink text-xs font-bold inline-flex items-center gap-1.5"
           >
             <Plus size={14} />
             <span>{t('Guruh yaratish', 'Создать группу', 'Create group')}</span>
@@ -120,17 +120,17 @@ export const TeamsScreen: React.FC = () => {
                 className="gm-bento-card p-3.5 flex items-center justify-between gap-3 cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-[var(--gm-lavender-soft)] flex items-center justify-center text-lg shrink-0">
+                  <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-lg shrink-0">
                     {club.emoji}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--gm-text-muted)]">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
                       {club.location || 'GROUP'}
                     </p>
-                    <p className="text-[14px] font-extrabold text-[var(--gm-text)] truncate">
+                    <p className="text-[14px] font-extrabold text-[var(--ink)] truncate">
                       {club.name}
                     </p>
-                    <p className="text-[11px] font-medium text-[var(--gm-text-secondary)] truncate">
+                    <p className="text-[11px] font-medium text-[var(--muted)] truncate">
                       {club.goal || club.location}
                     </p>
                   </div>
@@ -148,8 +148,8 @@ export const TeamsScreen: React.FC = () => {
                   }}
                   className={`px-3.5 py-2 rounded-xl text-[11px] font-bold shrink-0 transition-all ${
                     isJoined
-                      ? 'bg-[var(--gm-lavender-soft)] text-[var(--gm-text)]'
-                      : 'bg-[#0B1641] text-white'
+                      ? 'bg-[var(--accent-soft)] text-[var(--ink)]'
+                      : 'bg-invert text-invert-ink'
                   }`}
                 >
                   {isJoined

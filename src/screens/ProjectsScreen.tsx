@@ -32,8 +32,8 @@ export const ProjectsScreen: React.FC = () => {
           onClick={() => setTab('my')}
           className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all ${
             tab === 'my'
-              ? 'ios-segmented-active text-slate-900'
-              : 'text-slate-500 hover:text-slate-800'
+              ? 'ios-segmented-active text-ink'
+              : 'text-muted hover:text-ink'
           }`}
         >
           My Projects
@@ -43,8 +43,8 @@ export const ProjectsScreen: React.FC = () => {
           onClick={() => setTab('shared')}
           className={`flex-1 py-1.5 text-xs font-bold rounded-full transition-all ${
             tab === 'shared'
-              ? 'ios-segmented-active text-slate-900'
-              : 'text-slate-500 hover:text-slate-800'
+              ? 'ios-segmented-active text-ink'
+              : 'text-muted hover:text-ink'
           }`}
         >
           Shared
@@ -68,10 +68,10 @@ export const ProjectsScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm leading-tight">
+                  <h3 className="font-bold text-ink text-sm leading-tight">
                     {proj.title}
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-[11px] text-muted font-medium">
                     {proj.completedTasks}/{proj.totalTasks} tasks completed
                   </p>
                 </div>
@@ -89,13 +89,13 @@ export const ProjectsScreen: React.FC = () => {
                 >
                   +1 Task
                 </button>
-                <span className="text-sm font-extrabold text-slate-900">{proj.progress}%</span>
+                <span className="text-sm font-extrabold text-ink">{proj.progress}%</span>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     openModal('project-options', proj);
                   }}
-                  className="w-7 h-7 rounded-full ios-glass-subtle flex items-center justify-center text-slate-500 hover:text-slate-800 active:scale-95 transition-all"
+                  className="w-7 h-7 rounded-full ios-glass-subtle flex items-center justify-center text-muted hover:text-ink active:scale-95 transition-all"
                   aria-label="Options"
                 >
                   <MoreVertical size={15} />
@@ -104,7 +104,7 @@ export const ProjectsScreen: React.FC = () => {
             </div>
 
             {/* Progress Bar */}
-            <div className="w-full h-2 bg-black/5 rounded-full overflow-hidden">
+            <div className="w-full h-2 bg-surface-2 rounded-full overflow-hidden">
               <motion.div
                 className="h-full bg-gradient-to-r from-emerald-500 to-green-400 rounded-full shadow-xs"
                 initial={{ width: 0 }}
@@ -117,7 +117,7 @@ export const ProjectsScreen: React.FC = () => {
 
         {filteredProjects.length === 0 && (
           <div className="ios-glass-card rounded-[28px] p-8 text-center space-y-3 border-dashed">
-            <p className="text-sm text-slate-500">No projects found in this category.</p>
+            <p className="text-sm text-muted">No projects found in this category.</p>
             <button
               onClick={() => openModal('add-project')}
               className="text-xs font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/25 px-4 py-2 rounded-full hover:bg-emerald-500/25 transition-colors"
