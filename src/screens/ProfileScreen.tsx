@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarChart3, ChevronRight, LogOut, Pencil, Settings, Trophy, UserPlus } from 'lucide-react';
+import { BarChart3, ChevronRight, LogOut, Pencil, Settings, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TrustEvent } from '../types';
 import { TRUST_MAX, TRUST_RULES } from '../services/growth';
@@ -110,16 +110,7 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <Screen tone="blue">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[34px] font-extrabold tracking-tight">{t('Ishonch balli', 'Доверие', 'Trust score')}</h1>
-        <button
-          type="button"
-          onClick={() => setCurrentScreen('premium')}
-          className="h-14 px-5 rounded-full bg-surface border border-line flex items-center gap-2 text-[16px] font-bold text-amber"
-        >
-          <Trophy size={20} /> Premium
-        </button>
-      </div>
+      <h1 className="text-[34px] font-extrabold tracking-tight">{t('Ishonch balli', 'Доверие', 'Trust score')}</h1>
 
       <section
         className="mt-6 p-5 rounded-[28px] border border-line flex items-center gap-4"
