@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronRight, Compass, LogOut, Pencil, Settings, Trophy, UserPlus, Users } from 'lucide-react';
+import { BarChart3, ChevronRight, LogOut, Pencil, Settings, Trophy, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TrustEvent } from '../types';
 import { TRUST_MAX, TRUST_RULES } from '../services/growth';
@@ -105,8 +105,7 @@ export const ProfileScreen: React.FC = () => {
       label: isPartnerConnected ? t('Boshqa sheriklar', 'Другие партнёры', 'Other partners') : t('Sherik topish', 'Найти партнёра', 'Find a partner'),
       onClick: () => setCurrentScreen('matches'),
     },
-    { icon: Users, label: t('Guruhlar', 'Группы', 'Groups'), onClick: () => setCurrentScreen('teams') },
-    { icon: Compass, label: t("Maqsad e'lonlari", 'Объявления целей', 'Goal posts'), onClick: () => setCurrentScreen('discover') },
+    { icon: BarChart3, label: t('Analitika', 'Аналитика', 'Analytics'), onClick: () => setCurrentScreen('analytics') },
   ];
 
   return (

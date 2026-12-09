@@ -148,7 +148,10 @@ export const GoalOnboardingQuiz: React.FC = () => {
                 active={levelFrom === l}
                 onClick={() => {
                   setLevelFrom(l);
-                  if (levelTo && info.levels.indexOf(levelTo) <= info.levels.indexOf(l)) setLevelTo('');
+                  // Default the target to the next level so the form is never silently incomplete.
+                  if (!levelTo || info.levels.indexOf(levelTo) <= info.levels.indexOf(l)) {
+                    setLevelTo(info.levels[info.levels.indexOf(l) + 1] || '');
+                  }
                 }}
               >
                 {l}
@@ -199,6 +202,13 @@ export const GoalOnboardingQuiz: React.FC = () => {
           </Field>
 
           <div className="mt-auto pt-8">
+            {!canFinish && (
+              <p className="mb-3 text-center text-[15px] font-semibold text-muted">
+                {!levelFrom
+                  ? t('Hozirgi darajangizni tanlang', 'Выберите текущий уровень', 'Pick your current level')
+                  : t('Maqsad darajasini tanlang', 'Выберите целевой уровень', 'Pick your target level')}
+              </p>
+            )}
             <PrimaryButton disabled={!canFinish} loading={saving} onClick={finish}>
               {t('Sherik topish', 'Найти партнёра', 'Find a partner')} <ArrowRight size={22} />
             </PrimaryButton>

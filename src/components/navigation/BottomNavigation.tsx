@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Home, MessageSquare, Plus, BarChart3, User } from 'lucide-react';
+import { Home, MessageSquare, Plus, Users, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 
@@ -15,13 +15,13 @@ export const BottomNavigation: React.FC = () => {
 
   const items: { id: ScreenType; label: string; icon: React.ReactNode; match: ScreenType[] }[] = [
     { id: 'home', label: t('Bosh', 'Главная', 'Home'), icon: <Home size={24} />, match: ['home'] },
-    { id: 'chat', label: t('Chat', 'Чат', 'Chat'), icon: <MessageSquare size={24} />, match: ['chat'] },
     {
-      id: 'analytics',
-      label: t('Analitika', 'Аналитика', 'Stats'),
-      icon: <BarChart3 size={24} />,
-      match: ['analytics'],
+      id: 'discover',
+      label: t('Jamiyat', 'Сообщество', 'Community'),
+      icon: <Users size={24} />,
+      match: ['discover', 'teams', 'community'],
     },
+    { id: 'chat', label: t('Chat', 'Чат', 'Chat'), icon: <MessageSquare size={24} />, match: ['chat'] },
     { id: 'profile', label: t('Profil', 'Профиль', 'Profile'), icon: <User size={24} />, match: ['profile'] },
   ];
 

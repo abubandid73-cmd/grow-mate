@@ -483,8 +483,9 @@ async function fetchAuthBackend(
   if (configuredBase) {
     candidates.push(configuredBase.replace(/\/$/, ''));
   } else if (isPackagedApk) {
+    // Dev on a USB-connected phone: `adb reverse tcp:4000 tcp:4000` maps this to the Mac.
+    // For a real build, set VITE_API_URL to the deployed HTTPS backend.
     candidates.push('http://localhost:4000');
-    candidates.push('http://192.168.7.145:4000');
   } else {
     candidates.push('');
     candidates.push('http://localhost:4000');

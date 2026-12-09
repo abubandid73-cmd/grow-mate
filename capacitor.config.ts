@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: true,
   },
+  android: {
+    // Lets the https://localhost WebView reach the local dev backend over http.
+    allowMixedContent: true,
+  },
   plugins: {
     FirebaseAuthentication: {
       skipNativeAuth: false,

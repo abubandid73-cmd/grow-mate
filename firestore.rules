@@ -71,6 +71,18 @@ service cloud.firestore {
           );
         allow delete: if false;
       }
+
+      // Check-in proof (photo / screenshot / voice) as a data URL, one per day.
+      match /proofs/{date} {
+        allow read: if isSignedIn();
+        allow create, update: if isSelf(userId)
+          && request.resource.data.uid == userId
+          && request.resource.data.date == date
+          && request.resource.data.dataUrl is string
+          && request.resource.data.dataUrl.size() < 950000
+          && request.resource.data.dataUrl[0:11] in ['data:image/', 'data:audio/'];
+        allow delete: if isSelf(userId);
+      }
     }
 
     // Paid challenges are published by admins with the Admin SDK.
