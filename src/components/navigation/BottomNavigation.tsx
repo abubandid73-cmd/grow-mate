@@ -1,78 +1,68 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Home, Users, Compass, BarChart2, User } from 'lucide-react';
+import { Home, MessageSquare, Plus, BarChart3, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 
-export const BottomNavigation: React.FC = () => {
-  const { isAuthenticated, needsGoalSetup, currentScreen, setCurrentScreen, t } = useApp();
+const HIDDEN_ON: ScreenType[] = ['chat', 'ai', 'checkin', 'premium', 'matches', 'onboarding'];
 
-  if (!isAuthenticated || needsGoalSetup || currentScreen === 'onboarding') {
+export const BottomNavigation: React.FC = () => {
+  const { isAuthenticated, needsGoalSetup, currentScreen, setCurrentScreen, setActiveThreadId, t } = useApp();
+
+  if (!isAuthenticated || needsGoalSetup || HIDDEN_ON.includes(currentScreen)) {
     return null;
   }
 
-  const navItems: {
-    id: ScreenType;
-    label: string;
-    active: boolean;
-    icon: React.ReactNode;
-  }[] = [
-    {
-      id: 'home',
-      label: t('Asosiy', 'Главная', 'Home'),
-      active: currentScreen === 'home' || currentScreen === 'calendar' || currentScreen === 'tasks',
-      icon: <Home size={20} className="stroke-[2]" />,
-    },
-    {
-      id: 'discover',
-      label: t('Hamroh', 'Партнеры', 'Partners'),
-      active: currentScreen === 'discover' || currentScreen === 'community',
-      icon: <Users size={20} className="stroke-[2]" />,
-    },
-    {
-      id: 'teams',
-      label: t('Guruhlar', 'Группы', 'Groups'),
-      active: currentScreen === 'teams' || currentScreen === 'chat',
-      icon: <Compass size={20} className="stroke-[2]" />,
-    },
+  const items: { id: ScreenType; label: string; icon: React.ReactNode; match: ScreenType[] }[] = [
+    { id: 'home', label: t('Bosh', 'Главная', 'Home'), icon: <Home size={24} />, match: ['home'] },
+    { id: 'chat', label: t('Chat', 'Чат', 'Chat'), icon: <MessageSquare size={24} />, match: ['chat'] },
     {
       id: 'analytics',
-      label: t('Tahlil', 'Прогресс', 'Progress'),
-      active: currentScreen === 'analytics' || currentScreen === 'achievements',
-      icon: <BarChart2 size={20} className="stroke-[2]" />,
+      label: t('Analitika', 'Аналитика', 'Stats'),
+      icon: <BarChart3 size={24} />,
+      match: ['analytics'],
     },
-    {
-      id: 'profile',
-      label: t('Profil', 'Профиль', 'Profile'),
-      active: currentScreen === 'profile',
-      icon: <User size={20} className="stroke-[2]" />,
-    },
+    { id: 'profile', label: t('Profil', 'Профиль', 'Profile'), icon: <User size={24} />, match: ['profile'] },
   ];
 
+  const renderItem = (item: (typeof items)[number]) => {
+    const active = item.match.includes(currentScreen);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => {
+          if (item.id === 'chat') setActiveThreadId('');
+          setCurrentScreen(item.id);
+        }}
+        aria-current={active ? 'page' : undefined}
+        className={`flex-1 h-[72px] rounded-full flex flex-col items-center justify-center gap-1 transition-colors ${
+          active ? 'bg-surface-3 text-ink' : 'text-muted'
+        }`}
+      >
+        {item.icon}
+        <span className="text-[13px] font-semibold">{item.label}</span>
+      </button>
+    );
+  };
+
   return (
-    <div className="shrink-0 z-40 pointer-events-auto">
-      <nav aria-label="Bottom Navigation" className="gm-floating-nav px-3 py-2">
-        <div className="max-w-md mx-auto flex items-center justify-between gap-1">
-          {navItems.map((item) => (
-            <motion.button
-              key={item.id}
-              whileTap={{ scale: 0.94 }}
-              onClick={() => setCurrentScreen(item.id)}
-              aria-label={item.label}
-              aria-current={item.active ? 'page' : undefined}
-              className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all duration-200 ${
-                item.active
-                  ? 'bg-[var(--gm-lavender-soft)] text-[var(--gm-text)] font-bold'
-                  : 'text-[var(--gm-text-secondary)] hover:text-[var(--gm-text)]'
-              }`}
-            >
-              <span>{item.icon}</span>
-              <span className="text-[10px] tracking-tight whitespace-nowrap">
-                {item.label}
-              </span>
-            </motion.button>
-          ))}
-        </div>
+    <div className="absolute inset-x-0 bottom-0 z-40 px-5 pb-[max(14px,env(safe-area-inset-bottom))] pointer-events-none">
+      <nav
+        aria-label={t('Asosiy menyu', 'Главное меню', 'Main navigation')}
+        className="gm-nav pointer-events-auto rounded-full p-1.5 flex items-center gap-1"
+      >
+        {items.slice(0, 2).map(renderItem)}
+        <motion.button
+          whileTap={{ scale: 0.92 }}
+          type="button"
+          onClick={() => setCurrentScreen('checkin')}
+          aria-label="Check-in"
+          className="w-[76px] h-[76px] shrink-0 mx-1 rounded-full gm-pill-accent flex items-center justify-center"
+        >
+          <Plus size={34} strokeWidth={2.2} />
+        </motion.button>
+        {items.slice(2).map(renderItem)}
       </nav>
     </div>
   );

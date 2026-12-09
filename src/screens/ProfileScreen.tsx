@@ -1,411 +1,237 @@
-import React, { useState, useRef } from 'react';
-import {
-  Bell,
-  Headphones,
-  Camera,
-  BadgeCheck,
-  BookOpen,
-  Target,
-  Bookmark,
-  Trophy,
-  Settings,
-  HelpCircle,
-  Info,
-  ChevronRight,
-  LogOut,
-  Sun,
-  Moon,
-  Plus,
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronRight, Compass, LogOut, Pencil, Settings, Trophy, UserPlus, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { TrustEvent } from '../types';
+import { TRUST_MAX, TRUST_RULES } from '../services/growth';
+import { relativeDay } from '../services/format';
+import { areaById, pick } from '../services/areas';
+import { Avatar, IconButton, Screen, Segmented } from '../components/ui';
+
+const RING = 128;
+const STROKE = 12;
+
+const TrustRing: React.FC<{ score: number }> = ({ score }) => {
+  const r = (RING - STROKE) / 2;
+  const c = 2 * Math.PI * r;
+  const filled = Math.max(0, Math.min(1, score / TRUST_MAX));
+  return (
+    <div className="relative shrink-0" style={{ width: RING, height: RING }}>
+      <svg width={RING} height={RING} className="-rotate-90" aria-hidden>
+        <circle cx={RING / 2} cy={RING / 2} r={r} fill="none" stroke="currentColor" strokeOpacity={0.15} strokeWidth={STROKE} />
+        <circle
+          cx={RING / 2}
+          cy={RING / 2}
+          r={r}
+          fill="none"
+          stroke="var(--blue)"
+          strokeWidth={STROKE}
+          strokeLinecap="round"
+          strokeDasharray={`${c * filled} ${c}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[38px] leading-none font-extrabold tabular">{score}</span>
+        <span className="mt-1 text-[15px] opacity-70">/ {TRUST_MAX}</span>
+      </div>
+    </div>
+  );
+};
+
+const DeltaPill: React.FC<{ delta: number }> = ({ delta }) => (
+  <span
+    className={`min-w-[64px] h-11 px-3 rounded-full flex items-center justify-center text-[16px] font-bold tabular ${
+      delta >= 0 ? 'bg-accent-soft text-accent' : 'bg-coral-soft text-coral'
+    }`}
+  >
+    {delta > 0 ? `+${delta}` : delta}
+  </span>
+);
 
 export const ProfileScreen: React.FC = () => {
-  const {
-    user,
-    updateUser,
-    logout,
-    tasks,
-    goals,
-    interests,
-    goalPosts,
-    people,
-    badges,
-    setSelectedBadge,
-    openModal,
-    themeMode,
-    setThemeMode,
-    showToast,
-    t,
-  } = useApp();
+  const { t, language, user, today, trust, myCheckIns, setCurrentScreen, openModal, logout, isPartnerConnected } = useApp();
+  const [tab, setTab] = useState<'history' | 'rules'>('history');
 
-  const [activeTab, setActiveTab] = useState<'bio' | 'goals' | 'saved' | 'challenges'>('bio');
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const level =
+    trust.score >= 140
+      ? t('Namunali sherik', 'Образцовый партнёр', 'Model partner')
+      : trust.score >= 120
+      ? t('Juda ishonchli', 'Очень надёжный', 'Highly trusted')
+      : trust.score >= 100
+      ? t('Ishonchli sherik', 'Надёжный партнёр', 'Trusted partner')
+      : trust.score >= 80
+      ? t('Tiklanmoqda', 'Восстанавливается', 'Recovering')
+      : t('Past ishonch', 'Низкое доверие', 'Low trust');
 
-  const completedTasksCount = tasks.filter((tk) => tk.completed).length;
-  const savedPosts = goalPosts.filter(
-    (p) => p.memberIds.includes(user.id) || p.authorId === user.id
-  );
-  const cleanUsername = (user.username || 'growmate_user').replace(/^@+/, '');
+  const proofLabel = (e: TrustEvent) =>
+    e.proofType === 'audio'
+      ? t('audio', 'аудио', 'audio')
+      : e.proofType === 'photo'
+      ? t('foto', 'фото', 'photo')
+      : t('skrinshot', 'скриншот', 'screenshot');
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateUser({ avatar: reader.result });
-        showToast(t('Profil rasmi yangilandi', 'Фото профиля обновлено', 'Profile photo updated'));
-      }
-    };
-    reader.readAsDataURL(file);
+  const eventTitle = (e: TrustEvent) => {
+    switch (e.kind) {
+      case 'proof':
+        return `${t('Isbotli check-in', 'Check-in с пруфом', 'Check-in with proof')} (${proofLabel(e)})`;
+      case 'full_week':
+        return t("7 kunlik to'liq hafta", 'Полная неделя', 'Full 7-day week');
+      case 'weekly_goal':
+        return t('Haftalik maqsad bajarildi', 'Недельная цель выполнена', 'Weekly goal met');
+      case 'missed_day':
+        return t("Rejadagi kunda check-in yo'q", 'Нет check-in в плановый день', 'No check-in on a planned day');
+    }
   };
 
-  const tabs: { id: 'bio' | 'goals' | 'saved' | 'challenges'; label: string; icon: React.ReactNode }[] = [
-    { id: 'bio', label: t('Bio', 'Био', 'Bio'), icon: <BookOpen size={17} /> },
-    { id: 'goals', label: t('Maqsadlar', 'Цели', 'Goals'), icon: <Target size={17} /> },
-    { id: 'saved', label: t('Saqlangan', 'Сохраненные', 'Saved'), icon: <Bookmark size={17} /> },
-    { id: 'challenges', label: t('Yutuqlar', 'Челленджи', 'Challenges'), icon: <Trophy size={17} /> },
+  const eventWhen = (e: TrustEvent) => {
+    const day = relativeDay(e.date, today, language);
+    if (e.kind !== 'proof') return day;
+    const c = myCheckIns.find((x) => x.date === e.date);
+    if (!c) return day;
+    const time = new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    return `${day}, ${time}`;
+  };
+
+  const rules = [
+    { title: t('Isbotli check-in (skrin, foto, audio)', 'Check-in с пруфом', 'Check-in with proof'), delta: TRUST_RULES.proof },
+    { title: t("7 kunlik to'liq hafta", 'Полная неделя', 'Full 7-day week'), delta: TRUST_RULES.full_week },
+    { title: t('Haftalik maqsad bajarildi', 'Недельная цель выполнена', 'Weekly goal met'), delta: TRUST_RULES.weekly_goal },
+    { title: t("Rejadagi kunda check-in yo'q", 'Пропуск планового дня', 'Missed a planned day'), delta: TRUST_RULES.missed_day },
   ];
 
-  const settingsRows = [
+  const menu = [
+    { icon: Settings, label: t('Sozlamalar: til va mavzu', 'Настройки: язык и тема', 'Settings: language & theme'), onClick: () => openModal('settings') },
     {
-      label: t('Sozlamalar', 'Настройки', 'Settings'),
-      sub: t('Til va hisob', 'Язык и аккаунт', 'Language & account'),
-      icon: <Settings size={16} />,
-      onClick: () => openModal('settings'),
+      icon: UserPlus,
+      label: isPartnerConnected ? t('Boshqa sheriklar', 'Другие партнёры', 'Other partners') : t('Sherik topish', 'Найти партнёра', 'Find a partner'),
+      onClick: () => setCurrentScreen('matches'),
     },
-    {
-      label: t('Yordam', 'Поддержка', 'Help & Support'),
-      sub: t('Savol-javoblar (FAQ)', 'Частые вопросы', 'FAQ'),
-      icon: <HelpCircle size={16} />,
-      onClick: () => openModal('support'),
-    },
-    {
-      label: t('Ilova haqida', 'О приложении', 'About Grow Mate'),
-      sub: 'v2.0',
-      icon: <Info size={16} />,
-      onClick: () => openModal('about'),
-    },
+    { icon: Users, label: t('Guruhlar', 'Группы', 'Groups'), onClick: () => setCurrentScreen('teams') },
+    { icon: Compass, label: t("Maqsad e'lonlari", 'Объявления целей', 'Goal posts'), onClick: () => setCurrentScreen('discover') },
   ];
 
   return (
-    <div className="pb-4 pt-2 px-5 max-w-md mx-auto space-y-4">
-      {/* 1. AVATAR + BELL & HEADPHONES BUTTONS */}
-      <div className="flex items-center gap-3">
-        <div
-          onClick={() => avatarInputRef.current?.click()}
-          className="relative w-20 h-20 cursor-pointer shrink-0"
-          title={t('Rasmni almashtirish', 'Сменить фото', 'Change photo')}
-        >
-          {user.avatar ? (
-            <img
-              src={user.avatar}
-              alt={user.name}
-              className="w-20 h-20 rounded-full object-cover ring-2 ring-[var(--gm-card-border)]"
-            />
-          ) : (
-            <div className="w-20 h-20 rounded-full bg-[#0B1641] text-white flex items-center justify-center text-2xl font-extrabold">
-              {(user.name?.[0] || 'G').toUpperCase()}
-            </div>
-          )}
-          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-[var(--gm-elevated)] border border-[var(--gm-card-border)] flex items-center justify-center text-[var(--gm-text)] shadow-xs">
-            <Camera size={12} />
-          </div>
-          <input
-            ref={avatarInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleAvatarChange}
-          />
-        </div>
-
+    <Screen tone="blue">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-[34px] font-extrabold tracking-tight">{t('Ishonch balli', 'Доверие', 'Trust score')}</h1>
         <button
           type="button"
-          onClick={() => openModal('notifications')}
-          aria-label="Notifications"
-          className="w-12 h-12 rounded-2xl gm-bento-elevated flex items-center justify-center text-[var(--gm-text)] active:scale-95 transition-transform"
+          onClick={() => setCurrentScreen('premium')}
+          className="h-14 px-5 rounded-full bg-surface border border-line flex items-center gap-2 text-[16px] font-bold text-amber"
         >
-          <Bell size={18} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => openModal('support')}
-          aria-label="Support"
-          className="w-12 h-12 rounded-2xl gm-bento-elevated flex items-center justify-center text-[var(--gm-text)] active:scale-95 transition-transform"
-        >
-          <Headphones size={18} />
+          <Trophy size={20} /> Premium
         </button>
       </div>
 
-      {/* 3. IDENTITY BLOCK: Name, @username, Location, Verified Badge */}
-      <div className="space-y-1">
-        <h1 className="text-[22px] font-extrabold text-[var(--gm-text)] tracking-tight leading-tight">
-          {user.name || 'Grow Mate Member'}
-        </h1>
-        <p className="text-xs font-medium text-[var(--gm-text-secondary)]">
-          @{cleanUsername}
-        </p>
-        <p className="text-xs font-medium text-[var(--gm-text-secondary)]">
-          {user.location || 'Tashkent, Uzbekistan'}
-        </p>
-        <div className="flex items-center gap-1.5 pt-0.5">
-          <BadgeCheck size={15} className="text-[#22C55E] shrink-0" />
-          <span className="text-[11px] font-semibold text-[var(--gm-text-secondary)]">
+      <section
+        className="mt-6 p-5 rounded-[28px] border border-line flex items-center gap-4"
+        style={{ background: 'var(--blue-grad)', color: 'var(--blue-grad-ink)' }}
+      >
+        <TrustRing score={trust.score} />
+        <div className="min-w-0">
+          <p className="text-[20px] font-extrabold leading-tight">{level}</p>
+          <p className="mt-2 text-[14px] leading-snug opacity-80">
             {t(
-              'Account verified by Grow Mate',
-              'Аккаунт подтвержден Grow Mate',
-              'Account verified by Grow Mate'
+              'Hamma 100 dan boshlaydi. Faqat bajarilgan ish bilan oshadi, sotib olinmaydi.',
+              'Все начинают со 100. Растёт только за сделанную работу, не продаётся.',
+              'Everyone starts at 100. It grows only with real work and can’t be bought.'
             )}
-          </span>
-        </div>
-      </div>
-
-      {/* 4. 4-TAB UNDERLINE BAR (Bio | Goals | Saved | Challenges) */}
-      <div className="grid grid-cols-4 border-b border-[var(--gm-card-border)]">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`pb-2.5 pt-1 flex flex-col items-center gap-1 border-b-2 transition-colors ${
-                isActive
-                  ? 'border-[var(--gm-text)] text-[var(--gm-text)]'
-                  : 'border-transparent text-[var(--gm-text-muted)]'
-              }`}
-            >
-              {tab.icon}
-              <span className="text-[11px] font-bold">{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 5. TAB CONTENT */}
-      {activeTab === 'bio' && (
-        <div className="space-y-4">
-          <div className="py-1 border-b border-[var(--gm-card-border)] pb-3">
-            <p className="text-xs font-medium text-[var(--gm-text)] leading-relaxed">
-              {user.bio?.trim()
-                ? user.bio
-                : t(
-                    'Hali bio kiritilmagan. "Edit profile" orqali o‘zingiz haqingizda yozing.',
-                    'Био еще не заполнено.',
-                    'No bio yet. Tap Edit profile to add one.'
-                  )}
-            </p>
-          </div>
-
-          {/* Interests Pills */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {interests.length === 0 ? (
-              <button
-                type="button"
-                onClick={() => openModal('edit-profile')}
-                className="px-3.5 py-2 rounded-full gm-bento-elevated text-xs font-semibold text-[var(--gm-text-secondary)]"
-              >
-                + {t('Qiziqishlarni tanlang', 'Выбрать интересы', 'Add interests')}
-              </button>
-            ) : (
-              interests.map((interest) => (
-                <span
-                  key={interest}
-                  className="px-3.5 py-2 rounded-full gm-bento-elevated text-xs font-semibold text-[var(--gm-text)] capitalize"
-                >
-                  {interest}
-                </span>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'goals' && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--gm-text-secondary)]">
-              {t('Faol maqsadlar', 'Активные цели', 'Active Goals')} ({goals.length})
-            </span>
-            <button
-              type="button"
-              onClick={() => openModal('add-goal')}
-              className="px-3 py-1 rounded-full bg-[#0B1641] text-white text-[11px] font-bold flex items-center gap-1"
-            >
-              <Plus size={12} />
-              <span>{t("Qo'shish", 'Добавить', 'Add')}</span>
-            </button>
-          </div>
-
-          {goals.length === 0 ? (
-            <div className="p-4 rounded-2xl gm-bento-card text-center text-xs text-[var(--gm-text-secondary)]">
-              {t('Hali maqsadlar yo‘q.', 'Целей пока нет.', 'No goals added yet.')}
-            </div>
-          ) : (
-            goals.map((g) => (
-              <div
-                key={g.id}
-                onClick={() => openModal('goal-milestones', g)}
-                className="p-3.5 rounded-2xl gm-bento-card flex items-center justify-between gap-3 cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-[var(--gm-text)] truncate">
-                    {g.icon || '🎯'} {g.title}
-                  </p>
-                  <p className="text-[11px] text-[var(--gm-text-secondary)] mt-0.5">
-                    {g.completedSessions}/{g.totalSessions} {t('sessiya', 'сессий', 'sessions')}
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-[var(--gm-lavender-soft)] text-[var(--gm-text)] text-[11px] font-bold shrink-0">
-                  {g.progress}% ›
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {activeTab === 'saved' && (
-        <div className="space-y-2.5">
-          {savedPosts.length === 0 ? (
-            <div className="p-5 rounded-2xl gm-bento-card text-center text-xs text-[var(--gm-text-secondary)]">
-              {t('Saqlangan e’lonlar hozircha yo‘q.', 'Сохраненных постов пока нет.', 'No saved posts yet.')}
-            </div>
-          ) : (
-            savedPosts.map((post) => (
-              <div
-                key={post.id}
-                onClick={() => openModal('goal-post-detail', post)}
-                className="p-3.5 rounded-2xl gm-bento-card flex items-center justify-between gap-3 cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[var(--gm-text)] truncate">{post.title}</p>
-                  <p className="text-[11px] text-[var(--gm-text-secondary)] mt-0.5">
-                    {post.authorName} • {post.location}
-                  </p>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-[var(--gm-lavender-soft)] text-[var(--gm-text)] text-[11px] font-bold shrink-0">
-                  {t('Reja', 'План', 'View plan')} ›
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {activeTab === 'challenges' && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="gm-bento-card p-3 text-center">
-              <p className="text-lg font-extrabold text-[var(--gm-text)]">{user.streak}</p>
-              <p className="text-[10px] font-semibold text-[var(--gm-text-secondary)]">Streak</p>
-            </div>
-            <div className="gm-bento-card p-3 text-center">
-              <p className="text-lg font-extrabold text-[var(--gm-text)]">{completedTasksCount}</p>
-              <p className="text-[10px] font-semibold text-[var(--gm-text-secondary)]">
-                {t('Sessiyalar', 'Сессии', 'Sessions')}
-              </p>
-            </div>
-            <div className="gm-bento-card p-3 text-center">
-              <p className="text-lg font-extrabold text-[var(--gm-text)]">{people.length}</p>
-              <p className="text-[10px] font-semibold text-[var(--gm-text-secondary)]">
-                {t('Hamrohlar', 'Партнеры', 'Matches')}
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {badges.map((badge) => (
-              <div
-                key={badge.id}
-                onClick={() => {
-                  setSelectedBadge(badge);
-                  openModal('badge-detail', badge);
-                }}
-                className="p-3 rounded-2xl gm-bento-card flex items-center justify-between cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-[var(--gm-lavender-soft)] text-[var(--gm-text)] flex items-center justify-center">
-                    <Trophy size={14} />
-                  </div>
-                  <p className="text-xs font-bold text-[var(--gm-text)]">{badge.title}</p>
-                </div>
-                <ChevronRight size={15} className="text-[var(--gm-text-muted)]" />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 6. BOTTOM ACCOUNT & PREFERENCES */}
-      <div className="gm-bento-card p-4 space-y-2.5 mt-2">
-        <h3 className="text-[11px] font-bold text-[var(--gm-text-secondary)] uppercase tracking-wider px-1">
-          {t('Hisob va Sozlamalar', 'Аккаунт и Настройки', 'Account & Preferences')}
-        </h3>
-
-        <div className="p-2.5 rounded-2xl gm-bento-elevated flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[var(--gm-text)] pl-1">
-            {t('Mavzu (Theme)', 'Тема', 'Appearance')}
-          </span>
-          <div className="ios-segmented-container flex items-center p-1 gap-1">
-            <button
-              type="button"
-              onClick={() => setThemeMode('light')}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all ${
-                themeMode === 'light'
-                  ? 'bg-[#0B1641] text-white'
-                  : 'text-[var(--gm-text-secondary)]'
-              }`}
-            >
-              <Sun size={12} />
-              <span>Light</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setThemeMode('dark')}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all ${
-                themeMode === 'dark'
-                  ? 'bg-[#C5BBE6] text-[#080B18]'
-                  : 'text-[var(--gm-text-secondary)]'
-              }`}
-            >
-              <Moon size={12} />
-              <span>Dark</span>
-            </button>
-          </div>
-        </div>
-
-        {settingsRows.map((row) => (
-          <button
-            key={row.label}
-            type="button"
-            onClick={row.onClick}
-            className="w-full p-2.5 rounded-2xl gm-bento-elevated flex items-center justify-between text-left"
+          </p>
+          <span
+            className={`mt-3 inline-flex h-10 px-4 rounded-full items-center text-[15px] font-bold ${
+              trust.weekDelta >= 0 ? 'bg-accent-soft text-accent' : 'bg-coral-soft text-coral'
+            }`}
           >
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full gm-bento-card flex items-center justify-center text-[var(--gm-text)]">
-                {row.icon}
-              </div>
-              <div>
-                <p className="text-xs font-bold text-[var(--gm-text)]">{row.label}</p>
-                <p className="text-[10px] text-[var(--gm-text-secondary)]">{row.sub}</p>
-              </div>
-            </div>
-            <ChevronRight size={15} className="text-[var(--gm-text-muted)]" />
+            {t('Bu hafta', 'За неделю', 'This week')} {trust.weekDelta >= 0 ? '+' : ''}
+            {trust.weekDelta}
+          </span>
+        </div>
+      </section>
+
+      <Segmented
+        className="mt-5"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { id: 'history', label: t('Tarix', 'История', 'History') },
+          { id: 'rules', label: t('Qoidalar', 'Правила', 'Rules') },
+        ]}
+      />
+
+      <section className="gm-card mt-4 px-5">
+        {tab === 'history' ? (
+          trust.events.length === 0 ? (
+            <p className="py-6 text-[15px] text-muted">
+              {t('Birinchi check-in’dan keyin tarix shu yerda paydo bo‘ladi.', 'История появится после первого check-in.', 'History appears after your first check-in.')}
+            </p>
+          ) : (
+            <ul className="divide-y divide-[var(--line)]">
+              {trust.events.slice(0, 30).map((e) => (
+                <li key={e.id} className="py-4 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-[17px] font-bold">{eventTitle(e)}</p>
+                    <p className="mt-0.5 text-[15px] text-muted">{eventWhen(e)}</p>
+                  </div>
+                  <DeltaPill delta={e.delta} />
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <ul className="divide-y divide-[var(--line)]">
+            {rules.map((r) => (
+              <li key={r.title} className="py-4 flex items-center justify-between gap-4">
+                <p className="text-[17px] font-bold">{r.title}</p>
+                <DeltaPill delta={r.delta} />
+              </li>
+            ))}
+            <li className="py-4 text-[15px] text-muted leading-snug">
+              {t(
+                `Boshlang‘ich ball 100, eng yuqori ${TRUST_MAX}. Trust hech qaysi tarifda sotilmaydi va oshirilmaydi.`,
+                `Старт 100, максимум ${TRUST_MAX}. Доверие не продаётся ни в одном тарифе.`,
+                `Start at 100, max ${TRUST_MAX}. Trust is never sold or boosted on any plan.`
+              )}
+            </li>
+          </ul>
+        )}
+      </section>
+
+      <section className="gm-card mt-6 p-5 flex items-center gap-4">
+        <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={60} />
+        <div className="flex-1 min-w-0">
+          <p className="text-[20px] font-extrabold truncate">{user.name}</p>
+          <p className="text-[15px] text-muted truncate">
+            {pick(areaById(user.growth?.area).label, language)}
+            {user.growth?.levelFrom ? ` · ${user.growth.levelFrom} → ${user.growth.levelTo}` : ''}
+            {user.location ? ` · ${user.location}` : ''}
+          </p>
+        </div>
+        <IconButton label={t('Tahrirlash', 'Изменить', 'Edit')} onClick={() => openModal('edit-profile')}>
+          <Pencil size={20} />
+        </IconButton>
+      </section>
+
+      <section className="gm-card mt-4 px-2 py-1">
+        {menu.map((m) => (
+          <button
+            key={m.label}
+            type="button"
+            onClick={m.onClick}
+            className="w-full h-16 px-3 flex items-center gap-3 text-left border-b border-line last:border-0"
+          >
+            <m.icon size={21} className="text-muted" />
+            <span className="flex-1 text-[17px] font-semibold">{m.label}</span>
+            <ChevronRight size={20} className="text-dim" />
           </button>
         ))}
+      </section>
 
-        <button
-          type="button"
-          onClick={logout}
-          className="w-full h-11 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-500 text-xs font-extrabold flex items-center justify-center gap-1.5"
-        >
-          <LogOut size={14} />
-          <span>{t('Hisobdan Chiqish', 'Выйти', 'Log Out')}</span>
-        </button>
-      </div>
-    </div>
+      <button
+        type="button"
+        onClick={logout}
+        className="mt-4 w-full h-16 rounded-full bg-coral-soft text-coral text-[17px] font-bold flex items-center justify-center gap-2"
+      >
+        <LogOut size={20} /> {t('Chiqish', 'Выйти', 'Log out')}
+      </button>
+    </Screen>
   );
 };

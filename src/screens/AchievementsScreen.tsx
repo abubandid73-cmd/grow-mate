@@ -29,30 +29,30 @@ export const AchievementsScreen: React.FC = () => {
     <div className="pb-24 px-6 pt-3 space-y-5 max-w-md mx-auto">
       {/* 1. STACKED GLASSMORPHIC CHALLENGE HERO CARDS */}
       <div className="relative pt-10">
-        <div className="mx-8 h-12 rounded-t-[24px] bg-white/25 backdrop-blur-md border border-white/60 -mb-8 relative z-0" />
-        <div className="mx-4 h-12 rounded-t-[26px] bg-white/40 backdrop-blur-md border border-white/75 -mb-7 relative z-10" />
+        <div className="mx-8 h-12 rounded-t-[24px] bg-surface backdrop-blur-md border border-line -mb-8 relative z-0" />
+        <div className="mx-4 h-12 rounded-t-[26px] bg-surface backdrop-blur-md border border-line -mb-7 relative z-10" />
 
         <div className="zenvest-hero-card p-5 space-y-4 relative z-20">
           <div className="relative z-10 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#111315] text-white flex items-center justify-center">
+              <div className="w-7 h-7 rounded-lg bg-invert text-invert-ink flex items-center justify-center">
                 <Sparkles size={14} />
               </div>
-              <span className="text-sm font-extrabold text-[#111315]">
+              <span className="text-sm font-extrabold text-ink">
                 Grow Mate
               </span>
             </div>
 
-            <span className="px-3 py-1 rounded-full bg-white/90 text-[#111315] text-[10px] font-extrabold shadow-2xs">
+            <span className="px-3 py-1 rounded-full bg-surface text-ink text-[10px] font-extrabold shadow-2xs">
               {t('30 Kunlik Challenge', '30-Дневный Челлендж', '30 Days Challenge')}
             </span>
           </div>
 
           <div className="relative z-10 pt-2">
-            <p className="text-[11px] font-medium text-[#6B7280]">
+            <p className="text-[11px] font-medium text-muted">
               {t('Asosiy Intizom Klubi', 'Главный Клуб Дисциплины', 'Featured Accountability Club')}
             </p>
-            <h2 className="text-[22px] font-bold text-[#111315] tracking-tight leading-snug mt-0.5">
+            <h2 className="text-[22px] font-bold text-ink tracking-tight leading-snug mt-0.5">
               {t(
                 'Yaxshi Odatlar Klubi — 30 Kunlik Challenge',
                 'Клуб Лучших Привычек — 30 Дней',
@@ -63,14 +63,14 @@ export const AchievementsScreen: React.FC = () => {
 
           <div className="relative z-10 flex items-center justify-between pt-2">
             <div>
-              <p className="text-[10px] font-medium text-[#6B7280]">
+              <p className="text-[10px] font-medium text-muted">
                 {t('Kunlik Majburiyat', 'Ежедневная норма', 'Daily Commitment')}
               </p>
-              <p className="text-xs font-bold text-[#111315]">
+              <p className="text-xs font-bold text-ink">
                 •••• {t('30 Daqiqa / Kun', '30 Мин / День', '30 Min / Day')}
               </p>
             </div>
-            <span className="text-sm font-extrabold text-[#111315] tracking-wider">
+            <span className="text-sm font-extrabold text-ink tracking-wider">
               {t('DARAJA', 'УРОВЕНЬ', 'LEVEL')} {user.level}.0+
             </span>
           </div>
@@ -81,17 +81,17 @@ export const AchievementsScreen: React.FC = () => {
       <div className="grid grid-cols-3 gap-3 pt-1">
         {[
           {
-            icon: <Users size={17} className="text-[#111315]" />,
+            icon: <Users size={17} className="text-ink" />,
             value: joinedChallenge ? '1' : '0',
             label: t('Ishtirokchilar', 'Участники', 'Participants'),
           },
           {
-            icon: <Calendar size={17} className="text-[#111315]" />,
+            icon: <Calendar size={17} className="text-ink" />,
             value: t('30 Kun', '30 Дней', '30 Days'),
             label: t('Muddat', 'Длительность', 'Duration'),
           },
           {
-            icon: <TrendingUp size={17} className="text-[#10B981]" />,
+            icon: <TrendingUp size={17} className="text-accent" />,
             value: '+500 XP',
             label: t('Mukofot', 'Награда', 'Reward'),
           },
@@ -104,10 +104,10 @@ export const AchievementsScreen: React.FC = () => {
               {metric.icon}
             </div>
             <div>
-              <p className="text-xs font-extrabold text-[#111315]">
+              <p className="text-xs font-extrabold text-ink">
                 {metric.value}
               </p>
-              <p className="text-[10px] font-medium text-[#6B7280]">
+              <p className="text-[10px] font-medium text-muted">
                 {metric.label}
               </p>
             </div>
@@ -118,10 +118,10 @@ export const AchievementsScreen: React.FC = () => {
       {/* 3. DESCRIPTION & REWARDS BADGES */}
       <div className="ios-glass-card p-4 space-y-3">
         <div className="space-y-1">
-          <h3 className="text-xs font-extrabold text-[#111315] uppercase tracking-wider">
+          <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
             {t('Challenge Haqida', 'О Челлендже', 'About Challenge')}
           </h3>
-          <p className="text-xs font-medium text-[#6B7280] leading-relaxed">
+          <p className="text-xs font-medium text-muted leading-relaxed">
             {t(
               'Kichik kunlik qadamlar katta natijalarga olib keladi. 30 kun davomida har kuni vazifalarni bajarib check-in qiling va maxsus Grow Mate mukofotlarini oching.',
               'Маленькие ежедневные шаги приводят к большим результатам. Выполняйте задачи 30 дней подряд и откройте эксклюзивные награды Grow Mate.',
@@ -135,7 +135,7 @@ export const AchievementsScreen: React.FC = () => {
             {
               title: t('XP Mukofot', 'Награда XP', 'App Rewards'),
               sub: '+500 XP',
-              icon: <Sparkles size={14} className="text-[#10B981]" />,
+              icon: <Sparkles size={14} className="text-accent" />,
               onClick: () => triggerConfetti(),
             },
             {
@@ -147,7 +147,7 @@ export const AchievementsScreen: React.FC = () => {
             {
               title: t('Nishon', 'Значок', 'Badge'),
               sub: '30D Master',
-              icon: <Award size={14} className="text-[#111315]" />,
+              icon: <Award size={14} className="text-ink" />,
               onClick: () => {
                 if (badges[0]) {
                   setSelectedBadge(badges[0]);
@@ -159,15 +159,15 @@ export const AchievementsScreen: React.FC = () => {
             <button
               key={reward.title}
               onClick={reward.onClick}
-              className="p-2.5 rounded-2xl bg-white/85 border border-white text-center space-y-1 hover:bg-white transition-colors"
+              className="p-2.5 rounded-2xl bg-surface border border-line text-center space-y-1 hover:bg-surface transition-colors"
             >
-              <div className="mx-auto w-7 h-7 rounded-full bg-[#F2F4F7] flex items-center justify-center">
+              <div className="mx-auto w-7 h-7 rounded-full bg-surface-2 flex items-center justify-center">
                 {reward.icon}
               </div>
-              <p className="text-[11px] font-bold text-[#111315]">
+              <p className="text-[11px] font-bold text-ink">
                 {reward.title}
               </p>
-              <p className="text-[10px] font-semibold text-[#10B981]">
+              <p className="text-[10px] font-semibold text-accent">
                 {reward.sub}
               </p>
             </button>
@@ -198,7 +198,7 @@ export const AchievementsScreen: React.FC = () => {
         >
           {joinedChallenge ? (
             <>
-              <CheckCircle2 size={16} className="text-[#10B981]" />
+              <CheckCircle2 size={16} className="text-accent" />
               <span>
                 {t(
                   `Challenge Faol • ${user.streak}/30 Kun`,
@@ -215,7 +215,7 @@ export const AchievementsScreen: React.FC = () => {
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={() => setCurrentScreen(activePartner ? 'chat' : 'discover')}
-          className="w-full h-12 rounded-full bg-white text-[#111315] text-xs font-bold shadow-xs border border-white hover:bg-white/90 transition-colors"
+          className="w-full h-12 rounded-full bg-surface text-ink text-xs font-bold shadow-xs border border-line hover:bg-surface transition-colors"
         >
           {activePartner
             ? `${t('Hamrohni taklif qilish', 'Пригласить партнера', 'Invite Partner')} (${activePartner.name})`

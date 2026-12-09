@@ -4,7 +4,7 @@ import { Check, Edit3, Trash2, Calendar as CalendarIcon, Plus, Play } from 'luci
 import { useApp } from '../context/AppContext';
 
 const TASK_PASTEL_CIRCLES = [
-  { bg: 'bg-white text-[#111111]', emoji: '🎯' },
+  { bg: 'bg-surface text-ink', emoji: '🎯' },
   { bg: 'pastel-circle-lavender', emoji: '📊' },
   { bg: 'pastel-circle-sky', emoji: '📚' },
   { bg: 'pastel-circle-peach', emoji: '🚀' },
@@ -35,13 +35,13 @@ export const CalendarScreen: React.FC = () => {
         <div className="inline-flex items-center gap-1.5">
           <button
             onClick={() => openModal('all-tasks')}
-            className="px-3.5 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-bold"
+            className="px-3.5 py-1.5 rounded-full bg-invert text-invert-ink text-[11px] font-bold"
           >
             Barchasi ({tasks.length})
           </button>
           <button
             onClick={() => setShowEvents(!showEvents)}
-            className="px-3.5 py-1.5 rounded-full bg-[#F3F4F2] text-[#111111] text-[11px] font-bold flex items-center gap-1"
+            className="px-3.5 py-1.5 rounded-full bg-surface text-ink text-[11px] font-bold flex items-center gap-1"
           >
             <CalendarIcon size={12} />
             <span>Tadbirlar ({calendarEvents.length})</span>
@@ -50,7 +50,7 @@ export const CalendarScreen: React.FC = () => {
 
         <button
           onClick={() => openModal('quick-add')}
-          className="text-xs font-extrabold text-[#111111] flex items-center gap-0.5"
+          className="text-xs font-extrabold text-ink flex items-center gap-0.5"
         >
           <Plus size={14} />
           <span>Yangi vazifa</span>
@@ -71,7 +71,7 @@ export const CalendarScreen: React.FC = () => {
               className={`rounded-[30px] p-5 space-y-3.5 cursor-pointer relative transition-all ${
                 isFeaturedNeon
                   ? 'gm-neon-card shadow-[0_14px_30px_-8px_rgba(163,243,92,0.55)]'
-                  : 'bg-[#F3F4F2] text-[#111111] border border-black/[0.03]'
+                  : 'bg-surface text-ink border border-line'
               }`}
             >
               {/* Top Row: Circle Emblem with Check + Timestamp & Task Title + Actions */}
@@ -84,18 +84,18 @@ export const CalendarScreen: React.FC = () => {
                       {circle.emoji}
                     </div>
                     {t.completed && (
-                      <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#F7D154] text-[#111111] flex items-center justify-center shadow-2xs">
+                      <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#F7D154] text-ink flex items-center justify-center shadow-2xs">
                         <Check size={10} className="stroke-[3]" />
                       </span>
                     )}
                   </div>
 
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold text-[#111111]/60">
+                    <p className="text-[10px] font-semibold text-muted">
                       {t.date} • {t.time || '09:00 AM'}
                     </p>
                     <h3
-                      className={`text-[15px] font-bold text-[#111111] truncate mt-0.5 ${
+                      className={`text-[15px] font-bold text-ink truncate mt-0.5 ${
                         t.completed ? 'line-through opacity-65' : ''
                       }`}
                     >
@@ -111,14 +111,14 @@ export const CalendarScreen: React.FC = () => {
                   <button
                     onClick={() => openModal('task-detail', t)}
                     aria-label="Tahrirlash"
-                    className="w-7 h-7 rounded-full bg-white/75 flex items-center justify-center text-[#111111]"
+                    className="w-7 h-7 rounded-full bg-surface flex items-center justify-center text-ink"
                   >
                     <Edit3 size={12} />
                   </button>
                   <button
                     onClick={() => deleteTask(t.id)}
                     aria-label="O'chirish"
-                    className="w-7 h-7 rounded-full bg-white/75 flex items-center justify-center text-[#111111]"
+                    className="w-7 h-7 rounded-full bg-surface flex items-center justify-center text-ink"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -127,22 +127,22 @@ export const CalendarScreen: React.FC = () => {
 
               {/* Middle Pill Row: Duration, XP Reward & Priority */}
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="inline-flex items-center gap-1 bg-white rounded-full px-3.5 py-1.5 shadow-2xs">
-                  <span className="text-[11px] font-extrabold text-[#111111]">
+                <div className="inline-flex items-center gap-1 bg-surface rounded-full px-3.5 py-1.5 shadow-2xs">
+                  <span className="text-[11px] font-extrabold text-ink">
                     {t.duration || '30 min'}
                   </span>
                   <span className="text-xs">⏱️</span>
                 </div>
 
-                <div className="inline-flex items-center bg-white rounded-full px-3.5 py-1.5 shadow-2xs">
-                  <span className="text-[11px] font-semibold text-[#111111]/80">
+                <div className="inline-flex items-center bg-surface rounded-full px-3.5 py-1.5 shadow-2xs">
+                  <span className="text-[11px] font-semibold text-muted">
                     {t.completed ? 'Bajarildi ✓ (+30 XP)' : '+30 XP mukofot'}
                   </span>
                 </div>
 
                 {t.isSharedWithPartner && (
-                  <div className="inline-flex items-center bg-white/75 rounded-full px-3 py-1.5">
-                    <span className="text-[10px] font-bold text-[#111111]">
+                  <div className="inline-flex items-center bg-surface rounded-full px-3 py-1.5">
+                    <span className="text-[10px] font-bold text-ink">
                       🤝 Sherik bilan
                     </span>
                   </div>
@@ -151,7 +151,7 @@ export const CalendarScreen: React.FC = () => {
 
               {/* Bottom Centered Partner Accountability Status */}
               <div className="pt-1 text-center">
-                <span className="text-[11px] font-bold text-[#111111] hover:underline">
+                <span className="text-[11px] font-bold text-ink hover:underline">
                   {t.completed
                     ? `✓ ${partnerName} ga bajarilgani yuborildi`
                     : `Bajarish va ${partnerName} bilan ulashish`}
@@ -166,12 +166,12 @@ export const CalendarScreen: React.FC = () => {
       {showEvents && (
         <div className="space-y-2.5 pt-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+            <h3 className="text-xs font-extrabold text-ink uppercase tracking-wider">
               Rejalashtirilgan Uchrashuvlar
             </h3>
             <button
               onClick={() => openModal('add-event')}
-              className="text-xs font-bold text-slate-900 underline"
+              className="text-xs font-bold text-ink underline"
             >
               + Tadbir qo'shish
             </button>
@@ -180,11 +180,11 @@ export const CalendarScreen: React.FC = () => {
             <div
               key={ev.id}
               onClick={() => toggleCalendarEvent(ev.id)}
-              className="rounded-3xl bg-[#F3F4F2] p-4 flex items-center justify-between text-xs cursor-pointer"
+              className="rounded-3xl bg-surface p-4 flex items-center justify-between text-xs cursor-pointer"
             >
               <div>
-                <p className="font-bold text-[#111111]">{ev.title}</p>
-                <p className="text-[11px] text-[#8A8A8E]">
+                <p className="font-bold text-ink">{ev.title}</p>
+                <p className="text-[11px] text-muted">
                   {ev.date} • {ev.time} ({ev.duration})
                 </p>
               </div>
@@ -193,7 +193,7 @@ export const CalendarScreen: React.FC = () => {
                   e.stopPropagation();
                   deleteCalendarEvent(ev.id);
                 }}
-                className="p-1.5 text-[#111111]"
+                className="p-1.5 text-ink"
               >
                 <Trash2 size={14} />
               </button>

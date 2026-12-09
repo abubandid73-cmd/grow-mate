@@ -27,6 +27,13 @@ import {
   ThreadMessage,
   AIGeneratedPlan,
   AIPlanRoutineItem,
+  ThemePreference,
+  CheckIn,
+  CheckInItem,
+  ProofType,
+  Mood,
+  GrowthProfile,
+  Challenge,
 } from '../types';
 import {
   initialUser,
@@ -86,7 +93,24 @@ import {
   subscribeToChatRoom,
   sendChatMessageLive,
   deleteChatMessageLive,
+  subscribeToCheckIns,
+  saveCheckInLive,
+  verifyCheckInLive,
+  updateGrowthProfileLive,
+  uploadProofFile,
+  subscribeToChallenges,
 } from '../services/firestoreSync';
+import {
+  addDays,
+  computeTrust,
+  isRequestExpired,
+  matchScore,
+  onTimeDates,
+  PROOF_POINTS,
+  streak,
+  toDateKey,
+  TrustSummary,
+} from '../services/growth';
 import { track, trackRetention, AnalyticsEvent } from '../services/analytics';
 
 interface AppContextType {
@@ -184,7 +208,12 @@ interface AppContextType {
   threadMessages: Record<string, ThreadMessage[]>;
   activeThreadId: string;
   setActiveThreadId: (id: string) => void;
-  sendThreadMessage: (threadId: string, text: string, attachmentName?: string) => void;
+  sendThreadMessage: (
+    threadId: string,
+    text: string,
+    attachmentName?: string,
+    extra?: Pick<ThreadMessage, 'kind' | 'checkInDate'>
+  ) => void;
   deleteThreadMessage: (threadId: string, messageId: string) => void;
   markThreadRead: (threadId: string) => void;
   mutedThreadIds: string[];
@@ -193,8 +222,27 @@ interface AppContextType {
   interests: string[];
   toggleInterest: (interestId: string) => void;
 
+  today: string;
+  myCheckIns: CheckIn[];
+  partnerCheckIns: CheckIn[];
+  todayCheckIn: CheckIn | undefined;
   checkedInToday: boolean;
-  checkInToday: () => void;
+  isPartnerConnected: boolean;
+  trust: TrustSummary;
+  partnerTrust: TrustSummary | null;
+  personalStreak: number;
+  sharedStreak: number;
+  submitCheckIn: (input: {
+    items: CheckInItem[];
+    plannedCount: number;
+    proofType: ProofType;
+    proofFile?: Blob;
+    proofExt?: string;
+    mood: Mood;
+  }) => Promise<void>;
+  verifyPartnerCheckIn: (date: string) => Promise<void>;
+  saveGrowthProfile: (growth: GrowthProfile, goalTitle: string, location?: string) => void;
+  challenges: Challenge[];
 
   activeAIPlan: AIGeneratedPlan;
   setActiveAIPlan: (plan: AIGeneratedPlan) => void;
@@ -205,6 +253,7 @@ interface AppContextType {
   toggleAIRoutineComplete: (routineId: string) => void;
   saveAIPlanToGoals: (plan: AIGeneratedPlan) => void;
   confirmAIPlanToTasks: (plan: AIGeneratedPlan) => void;
+  addTasksForToday: (items: { title: string; minutes: number }[]) => void;
 
   isOffline: boolean;
   isCloudConnected: boolean;
@@ -323,7 +372,6 @@ interface AppContextType {
   buyXpShopItem: (
     itemId: 'streak_freeze' | 'post_boost' | 'ai_credits' | 'profile_title' | 'pro_3days'
   ) => void;
-  submitCheckInProof: (note: string, proofTag: string) => void;
   completeFocusSession: (taskId: string, minutes: number, proofNote?: string) => void;
   leaderboardUsers: Array<{
     id: string;
@@ -338,7 +386,8 @@ interface AppContextType {
   wallpaper: WallpaperType;
   setWallpaper: (wp: WallpaperType) => void;
   themeMode: 'light' | 'dark';
-  setThemeMode: (mode: 'light' | 'dark') => void;
+  themePreference: ThemePreference;
+  setThemePreference: (pref: ThemePreference) => void;
   toggleThemeMode: () => void;
   isDynamicIslandExpanded: boolean;
   setIsDynamicIslandExpanded: (val: boolean) => void;
@@ -385,7 +434,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const navigateBack = () => {
-    setCurrentScreenState('home');
+    setCurrentScreenState(previousScreen !== currentScreen ? previousScreen : 'home');
+    setPreviousScreen('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -453,9 +503,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     loadJson('interests', [])
   );
 
-  const [checkedInToday, setCheckedInToday] = useState<boolean>(() =>
-    loadJson('checkedInToday', false)
-  );
   const [activeAIPlan, setActiveAIPlan] = useState<AIGeneratedPlan>(() =>
     loadJson('activeAIPlan', defaultAIPlan)
   );
@@ -467,7 +514,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() =>
     loadJson('events', initialCalendarEvents)
   );
-  const [selectedDate, setSelectedDate] = useState<string>('2026-11-01');
+  const [selectedDate, setSelectedDate] = useState<string>(() => toDateKey(new Date()));
   const [communities, setCommunities] = useState<CommunityGroup[]>(() =>
     loadJson('communities', initialCommunities)
   );
@@ -562,31 +609,44 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [wallpaper, setWallpaper] = useState<WallpaperType>(() =>
     loadJson('wallpaper', 'ios18')
   );
-  const [themeMode, setThemeModeState] = useState<'light' | 'dark'>(() =>
-    loadJson('themeMode', 'light')
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() =>
+    loadJson('themePreference', 'system')
   );
-  React.useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle('dark-mode', themeMode === 'dark');
-    }
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const themeMode: 'light' | 'dark' =
+    themePreference === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themePreference;
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark-mode', themeMode === 'dark');
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', themeMode === 'dark' ? '#08090a' : '#f3f5f4');
   }, [themeMode]);
-  const setThemeMode = (mode: 'light' | 'dark') => {
-    setThemeModeState(mode);
+  const setThemePreference = (pref: ThemePreference) => {
+    setThemePreferenceState(pref);
     try {
-      localStorage.setItem(`${STORAGE_KEY}_themeMode`, JSON.stringify(mode));
+      localStorage.setItem(`${STORAGE_KEY}_themePreference`, JSON.stringify(pref));
     } catch {
       // ignore storage errors
     }
   };
-  const toggleThemeMode = () => {
-    const next = themeMode === 'dark' ? 'light' : 'dark';
-    setThemeMode(next);
-    showToast(next === 'dark' ? '🌙 Dark Mode yoqildi' : '☀️ Light Mode yoqildi');
-  };
+  const toggleThemeMode = () => setThemePreference(themeMode === 'dark' ? 'light' : 'dark');
   const [isDynamicIslandExpanded, setIsDynamicIslandExpanded] = useState<boolean>(false);
 
-  // Dynamic Compatibility Calculation based on actual user interests, age, location & preferences
   const people = useMemo(() => {
+    if (user.growth) {
+      const me = { growth: user.growth, location: user.location };
+      return rawPeople
+        .map((person) => ({ ...person, matchScore: matchScore(me, person) }))
+        .sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
+    }
     return rawPeople.map((person) => {
       const sharedInterests = (person.interests || []).filter((i) => interests.includes(i));
       const interestScore = Math.min(
@@ -636,7 +696,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ],
       };
     });
-  }, [rawPeople, interests, user.location, user.age, user.availability]);
+  }, [rawPeople, interests, user.location, user.age, user.availability, user.growth]);
 
   // Persist state to this device only. Shared data lives in Firestore under per-user rules.
   useEffect(() => {
@@ -659,7 +719,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       threads: threadMessages,
       mutedThreads: mutedThreadIds,
       interests,
-      checkedInToday,
       activeAIPlan,
       tasks,
       projects,
@@ -700,7 +759,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     threadMessages,
     mutedThreadIds,
     interests,
-    checkedInToday,
     activeAIPlan,
     tasks,
     projects,
@@ -886,7 +944,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }));
       setIsAuthenticated(true);
       try {
-        const done = localStorage.getItem(`${STORAGE_KEY}_goal_setup_${fbUser.uid}`);
+        const done = localStorage.getItem(`${STORAGE_KEY}_growth_setup_${fbUser.uid}`);
         setNeedsGoalSetup(done !== 'done');
       } catch {
         setNeedsGoalSetup(false);
@@ -907,7 +965,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       uid: fbUser.uid,
     });
     try {
-      const done = localStorage.getItem(`${STORAGE_KEY}_goal_setup_${fbUser.uid}`);
+      const done = localStorage.getItem(`${STORAGE_KEY}_growth_setup_${fbUser.uid}`);
       setNeedsGoalSetup(done !== 'done');
     } catch {
       setNeedsGoalSetup(true);
@@ -954,7 +1012,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const markGoalSetupDone = (uid: string) => {
     setNeedsGoalSetup(false);
     try {
-      localStorage.setItem(`${STORAGE_KEY}_goal_setup_${uid}`, 'done');
+      localStorage.setItem(`${STORAGE_KEY}_growth_setup_${uid}`, 'done');
     } catch {}
   };
 
@@ -1062,7 +1120,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, JSON.stringify(false));
       if (uid) {
-        localStorage.removeItem(`${STORAGE_KEY}_goal_setup_${uid}`);
+        localStorage.removeItem(`${STORAGE_KEY}_growth_setup_${uid}`);
       }
     } catch {}
     closeModal();
@@ -1084,6 +1142,139 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     people.find((p) => p.id === activePartnerId && !blockedUserIds.includes(p.id)) ||
     people.find((p) => connectionStates[p.id] === 'connected' && !blockedUserIds.includes(p.id)) ||
     people[0];
+
+  // --- CHECK-INS, TRUST & SHARED STREAK ---
+  const [today, setToday] = useState<string>(() => toDateKey(new Date()));
+  useEffect(() => {
+    const id = window.setInterval(() => setToday(toDateKey(new Date())), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const myUidForGrowth = user.uid || user.id;
+  const isPartnerConnected = Boolean(
+    activePartner && connectionStates[activePartner.id] === 'connected'
+  );
+  const partnerUid = isPartnerConnected ? activePartner.id : '';
+
+  const [myCheckIns, setMyCheckIns] = useState<CheckIn[]>([]);
+  const [partnerCheckIns, setPartnerCheckIns] = useState<CheckIn[]>([]);
+  const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const checkInWindowStart = addDays(today, -400);
+
+  useEffect(() => {
+    if (!isAuthenticated || isOffline || !myUidForGrowth) return;
+    return subscribeToCheckIns(myUidForGrowth, checkInWindowStart, setMyCheckIns);
+  }, [isAuthenticated, isOffline, myUidForGrowth, checkInWindowStart]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isOffline || !partnerUid) {
+      setPartnerCheckIns([]);
+      return;
+    }
+    return subscribeToCheckIns(partnerUid, checkInWindowStart, setPartnerCheckIns);
+  }, [isAuthenticated, isOffline, partnerUid, checkInWindowStart]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isOffline) return;
+    return subscribeToChallenges(setChallenges);
+  }, [isAuthenticated, isOffline]);
+
+  const defaultGrowth: GrowthProfile = {
+    area: 'ielts',
+    timeSlot: 'morning',
+    pace: 'medium',
+    plannedWeekdays: [0, 1, 2, 3, 4, 5, 6],
+    weeklyTargetMinutes: 420,
+    trustSince: today,
+  };
+  const trust = useMemo(
+    () => computeTrust(myCheckIns, user.growth || defaultGrowth, today),
+    [myCheckIns, user.growth, today]
+  );
+  const partnerTrust = useMemo(
+    () =>
+      partnerUid && activePartner.growth
+        ? computeTrust(partnerCheckIns, activePartner.growth, today)
+        : null,
+    [partnerUid, partnerCheckIns, activePartner?.growth, today]
+  );
+  const myDates = useMemo(() => onTimeDates(myCheckIns), [myCheckIns]);
+  const partnerDates = useMemo(() => onTimeDates(partnerCheckIns), [partnerCheckIns]);
+  const personalStreak = streak(today, myDates);
+  const sharedStreak = partnerUid ? streak(today, myDates, partnerDates) : personalStreak;
+  const todayCheckIn = myCheckIns.find((c) => c.date === today);
+  const checkedInToday = Boolean(todayCheckIn);
+
+  // Keep the public profile in step with what check-ins actually prove.
+  useEffect(() => {
+    if (user.streak !== personalStreak) {
+      setUser((prev) => ({ ...prev, streak: personalStreak }));
+    }
+  }, [personalStreak]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isOffline || !myUidForGrowth || !user.growth) return;
+    updateGrowthProfileLive(myUidForGrowth, user.growth, trust.score).catch(() => {});
+  }, [isAuthenticated, isOffline, myUidForGrowth, user.growth, trust.score]);
+
+  const saveGrowthProfile = (growth: GrowthProfile, goalTitle: string, location?: string) => {
+    setUser((prev) => ({ ...prev, growth, location: location || prev.location }));
+    if (goalTitle) {
+      setGoals((prev) => [
+        {
+          id: `g-${Date.now()}`,
+          title: goalTitle,
+          icon: '🎯',
+          completedSessions: 0,
+          totalSessions: 7,
+          progress: 0,
+          category: growth.area,
+          period: 'weekly',
+        },
+        ...prev.filter((g) => g.category !== growth.area),
+      ]);
+    }
+    markGoalSetupDone(myUidForGrowth);
+  };
+
+  const submitCheckIn: AppContextType['submitCheckIn'] = async (input) => {
+    if (!myUidForGrowth) return;
+    let proofUrl = todayCheckIn?.proofUrl;
+    if (input.proofFile && input.proofType !== 'none') {
+      proofUrl = await uploadProofFile(myUidForGrowth, today, input.proofFile, input.proofExt || 'bin');
+    }
+    const isFirstToday = !todayCheckIn;
+    await saveCheckInLive(
+      {
+        uid: myUidForGrowth,
+        date: today,
+        items: input.items,
+        plannedCount: input.plannedCount,
+        proofType: input.proofType,
+        proofUrl,
+        mood: input.mood,
+      },
+      isFirstToday
+    );
+
+    const points = PROOF_POINTS[input.proofType];
+    setUser((u) => applyXpDelta(u, points));
+    if (partnerUid) {
+      const summary = input.items.map((it) => it.title).join(', ');
+      sendThreadMessage(partnerUid, `Check-in: ${summary}`, undefined, {
+        kind: 'checkin',
+        checkInDate: today,
+      });
+    }
+    triggerConfetti();
+    showToast(t(`Check-in yuborildi! +${points} ball`, `Check-in отправлен! +${points}`, `Check-in sent! +${points} points`));
+  };
+
+  const verifyPartnerCheckIn = async (date: string) => {
+    if (!partnerUid || !myUidForGrowth) return;
+    await verifyCheckInLive(partnerUid, date, myUidForGrowth);
+    showToast(t('Isbot tasdiqlandi', 'Подтверждено', 'Proof verified'));
+  };
 
   const sendConnectionRequest = (personId: string) => {
     if (connectionStates[personId] === 'pending' || connectionStates[personId] === 'connected') {
@@ -1318,7 +1509,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             avatar: u.avatar,
             avatarColor: palette[idx % palette.length],
             verified: u.verified,
-            matchScore: 90,
+            growth: u.growth,
+            trust: u.trust,
+            online: u.online,
           };
         });
       setRawPeople(peers);
@@ -1334,6 +1527,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             if (!otherId) continue;
             if (r.status === 'accepted') {
               nextStates[otherId] = 'connected';
+            } else if (r.status === 'pending' && r.fromUid === myUid && isRequestExpired(r.createdAt, Date.now())) {
+              // Unanswered for 24h: free the slot so the next suggested match can be requested.
+              nextStates[otherId] = 'none';
+              upsertConnectionRequestLive({ ...r, status: 'cancelled' }).catch(() => {});
             } else if (r.status === 'pending') {
               nextStates[otherId] = 'pending';
               if (r.toUid === myUid) {
@@ -2143,7 +2340,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // --- CHAT & MESSAGING (Real-Time Cloud Firestore Canonical DM Rooms) ---
-  const sendThreadMessage = (threadId: string, text: string, attachmentName?: string) => {
+  const sendThreadMessage = (
+    threadId: string,
+    text: string,
+    attachmentName?: string,
+    extra?: Pick<ThreadMessage, 'kind' | 'checkInDate'>
+  ) => {
     if (!text.trim() && !attachmentName) return;
     const myUid = user.uid || user.id;
     const canonicalRoomId = getDirectThreadId(myUid, threadId);
@@ -2156,6 +2358,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       attachmentName,
       createdAt: new Date().toISOString(),
       read: true,
+      ...extra,
     };
     setThreadMessages((prev) => {
       const nextThread = [...(prev[threadId] || []), msg];
@@ -2201,30 +2404,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setInterests((prev) =>
       prev.includes(interestId) ? prev.filter((i) => i !== interestId) : [...prev, interestId]
     );
-  };
-
-  const checkInToday = () => {
-    if (checkedInToday) {
-      showToast('Bugungi streak allaqachon belgilangan! 🔥');
-      return;
-    }
-    setCheckedInToday(true);
-    const nextStreak = user.streak + 1;
-    setUser((prev) => ({
-      ...prev,
-      streak: nextStreak,
-      consistencyDays: prev.consistencyDays + 1,
-      xp: prev.xp + 50,
-    }));
-    if (nextStreak >= 8) {
-      setBadges((prev) =>
-        prev.map((b) =>
-          b.id === 'b-6' ? { ...b, isUnlocked: true, unlockedAt: 'Bugun' } : b
-        )
-      );
-    }
-    triggerConfetti();
-    showToast(`Ajoyib! Kunlik streak: ${nextStreak} kun 🔥 (+50 XP)`);
   };
 
   // --- AI GOAL PLANNER ---
@@ -2362,6 +2541,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast("AI Reja Maqsadlar ro'yxatiga saqlandi! 🎯");
   };
 
+  const addTasksForToday = (items: { title: string; minutes: number }[]) => {
+    const existing = new Set(tasks.filter((tk) => tk.date === today).map((tk) => tk.title));
+    const fresh = items.filter((it) => !existing.has(it.title));
+    if (fresh.length === 0) {
+      showToast(t('Bu vazifalar bugun allaqachon bor', 'Эти задачи уже есть', 'Already on today’s list'));
+      return;
+    }
+    const stamp = Date.now();
+    setTasks((prev) => [
+      ...fresh.map((it, i) => ({
+        id: `task-${stamp}-${i}`,
+        title: it.title,
+        duration: `${it.minutes} min`,
+        completed: false,
+        priority: 'medium' as const,
+        date: today,
+        category: 'study' as const,
+      })),
+      ...prev,
+    ]);
+    showToast(t(`${fresh.length} ta vazifa qo'shildi`, `Добавлено задач: ${fresh.length}`, `${fresh.length} tasks added`));
+  };
+
   const confirmAIPlanToTasks = (plan: AIGeneratedPlan) => {
     const newTasks: Task[] = plan.routines.map((r, index) => ({
       id: `ai-task-${Date.now()}-${index}`,
@@ -2370,7 +2572,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       time: r.time,
       priority: 'high',
       completed: Boolean(r.completed),
-      date: selectedDate,
+      date: today,
       category: r.category,
       isSharedWithPartner: true,
     }));
@@ -2382,7 +2584,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // --- TODAY'S PROGRESS ---
-  const todayTasks = tasks.filter((t) => t.date === selectedDate || t.date === '2026-11-01');
+  const todayTasks = tasks.filter((t) => t.date === today);
   const completedToday = todayTasks.filter((t) => t.completed).length;
   const totalToday = todayTasks.length || 1;
   const todayPercentage = Math.round((completedToday / totalToday) * 100);
@@ -2610,39 +2812,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         )
       );
     }
-  };
-
-  const submitCheckInProof = (note: string, proofTag: string) => {
-    const cleanNote = note.trim() || t('Kunlik vazifa bajarildi!', 'Ежедневная задача выполнена!', 'Daily task completed!');
-    if (!checkedInToday) {
-      setCheckedInToday(true);
-      const nextStreak = user.streak + 1;
-      setUser((prev) => ({
-        ...prev,
-        streak: nextStreak,
-        consistencyDays: prev.consistencyDays + 1,
-        xp: prev.xp + 50,
-      }));
-    } else {
-      setUser((prev) => ({
-        ...prev,
-        xp: prev.xp + 25,
-      }));
-    }
-    const targetThread = activePartner?.id || selectedTeamId || 'general';
-    sendThreadMessage(
-      targetThread,
-      `✅ [Check-in Isboti • ${proofTag}] ${cleanNote} (🔥 Streak: ${user.streak + (checkedInToday ? 0 : 1)} kun)`
-    );
-    triggerConfetti();
-    showToast(
-      t(
-        'Kunlik Check-in isboti saqlandi va hamrohga yuborildi! 🔥 (+50 XP)',
-        'Отчет Check-in сохранен и отправлен партнеру! 🔥 (+50 XP)',
-        'Check-in proof saved & sent to partner! 🔥 (+50 XP)'
-      )
-    );
-    closeModal();
   };
 
   const completeFocusSession = (taskId: string, minutes: number, proofNote?: string) => {
@@ -3172,7 +3341,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setSavedPostIds(['gp-1', 'gp-2']);
     setThreadMessages(initialThreadMessages);
     setMutedThreadIds([]);
-    setCheckedInToday(false);
     setActiveAIPlan(defaultAIPlan);
     showToast("Barcha ma'lumotlar boshlang'ich holatga qaytarildi");
     closeModal();
@@ -3258,8 +3426,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         toggleMuteThread,
         interests,
         toggleInterest,
+        today,
+        myCheckIns,
+        partnerCheckIns,
+        todayCheckIn,
         checkedInToday,
-        checkInToday,
+        isPartnerConnected,
+        trust,
+        partnerTrust,
+        personalStreak,
+        sharedStreak,
+        submitCheckIn,
+        verifyPartnerCheckIn,
+        saveGrowthProfile,
+        challenges,
         activeAIPlan,
         setActiveAIPlan,
         updateAIPlanSchedule,
@@ -3269,6 +3449,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         toggleAIRoutineComplete,
         saveAIPlanToGoals,
         confirmAIPlanToTasks,
+        addTasksForToday,
         isOffline,
         setIsOffline,
         isCloudConnected,
@@ -3348,13 +3529,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         activateStreakFreeze: () => buyXpShopItem('streak_freeze'),
         aiBonusCredits,
         buyXpShopItem,
-        submitCheckInProof,
         completeFocusSession,
         leaderboardUsers,
         wallpaper,
         setWallpaper,
         themeMode,
-        setThemeMode,
+        themePreference,
+        setThemePreference,
         toggleThemeMode,
         isDynamicIslandExpanded,
         setIsDynamicIslandExpanded,

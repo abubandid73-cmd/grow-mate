@@ -27,12 +27,56 @@ service cloud.firestore {
       );
     }
 
+    function isAcceptedRequest(reqId) {
+      let path = /databases/$(database)/documents/connection_requests/$(reqId);
+      return exists(path) && get(path).data.status == 'accepted';
+    }
+
+    // Request ids are `req__<uidA>__<uidB>` with the two uids sorted.
+    function isPartnerOf(uid) {
+      return isSignedIn() && request.auth.uid != uid && (
+        isAcceptedRequest('req__' + uid + '__' + request.auth.uid)
+        || isAcceptedRequest('req__' + request.auth.uid + '__' + uid)
+      );
+    }
+
     // Users (`users/{userId}`): public profile, written only by its owner.
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create, update: if isSelf(userId)
         && request.resource.data.get('uid', userId) == userId;
       allow delete: if isSelf(userId);
+
+      // One check-in per day. Trust is computed from these, so they can't be backdated
+      // (server timestamp), deleted, or self-verified; only an accepted partner verifies.
+      match /checkins/{date} {
+        allow read: if isSignedIn();
+        allow create: if isSelf(userId)
+          && request.resource.data.uid == userId
+          && request.resource.data.date == date
+          && request.resource.data.serverCreatedAt == request.time
+          && request.resource.data.proofType in ['none', 'screen', 'photo', 'audio']
+          && request.resource.data.items is list
+          && request.resource.data.items.size() <= 20
+          && !('verifiedBy' in request.resource.data);
+        allow update: if (
+            isSelf(userId)
+            && request.resource.data.proofType in ['none', 'screen', 'photo', 'audio']
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                .hasAny(['uid', 'date', 'serverCreatedAt', 'verifiedBy', 'verifiedAt'])
+          ) || (
+            isPartnerOf(userId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verifiedBy', 'verifiedAt'])
+            && request.resource.data.verifiedBy == request.auth.uid
+          );
+        allow delete: if false;
+      }
+    }
+
+    // Paid challenges are published by admins with the Admin SDK.
+    match /challenges/{challengeId} {
+      allow read: if isSignedIn();
+      allow write: if false;
     }
 
     // Goal posts: the author owns the post; other members may join (update) but not take it over.

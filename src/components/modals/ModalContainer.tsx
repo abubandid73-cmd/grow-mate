@@ -106,8 +106,8 @@ export const ModalContainer: React.FC = () => {
     showToast,
     wallpaper,
     setWallpaper,
-    themeMode,
-    setThemeMode,
+    themePreference,
+    setThemePreference,
     isOffline,
     setIsOffline,
     setCurrentScreen,
@@ -124,7 +124,6 @@ export const ModalContainer: React.FC = () => {
     streakFreezes,
     aiBonusCredits,
     buyXpShopItem,
-    submitCheckInProof,
     leaderboardUsers,
   } = useApp();
 
@@ -212,8 +211,6 @@ export const ModalContainer: React.FC = () => {
   const [showPwdForm, setShowPwdForm] = useState(false);
 
   // Check-in Proof state
-  const [proofNote, setProofNote] = useState('');
-  const [proofTag, setProofTag] = useState('📸 Screenshot / Rasm');
   const [paymentMethod, setPaymentMethod] = useState<'click' | 'payme' | 'uzum' | 'visa'>('click');
 
   // Sync modal payload into local form state when modal opens
@@ -330,16 +327,14 @@ export const ModalContainer: React.FC = () => {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: '100%', opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className={`relative w-full max-w-md bg-white/95 backdrop-blur-2xl border-t sm:border border-[#E9EBF0] rounded-t-[30px] sm:rounded-[30px] p-5 shadow-2xl max-h-[88vh] overflow-y-auto no-scrollbar ${
-            themeMode === 'dark' ? 'dark-mode !bg-[#131D23] !border-white/15' : ''
-          }`}
+          className="relative w-full max-w-md bg-surface border-t sm:border border-line rounded-t-[30px] sm:rounded-[30px] p-5 shadow-2xl max-h-[88vh] overflow-y-auto no-scrollbar"
         >
           {/* iOS Grabber Pill */}
-          <div className="w-10 h-1.5 bg-[#E9EBF0] rounded-full mx-auto -mt-1 mb-3 shrink-0" />
+          <div className="w-10 h-1.5 bg-surface-2 rounded-full mx-auto -mt-1 mb-3 shrink-0" />
 
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-[#E9EBF0]">
-            <h2 className="text-[16px] font-bold text-[#17191F] tracking-tight">
+          <div className="flex items-center justify-between pb-3 border-b border-line">
+            <h2 className="text-[16px] font-bold text-ink tracking-tight">
               {activeModal === 'goal-post-detail' && t('Maqsad tafsilotlari', 'Детали цели', 'Goal Details')}
               {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
               {activeModal === 'partner-profile' && t('Hamroh Profili', 'Профиль партнера', 'Partner Profile')}
@@ -371,14 +366,13 @@ export const ModalContainer: React.FC = () => {
               {activeModal === 'pro' && t('Grow Mate PRO 👑', 'Grow Mate PRO 👑', 'Grow Mate PRO 👑')}
               {activeModal === 'xp-shop' && t("⚡ XP Do'koni (XP Shop)", '⚡ Магазин XP', '⚡ XP Reward Shop')}
               {activeModal === 'badge-detail' && t('Yutuq tafsiloti', 'Детали достижения', 'Achievement Detail')}
-              {activeModal === 'checkin-proof' && t('Kunlik Check-in Isboti 🔥', 'Отчет Check-in 🔥', 'Daily Check-in Proof 🔥')}
               {activeModal === 'leaderboard' && t('Foydalanuvchilar Reytingi 🏆', 'Рейтинг участников 🏆', 'Live Leaderboard 🏆')}
             </h2>
 
             <button
               onClick={closeModal}
               aria-label="Yopish"
-              className="w-8 h-8 rounded-full bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-center text-[#777E8B] hover:text-[#17191F]"
+              className="w-8 h-8 rounded-full bg-surface-2 border border-line flex items-center justify-center text-muted hover:text-ink"
             >
               <X size={16} />
             </button>
@@ -389,16 +383,16 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-bold text-[#4778F5] bg-[#EAF0FF] px-2.5 py-0.5 rounded-full">
+                  <span className="text-[11px] font-bold text-accent bg-accent-soft px-2.5 py-0.5 rounded-full">
                     {goalCategories.find((c) => c.id === liveGoalPost.categoryId)?.label.uz ||
                       liveGoalPost.categoryId ||
                       'Maqsad'}
                   </span>
-                  <h3 className="text-[18px] font-bold text-[#17191F] mt-1.5">
+                  <h3 className="text-[18px] font-bold text-ink mt-1.5">
                     {liveGoalPost.title}
                   </h3>
-                  <p className="text-[11px] text-[#777E8B]">
-                    Muallif: <b className="text-[#17191F]">{getAuthorName(liveGoalPost.authorId)}</b> ({liveGoalPost.createdAt})
+                  <p className="text-[11px] text-muted">
+                    Muallif: <b className="text-ink">{getAuthorName(liveGoalPost.authorId)}</b> ({liveGoalPost.createdAt})
                   </p>
                 </div>
 
@@ -407,8 +401,8 @@ export const ModalContainer: React.FC = () => {
                     onClick={() => toggleLikeGoalPost(liveGoalPost.id)}
                     className={`px-2.5 py-1.5 rounded-full border flex items-center gap-1 text-xs font-bold ${
                       liveGoalPost.likedByIds?.includes(user.id)
-                        ? 'bg-[#E45D65]/10 border-[#E45D65]/30 text-[#E45D65]'
-                        : 'bg-[#F7F8FA] border-[#E9EBF0] text-[#777E8B]'
+                        ? 'bg-coral-soft border-coral/30 text-coral'
+                        : 'bg-surface-2 border-line text-muted'
                     }`}
                   >
                     <Heart
@@ -421,7 +415,7 @@ export const ModalContainer: React.FC = () => {
                   <button
                     onClick={() => shareGoalPost(liveGoalPost.id)}
                     aria-label="Ulashish"
-                    className="p-2 rounded-full border bg-[#F7F8FA] border-[#E9EBF0] text-[#777E8B] hover:text-[#17191F]"
+                    className="p-2 rounded-full border bg-surface-2 border-line text-muted hover:text-ink"
                   >
                     <Share2 size={15} />
                   </button>
@@ -431,8 +425,8 @@ export const ModalContainer: React.FC = () => {
                     aria-label="Saqlash"
                     className={`p-2 rounded-full border ${
                       savedPostIds.includes(liveGoalPost.id)
-                        ? 'bg-[#EAF0FF] border-[#4778F5] text-[#4778F5]'
-                        : 'bg-[#F7F8FA] border-[#E9EBF0] text-[#777E8B]'
+                        ? 'bg-accent-soft border-accent text-accent'
+                        : 'bg-surface-2 border-line text-muted'
                     }`}
                   >
                     <Bookmark
@@ -444,24 +438,24 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-center">
-                  <MapPin size={14} className="mx-auto text-[#4778F5] mb-0.5" />
-                  <p className="text-xs font-bold text-[#17191F]">{liveGoalPost.location}</p>
-                  <p className="text-[10px] text-[#777E8B]">Hudud</p>
+                <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
+                  <MapPin size={14} className="mx-auto text-accent mb-0.5" />
+                  <p className="text-xs font-bold text-ink">{liveGoalPost.location}</p>
+                  <p className="text-[10px] text-muted">Hudud</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-center">
-                  <Clock size={14} className="mx-auto text-[#4778F5] mb-0.5" />
-                  <p className="text-xs font-bold text-[#17191F]">
+                <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
+                  <Clock size={14} className="mx-auto text-accent mb-0.5" />
+                  <p className="text-xs font-bold text-ink">
                     {liveGoalPost.durationDays} kun
                   </p>
-                  <p className="text-[10px] text-[#777E8B]">Muddat</p>
+                  <p className="text-[10px] text-muted">Muddat</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-center">
-                  <Users size={14} className="mx-auto text-[#4778F5] mb-0.5" />
-                  <p className="text-xs font-bold text-[#17191F]">
+                <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
+                  <Users size={14} className="mx-auto text-accent mb-0.5" />
+                  <p className="text-xs font-bold text-ink">
                     {liveGoalPost.memberIds?.length || 1}/{liveGoalPost.peopleNeeded}
                   </p>
-                  <p className="text-[10px] text-[#777E8B]">A'zolar</p>
+                  <p className="text-[10px] text-muted">A'zolar</p>
                 </div>
               </div>
 
@@ -492,12 +486,12 @@ export const ModalContainer: React.FC = () => {
                 });
 
                 return (
-                  <div className="p-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] space-y-2">
+                  <div className="p-3.5 rounded-2xl bg-surface-2 border border-line space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-[#17191F]">
+                      <span className="text-xs font-extrabold text-ink">
                         👥 {t("Guruh a'zolari", 'Участники группы', 'Group Members')}
                       </span>
-                      <span className="text-[11px] font-bold text-[#777E8B]">
+                      <span className="text-[11px] font-bold text-muted">
                         {resolved.length}/{liveGoalPost.peopleNeeded}
                       </span>
                     </div>
@@ -505,9 +499,9 @@ export const ModalContainer: React.FC = () => {
                       {resolved.map((m) => (
                         <div
                           key={m.id}
-                          className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-[#E9EBF0]"
+                          className="flex items-center gap-2.5 p-2 rounded-xl bg-surface border border-line"
                         >
-                          <div className="w-8 h-8 rounded-full bg-[#111315] text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                          <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
                             {m.avatar ? (
                               <img src={m.avatar} alt={m.name} className="w-full h-full object-cover" />
                             ) : (
@@ -515,19 +509,19 @@ export const ModalContainer: React.FC = () => {
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-[#17191F] truncate">
+                            <p className="text-xs font-bold text-ink truncate">
                               {m.name}
                               {m.isMe ? ` (${t('Siz', 'Вы', 'You')})` : ''}
                             </p>
                             {m.location && (
-                              <p className="text-[10px] text-[#777E8B] truncate">{m.location}</p>
+                              <p className="text-[10px] text-muted truncate">{m.location}</p>
                             )}
                           </div>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
                               m.isOwner
                                 ? 'bg-amber-400/20 text-amber-800'
-                                : 'bg-[#10B981]/15 text-[#0F9F6E]'
+                                : 'bg-accent-soft text-accent'
                             }`}
                           >
                             {m.isOwner ? `👑 ${t('Muallif', 'Автор', 'Author')}` : t("A'zo", 'Участник', 'Member')}
@@ -535,7 +529,7 @@ export const ModalContainer: React.FC = () => {
                         </div>
                       ))}
                       {resolved.length < liveGoalPost.peopleNeeded && (
-                        <p className="text-[11px] text-[#777E8B] text-center pt-0.5">
+                        <p className="text-[11px] text-muted text-center pt-0.5">
                           {t(
                             `Yana ${liveGoalPost.peopleNeeded - resolved.length} ta bo'sh joy bor`,
                             `Осталось мест: ${liveGoalPost.peopleNeeded - resolved.length}`,
@@ -548,9 +542,9 @@ export const ModalContainer: React.FC = () => {
                 );
               })()}
 
-              <div className="p-3.5 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] space-y-1">
-                <span className="text-[11px] font-bold text-[#777E8B]">Tavsif</span>
-                <p className="text-xs text-[#17191F] leading-relaxed">
+              <div className="p-3.5 rounded-2xl bg-surface-2 border border-line space-y-1">
+                <span className="text-[11px] font-bold text-muted">Tavsif</span>
+                <p className="text-xs text-ink leading-relaxed">
                   {liveGoalPost.description}
                 </p>
               </div>
@@ -560,7 +554,7 @@ export const ModalContainer: React.FC = () => {
                 (liveGoalPost.pendingRequests?.length || 0) > 0 && (
                   <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-[#17191F]">
+                      <span className="text-xs font-extrabold text-ink">
                         🔔 {t(
                           `Qo'shilish so'rovlari (${liveGoalPost.pendingRequests?.length || 0})`,
                           `Запросы на вступление (${liveGoalPost.pendingRequests?.length || 0})`,
@@ -572,10 +566,10 @@ export const ModalContainer: React.FC = () => {
                       {(liveGoalPost.pendingRequests || []).map((req: any) => (
                         <div
                           key={req.userId}
-                          className="p-2.5 rounded-xl bg-white border border-amber-100 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-xl bg-surface border border-amber-100 flex items-center justify-between gap-2"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-[#111315] text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                            <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
                               {req.userAvatar ? (
                                 <img
                                   src={req.userAvatar}
@@ -587,11 +581,11 @@ export const ModalContainer: React.FC = () => {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-[#17191F] truncate">
+                              <p className="text-xs font-bold text-ink truncate">
                                 {req.userName}
                                 {req.userAge ? `, ${req.userAge}` : ''}
                               </p>
-                              <p className="text-[10px] text-[#777E8B] truncate">
+                              <p className="text-[10px] text-muted truncate">
                                 {req.userLocation || 'Toshkent'}
                               </p>
                             </div>
@@ -600,13 +594,13 @@ export const ModalContainer: React.FC = () => {
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               onClick={() => acceptGoalJoinRequest(liveGoalPost.id, req.userId)}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#111315] text-white text-[11px] font-bold"
+                              className="px-2.5 py-1.5 rounded-lg bg-invert text-invert-ink text-[11px] font-bold"
                             >
                               {t('Qabul qilish', 'Принять', 'Accept')}
                             </button>
                             <button
                               onClick={() => rejectGoalJoinRequest(liveGoalPost.id, req.userId)}
-                              className="px-2 py-1.5 rounded-lg bg-[#F2F4F7] text-[#6B7280] text-[11px] font-bold"
+                              className="px-2 py-1.5 rounded-lg bg-surface-2 text-muted text-[11px] font-bold"
                             >
                               {t('Rad etish', 'Отклонить', 'Decline')}
                             </button>
@@ -619,7 +613,7 @@ export const ModalContainer: React.FC = () => {
 
               {/* Comments Section */}
               <div className="space-y-2">
-                <span className="text-xs font-bold text-[#17191F]">
+                <span className="text-xs font-bold text-ink">
                   Izohlar ({liveGoalPost.comments?.length || 0})
                 </span>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
@@ -627,18 +621,18 @@ export const ModalContainer: React.FC = () => {
                     (c: { id: string; authorName: string; text: string; createdAt: string }) => (
                       <div
                         key={c.id}
-                        className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs"
+                        className="p-2.5 rounded-xl bg-surface-2 border border-line text-xs"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#17191F]">{c.authorName}</span>
-                          <span className="text-[10px] text-[#777E8B]">{c.createdAt}</span>
+                          <span className="font-bold text-ink">{c.authorName}</span>
+                          <span className="text-[10px] text-muted">{c.createdAt}</span>
                         </div>
-                        <p className="text-[11px] text-[#777E8B] mt-0.5">{c.text}</p>
+                        <p className="text-[11px] text-muted mt-0.5">{c.text}</p>
                       </div>
                     )
                   )}
                   {(!liveGoalPost.comments || liveGoalPost.comments.length === 0) && (
-                    <p className="text-[11px] text-[#777E8B]">Birinchi bo'lib izoh qoldiring!</p>
+                    <p className="text-[11px] text-muted">Birinchi bo'lib izoh qoldiring!</p>
                   )}
                 </div>
 
@@ -654,7 +648,7 @@ export const ModalContainer: React.FC = () => {
                       }
                     }}
                     placeholder="Izoh yozing..."
-                    className="flex-1 h-10 px-3 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs focus:outline-none focus:border-[#4778F5]"
+                    className="flex-1 h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs focus:outline-none focus:border-accent"
                   />
                   <button
                     onClick={() => {
@@ -710,7 +704,7 @@ export const ModalContainer: React.FC = () => {
                           {!isAuthor && (
                             <button
                               onClick={() => leaveGoalPost(liveGoalPost.id)}
-                              className="px-3.5 h-11 rounded-2xl bg-[#F2F4F7] text-[#6B7280] text-xs font-bold"
+                              className="px-3.5 h-11 rounded-2xl bg-surface-2 text-muted text-xs font-bold"
                             >
                               {t('Chiqish', 'Выйти', 'Leave')}
                             </button>
@@ -726,7 +720,7 @@ export const ModalContainer: React.FC = () => {
                       ) : isFull ? (
                         <button
                           disabled
-                          className="flex-1 h-11 rounded-2xl bg-[#F2F4F7] text-[#9CA3AF] text-xs font-bold flex items-center justify-center cursor-not-allowed"
+                          className="flex-1 h-11 rounded-2xl bg-surface-2 text-dim text-xs font-bold flex items-center justify-center cursor-not-allowed"
                         >
                           {t("Joylar to'lgan", 'Места заполнены', 'Group Full')} ({memberCount}/
                           {liveGoalPost.peopleNeeded})
@@ -755,14 +749,14 @@ export const ModalContainer: React.FC = () => {
                               closeModal();
                               setCurrentScreen('create');
                             }}
-                            className="px-3.5 h-11 rounded-2xl bg-[#EAF0FF] text-[#4778F5] text-xs font-bold flex items-center gap-1"
+                            className="px-3.5 h-11 rounded-2xl bg-accent-soft text-accent text-xs font-bold flex items-center gap-1"
                           >
                             <Edit3 size={14} />
                             <span>{t('Tahrir', 'Изм.', 'Edit')}</span>
                           </button>
                           <button
                             onClick={() => deleteGoalPost(liveGoalPost.id)}
-                            className="px-3.5 h-11 rounded-2xl bg-[#E45D65]/10 text-[#E45D65] text-xs font-bold"
+                            className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -782,7 +776,7 @@ export const ModalContainer: React.FC = () => {
                 onClick={() => {
                   openModal('goal-post-detail', liveGoalPost);
                 }}
-                className="w-full p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs font-bold text-[#17191F] flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink flex items-center justify-between"
               >
                 <span>📄 E'lon tafsilotlari va izohlar</span>
                 <span>&rarr;</span>
@@ -793,7 +787,7 @@ export const ModalContainer: React.FC = () => {
                   toggleSaveGoalPost(liveGoalPost.id);
                   closeModal();
                 }}
-                className="w-full p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs font-bold text-[#17191F] flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink flex items-center justify-between"
               >
                 <span>
                   {savedPostIds.includes(liveGoalPost.id)
@@ -808,7 +802,7 @@ export const ModalContainer: React.FC = () => {
                   shareGoalPost(liveGoalPost.id);
                   closeModal();
                 }}
-                className="w-full p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs font-bold text-[#17191F] flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink flex items-center justify-between"
               >
                 <span>🔗 Havolani ulashish (Share)</span>
                 <Share2 size={15} />
@@ -822,14 +816,14 @@ export const ModalContainer: React.FC = () => {
                       closeModal();
                       setCurrentScreen('create');
                     }}
-                    className="w-full p-3 rounded-2xl bg-[#EAF0FF] text-[#4778F5] text-xs font-bold flex items-center justify-between"
+                    className="w-full p-3 rounded-2xl bg-accent-soft text-accent text-xs font-bold flex items-center justify-between"
                   >
                     <span>✏️ E'lonni tahrirlash</span>
                     <Edit3 size={15} />
                   </button>
                   <button
                     onClick={() => deleteGoalPost(liveGoalPost.id)}
-                    className="w-full p-3 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold flex items-center justify-between"
+                    className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center justify-between"
                   >
                     <span>🗑️ E'lonni o'chirish</span>
                     <Trash2 size={15} />
@@ -840,10 +834,10 @@ export const ModalContainer: React.FC = () => {
                   onClick={() => {
                     reportUser(liveGoalPost.authorId, "Maqsad e'loni bo'yicha shikoyat");
                   }}
-                  className="w-full p-3 rounded-2xl bg-[#EBAA45]/12 text-[#17191F] text-xs font-bold flex items-center justify-between"
+                  className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-xs font-bold flex items-center justify-between"
                 >
                   <span>⚠️ Shikoyat yuborish (Report Post)</span>
-                  <ShieldAlert size={15} className="text-[#EBAA45]" />
+                  <ShieldAlert size={15} className="text-amber" />
                 </button>
               )}
             </div>
@@ -854,36 +848,36 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-[17px] font-bold text-[#17191F]">
+                  <h3 className="text-[17px] font-bold text-ink">
                     {modalPayload.name}, {modalPayload.age}
                   </h3>
-                  <p className="text-xs text-[#777E8B]">
+                  <p className="text-xs text-muted">
                     📍 {modalPayload.location} • 🔥 {modalPayload.streak || 10} kun streak
                   </p>
                 </div>
-                <span className="text-xs font-bold text-[#28A879] bg-[#28A879]/12 px-3 py-1 rounded-full">
+                <span className="text-xs font-bold text-accent bg-accent-soft px-3 py-1 rounded-full">
                   {modalPayload.matchScore || 92}% Mos
                 </span>
               </div>
 
-              <p className="text-xs text-[#17191F] leading-relaxed bg-[#F7F8FA] p-3 rounded-2xl border border-[#E9EBF0]">
+              <p className="text-xs text-ink leading-relaxed bg-surface-2 p-3 rounded-2xl border border-line">
                 {modalPayload.bio}
               </p>
 
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-[#777E8B]">Maqsad va vaqti</span>
+                <span className="text-[11px] font-bold text-muted">Maqsad va vaqti</span>
                 <div className="flex flex-wrap gap-1.5">
                   {(modalPayload.goals || []).map((g: string, i: number) => (
                     <span
                       key={i}
-                      className="text-[11px] font-semibold bg-[#EAF0FF] text-[#4778F5] px-2.5 py-1 rounded-full"
+                      className="text-[11px] font-semibold bg-accent-soft text-accent px-2.5 py-1 rounded-full"
                     >
                       🎯 {g}
                     </span>
                   ))}
                 </div>
                 {modalPayload.availability && (
-                  <p className="text-xs text-[#777E8B] pt-1">
+                  <p className="text-xs text-muted pt-1">
                     ⏰ Bo'sh vaqti: {modalPayload.availability}
                   </p>
                 )}
@@ -907,7 +901,7 @@ export const ModalContainer: React.FC = () => {
                         endPartnership(modalPayload.id);
                         closeModal();
                       }}
-                      className="px-3 h-11 rounded-2xl bg-[#EBAA45]/15 text-[#17191F] text-xs font-bold"
+                      className="px-3 h-11 rounded-2xl bg-amber-soft text-ink text-xs font-bold"
                     >
                       Hamkorlikni tugatish
                     </button>
@@ -918,7 +912,7 @@ export const ModalContainer: React.FC = () => {
                       cancelConnectionRequest(modalPayload.id);
                       closeModal();
                     }}
-                    className="flex-1 h-11 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] text-[#777E8B] text-xs font-bold"
+                    className="flex-1 h-11 rounded-2xl bg-surface-2 border border-line text-muted text-xs font-bold"
                   >
                     ⏳ So'rovni bekor qilish
                   </button>
@@ -936,7 +930,7 @@ export const ModalContainer: React.FC = () => {
 
                 <button
                   onClick={() => blockUser(modalPayload.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-[#E45D65]/10 text-[#E45D65] text-xs font-bold"
+                  className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
                 >
                   Bloklash
                 </button>
@@ -947,16 +941,16 @@ export const ModalContainer: React.FC = () => {
           {/* 3. WHY THIS MATCH? MODAL */}
           {activeModal === 'why-match' && modalPayload && (
             <div className="py-3.5 space-y-3.5">
-              <div className="p-3.5 rounded-2xl bg-[#EAF0FF] flex items-center justify-between">
+              <div className="p-3.5 rounded-2xl bg-accent-soft flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-[#315ED1]">
+                  <p className="text-xs font-semibold text-accent">
                     {modalPayload.name} bilan moslik ko'rsatkichi
                   </p>
-                  <p className="text-[11px] text-[#4778F5]">
+                  <p className="text-[11px] text-accent">
                     Sizning maqsadlaringiz va bo'sh vaqtingizga asoslangan
                   </p>
                 </div>
-                <span className="text-xl font-extrabold text-[#4778F5]">
+                <span className="text-xl font-extrabold text-accent">
                   {modalPayload.matchScore || 94}%
                 </span>
               </div>
@@ -978,13 +972,13 @@ export const ModalContainer: React.FC = () => {
                 ).map((item: { criterion: string; detail: string; score: number }, i: number) => (
                   <div
                     key={i}
-                    className="p-3 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] space-y-1"
+                    className="p-3 rounded-xl bg-surface-2 border border-line space-y-1"
                   >
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-[#17191F]">{item.criterion}</span>
-                      <span className="text-[#28A879]">{item.score}%</span>
+                      <span className="text-ink">{item.criterion}</span>
+                      <span className="text-accent">{item.score}%</span>
                     </div>
-                    <p className="text-[11px] text-[#777E8B]">{item.detail}</p>
+                    <p className="text-[11px] text-muted">{item.detail}</p>
                   </div>
                 ))}
               </div>
@@ -1012,13 +1006,13 @@ export const ModalContainer: React.FC = () => {
           {/* 4. MATCHING PREFERENCES MODAL (Editable Form) */}
           {activeModal === 'match-preferences' && (
             <div className="py-3.5 space-y-3">
-              <p className="text-xs text-[#777E8B]">
+              <p className="text-xs text-muted">
                 AI Match mezonlarini o'zgartiring va tavsiyalarni yangilang:
               </p>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Minimal yosh
                   </label>
                   <input
@@ -1031,7 +1025,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Maksimal yosh
                   </label>
                   <input
@@ -1046,7 +1040,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                <label className="block text-[11px] font-bold text-muted mb-1">
                   Muloqot tili va hudud
                 </label>
                 <input
@@ -1058,7 +1052,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                <label className="block text-[11px] font-bold text-muted mb-1">
                   Kunlik bo'sh vaqt
                 </label>
                 <select
@@ -1074,7 +1068,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                <label className="block text-[11px] font-bold text-muted mb-1">
                   Mas'uliyat darajasi (Commitment)
                 </label>
                 <select
@@ -1114,7 +1108,7 @@ export const ModalContainer: React.FC = () => {
           {(activeModal === 'create-team' || activeModal === 'edit-team') && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Jamoa nomi
                 </label>
                 <input
@@ -1127,7 +1121,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Jamoa maqsadi
                 </label>
                 <input
@@ -1197,7 +1191,7 @@ export const ModalContainer: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Maksimal a'zolar soni: {teamCapacity} kishi
                 </label>
                 <input
@@ -1206,7 +1200,7 @@ export const ModalContainer: React.FC = () => {
                   max={25}
                   value={teamCapacity}
                   onChange={(e) => setTeamCapacity(Number(e.target.value))}
-                  className="w-full accent-[#4778F5]"
+                  className="w-full accent-accent"
                 />
               </div>
 
@@ -1260,7 +1254,7 @@ export const ModalContainer: React.FC = () => {
                 {activeModal === 'edit-team' && modalPayload && (
                   <button
                     onClick={() => deleteTeam(modalPayload.id)}
-                    className="px-4 h-12 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold"
+                    className="px-4 h-12 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
                   >
                     O'chirish
                   </button>
@@ -1272,7 +1266,7 @@ export const ModalContainer: React.FC = () => {
           {/* 5B. INVITE MEMBER TO TEAM MODAL */}
           {activeModal === 'invite-member' && modalPayload && (
             <div className="py-3.5 space-y-2.5">
-              <p className="text-xs text-[#777E8B]">
+              <p className="text-xs text-muted">
                 <b>{modalPayload.name}</b> jamoasiga taklif qilish uchun hamroh tanlang:
               </p>
               <div className="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
@@ -1281,7 +1275,7 @@ export const ModalContainer: React.FC = () => {
                   return (
                     <div
                       key={p.id}
-                      className="p-2.5 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between"
+                      className="p-2.5 rounded-2xl bg-surface-2 border border-line flex items-center justify-between"
                     >
                       <div className="flex items-center gap-2.5">
                         {p.avatar ? (
@@ -1291,13 +1285,13 @@ export const ModalContainer: React.FC = () => {
                             className="w-9 h-9 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-[#EAF0FF] text-[#4778F5] flex items-center justify-center font-bold text-xs">
+                          <div className="w-9 h-9 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-xs">
                             {p.name.charAt(0)}
                           </div>
                         )}
                         <div>
-                          <p className="text-xs font-bold text-[#17191F]">{p.name}</p>
-                          <p className="text-[10px] text-[#777E8B]">{p.location}</p>
+                          <p className="text-xs font-bold text-ink">{p.name}</p>
+                          <p className="text-[10px] text-muted">{p.location}</p>
                         </div>
                       </div>
                       <button
@@ -1305,8 +1299,8 @@ export const ModalContainer: React.FC = () => {
                         onClick={() => inviteTeamMember(modalPayload.id, p.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
                           alreadyInTeam
-                            ? 'bg-[#E9EBF0] text-[#777E8B]'
-                            : 'bg-[#4778F5] text-white'
+                            ? 'bg-surface-2 text-muted'
+                            : 'bg-accent text-accent-ink'
                         }`}
                       >
                         {alreadyInTeam ? "A'zo" : '+ Taklif qilish'}
@@ -1321,11 +1315,11 @@ export const ModalContainer: React.FC = () => {
           {/* 5C. SCHEDULE CHECK-IN MODAL */}
           {activeModal === 'schedule-checkin' && (
             <div className="py-3.5 space-y-3">
-              <p className="text-xs text-[#777E8B]">
+              <p className="text-xs text-muted">
                 Hamrohingiz bilan navbatdagi check-in vaqtini belgilang:
               </p>
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Sana va vaqt
                 </label>
                 <input
@@ -1337,7 +1331,7 @@ export const ModalContainer: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Check-in mavzusi
                 </label>
                 <input
@@ -1365,7 +1359,7 @@ export const ModalContainer: React.FC = () => {
           {/* 6. REPORT / BLOCK USER MODAL */}
           {activeModal === 'report-block' && modalPayload && (
             <div className="py-3.5 space-y-2.5">
-              <p className="text-xs text-[#777E8B]">
+              <p className="text-xs text-muted">
                 Grow Mate xavfsizlik qoidalariga muvofiq <b>{modalPayload.name}</b> bo'yicha amal tanlang:
               </p>
               {[
@@ -1376,15 +1370,15 @@ export const ModalContainer: React.FC = () => {
                 <button
                   key={idx}
                   onClick={() => reportUser(modalPayload.id, reason)}
-                  className="w-full p-3 rounded-2xl bg-[#EBAA45]/12 text-[#17191F] text-xs font-bold flex items-center justify-between"
+                  className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-xs font-bold flex items-center justify-between"
                 >
                   <span>⚠️ Shikoyat: {reason}</span>
-                  <ShieldAlert size={16} className="text-[#EBAA45]" />
+                  <ShieldAlert size={16} className="text-amber" />
                 </button>
               ))}
               <button
                 onClick={() => blockUser(modalPayload.id)}
-                className="w-full p-3 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center justify-between"
               >
                 <span>🚫 Foydalanuvchini bloklash (Block User)</span>
                 <Trash2 size={16} />
@@ -1396,7 +1390,7 @@ export const ModalContainer: React.FC = () => {
           {(activeModal === 'quick-add' || activeModal === 'task-detail') && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   {t('Vazifa nomi', 'Название задачи', 'Task Title')}
                 </label>
                 <input
@@ -1414,7 +1408,7 @@ export const ModalContainer: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     {t('Davomiyligi', 'Длительность', 'Duration')}
                   </label>
                   <select
@@ -1436,7 +1430,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     {t('Muhimlik', 'Приоритет', 'Priority')}
                   </label>
                   <select
@@ -1453,7 +1447,7 @@ export const ModalContainer: React.FC = () => {
 
               {taskDuration === 'other' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     {t(
                       "O'zingiz xohlagan davomiylikni yozing",
                       'Введите свою длительность',
@@ -1476,7 +1470,7 @@ export const ModalContainer: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     {t('Sana', 'Дата', 'Date')}
                   </label>
                   <input
@@ -1487,7 +1481,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     {t('Vaqt', 'Время', 'Time')}
                   </label>
                   <input
@@ -1500,12 +1494,12 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold text-[#17191F] px-3 py-2.5 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
                 <input
                   type="checkbox"
                   checked={taskShared}
                   onChange={(e) => setTaskShared(e.target.checked)}
-                  className="accent-[#4778F5]"
+                  className="accent-accent"
                 />
                 <span>
                   🤝 {t('Hamroh bilan birgalikda bajarish', 'Выполнять вместе с партнером', 'Share with accountability partner')}
@@ -1566,7 +1560,7 @@ export const ModalContainer: React.FC = () => {
                           deleteTask(modalPayload.id);
                           closeModal();
                         }}
-                        className="px-3.5 h-12 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold"
+                        className="px-3.5 h-12 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -1586,8 +1580,8 @@ export const ModalContainer: React.FC = () => {
                       onClick={() => setAllTasksFilter(f)}
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize ${
                         allTasksFilter === f
-                          ? 'bg-[#4778F5] text-white'
-                          : 'bg-[#F7F8FA] text-[#777E8B]'
+                          ? 'bg-accent text-accent-ink'
+                          : 'bg-surface-2 text-muted'
                       }`}
                     >
                       {f === 'all' ? 'Barchasi' : f === 'pending' ? 'Faol' : 'Bajarilgan'}
@@ -1599,7 +1593,7 @@ export const ModalContainer: React.FC = () => {
                   onClick={() =>
                     setAllTasksSort((prev) => (prev === 'priority' ? 'date' : 'priority'))
                   }
-                  className="text-[11px] font-bold text-[#4778F5] bg-[#EAF0FF] px-2.5 py-1 rounded-full"
+                  className="text-[11px] font-bold text-accent bg-accent-soft px-2.5 py-1 rounded-full"
                 >
                   Saralash: {allTasksSort === 'priority' ? 'Muhimlik' : 'Sana'}
                 </button>
@@ -1625,14 +1619,14 @@ export const ModalContainer: React.FC = () => {
                     <div
                       key={t.id}
                       onClick={() => toggleTask(t.id)}
-                      className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between gap-2 cursor-pointer"
+                      className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
                           className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
                             t.completed
-                              ? 'bg-[#28A879] text-white'
-                              : 'border border-[#777E8B] text-transparent'
+                              ? 'bg-accent text-accent-ink'
+                              : 'border border-line-strong text-transparent'
                           }`}
                         >
                           <Check size={12} />
@@ -1640,12 +1634,12 @@ export const ModalContainer: React.FC = () => {
                         <div className="min-w-0">
                           <p
                             className={`text-xs font-bold truncate ${
-                              t.completed ? 'line-through text-[#777E8B]' : 'text-[#17191F]'
+                              t.completed ? 'line-through text-muted' : 'text-ink'
                             }`}
                           >
                             {t.title}
                           </p>
-                          <p className="text-[10px] text-[#777E8B]">
+                          <p className="text-[10px] text-muted">
                             {t.duration} • {t.date}
                           </p>
                         </div>
@@ -1653,13 +1647,13 @@ export const ModalContainer: React.FC = () => {
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                         <button
                           onClick={() => openModal('task-detail', t)}
-                          className="p-1.5 rounded-lg text-[#777E8B] hover:text-[#17191F]"
+                          className="p-1.5 rounded-lg text-muted hover:text-ink"
                         >
                           <Edit3 size={13} />
                         </button>
                         <button
                           onClick={() => deleteTask(t.id)}
-                          className="p-1.5 rounded-lg text-[#E45D65]"
+                          className="p-1.5 rounded-lg text-coral"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -1682,7 +1676,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'add-event' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Tadbir nomi
                 </label>
                 <input
@@ -1695,7 +1689,7 @@ export const ModalContainer: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Sana
                   </label>
                   <input
@@ -1706,7 +1700,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Vaqt
                   </label>
                   <input
@@ -1719,7 +1713,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                <label className="block text-[11px] font-bold text-muted mb-1">
                   Davomiyligi
                 </label>
                 <select
@@ -1738,7 +1732,7 @@ export const ModalContainer: React.FC = () => {
               </div>
               {eventDuration === 'other' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     O'zingiz xohlagan davomiylikni yozing
                   </label>
                   <input
@@ -1787,7 +1781,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'add-project' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Loyiha nomi
                 </label>
                 <input
@@ -1799,7 +1793,7 @@ export const ModalContainer: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Jami vazifalar soni: {projTotalTasks} ta
                 </label>
                 <input
@@ -1811,12 +1805,12 @@ export const ModalContainer: React.FC = () => {
                   className="w-full gm-input"
                 />
               </div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-[#17191F] px-3 py-2.5 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] cursor-pointer">
+              <label className="flex items-center gap-2 text-xs font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
                 <input
                   type="checkbox"
                   checked={projShared}
                   onChange={(e) => setProjShared(e.target.checked)}
-                  className="accent-[#4778F5]"
+                  className="accent-accent"
                 />
                 <span>🤝 Hamroh bilan umumiy (Shared Project)</span>
               </label>
@@ -1844,20 +1838,20 @@ export const ModalContainer: React.FC = () => {
 
           {activeModal === 'project-options' && liveProject && (
             <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between">
+              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-[#17191F]">{liveProject.title}</p>
-                  <p className="text-[11px] text-[#777E8B]">
+                  <p className="text-xs font-bold text-ink">{liveProject.title}</p>
+                  <p className="text-[11px] text-muted">
                     {liveProject.completedTasks}/{liveProject.totalTasks} vazifa bajarildi
                   </p>
                 </div>
-                <span className="text-sm font-extrabold text-[#28A879]">
+                <span className="text-sm font-extrabold text-accent">
                   {liveProject.progress}%
                 </span>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                <label className="block text-[11px] font-bold text-muted mb-1">
                   Loyiha nomini tahrirlash
                 </label>
                 <input
@@ -1883,7 +1877,7 @@ export const ModalContainer: React.FC = () => {
                       progress: nextProgress,
                     });
                   }}
-                  className="p-3 rounded-2xl bg-[#28A879]/15 text-[#28A879] text-xs font-bold"
+                  className="p-3 rounded-2xl bg-accent-soft text-accent text-xs font-bold"
                 >
                   +1 Vazifa bajarildi
                 </button>
@@ -1891,7 +1885,7 @@ export const ModalContainer: React.FC = () => {
                   onClick={() =>
                     updateProject(liveProject.id, { isShared: !liveProject.isShared })
                   }
-                  className="p-3 rounded-2xl bg-[#EAF0FF] text-[#4778F5] text-xs font-bold"
+                  className="p-3 rounded-2xl bg-accent-soft text-accent text-xs font-bold"
                 >
                   {liveProject.isShared ? 'Shaxsiy qilish' : 'Shared qilish'}
                 </button>
@@ -1911,7 +1905,7 @@ export const ModalContainer: React.FC = () => {
                 </button>
                 <button
                   onClick={() => deleteProject(liveProject.id)}
-                  className="px-4 h-11 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold"
+                  className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
                 >
                   O'chirish
                 </button>
@@ -1923,7 +1917,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'add-goal' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Maqsad nomi
                 </label>
                 <input
@@ -1937,7 +1931,7 @@ export const ModalContainer: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Kategoriya
                   </label>
                   <select
@@ -1969,7 +1963,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Sub kategoriya
                   </label>
                   <select
@@ -2016,7 +2010,7 @@ export const ModalContainer: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                <label className="block text-[11px] font-bold text-muted mb-1">
                   Hudud
                 </label>
                 <select
@@ -2049,7 +2043,7 @@ export const ModalContainer: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Maqsad hajmi (sessiyalar soni): {goalTotalSessions}
                 </label>
                 <input
@@ -2106,20 +2100,20 @@ export const ModalContainer: React.FC = () => {
 
           {activeModal === 'goal-milestones' && liveGoal && (
             <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between">
+              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-[#17191F]">{liveGoal.title}</p>
-                  <p className="text-[11px] text-[#777E8B]">
+                  <p className="text-xs font-bold text-ink">{liveGoal.title}</p>
+                  <p className="text-[11px] text-muted">
                     {liveGoal.completedSessions}/{liveGoal.totalSessions} sessiya
                   </p>
                 </div>
-                <span className="text-sm font-extrabold text-[#4778F5]">
+                <span className="text-sm font-extrabold text-accent">
                   {liveGoal.progress}%
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-xs font-bold text-[#17191F]">
+                <span className="text-xs font-bold text-ink">
                   Bosqichlar (Milestones)
                 </span>
                 {(liveGoal.milestones || []).map(
@@ -2127,21 +2121,21 @@ export const ModalContainer: React.FC = () => {
                     <div
                       key={ms.id}
                       onClick={() => toggleGoalMilestone(liveGoal.id, ms.id)}
-                      className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between cursor-pointer"
+                      className="p-2.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2">
                         <div
                           className={`w-4 h-4 rounded flex items-center justify-center ${
                             ms.completed
-                              ? 'bg-[#28A879] text-white'
-                              : 'border border-[#777E8B] text-transparent'
+                              ? 'bg-accent text-accent-ink'
+                              : 'border border-line-strong text-transparent'
                           }`}
                         >
                           <Check size={11} />
                         </div>
                         <span
                           className={`text-xs font-semibold ${
-                            ms.completed ? 'line-through text-[#777E8B]' : 'text-[#17191F]'
+                            ms.completed ? 'line-through text-muted' : 'text-ink'
                           }`}
                         >
                           {ms.title}
@@ -2152,7 +2146,7 @@ export const ModalContainer: React.FC = () => {
                           e.stopPropagation();
                           deleteGoalMilestone(liveGoal.id, ms.id);
                         }}
-                        className="text-[#E45D65] p-1"
+                        className="text-coral p-1"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -2167,7 +2161,7 @@ export const ModalContainer: React.FC = () => {
                   value={milestoneTitle}
                   onChange={(e) => setMilestoneTitle(e.target.value)}
                   placeholder="Yangi bosqich qo'shish..."
-                  className="flex-1 h-10 px-3 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs"
+                  className="flex-1 h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs"
                 />
                 <button
                   onClick={() => {
@@ -2190,13 +2184,13 @@ export const ModalContainer: React.FC = () => {
                 </button>
                 <button
                   onClick={() => togglePauseGoal(liveGoal.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] text-xs font-bold text-[#17191F]"
+                  className="px-3.5 h-11 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink"
                 >
                   {liveGoal.paused ? 'Davom ettirish' : 'Pauza'}
                 </button>
                 <button
                   onClick={() => deleteGoal(liveGoal.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold"
+                  className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -2208,7 +2202,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'edit-routine' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Odat / Vazifa nomi
                 </label>
                 <input
@@ -2221,7 +2215,7 @@ export const ModalContainer: React.FC = () => {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Vaqt
                   </label>
                   <input
@@ -2233,7 +2227,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Davomiylik
                   </label>
                   <input
@@ -2245,7 +2239,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
+                  <label className="block text-[11px] font-bold text-muted mb-1">
                     Takrorlanish
                   </label>
                   <select
@@ -2305,7 +2299,7 @@ export const ModalContainer: React.FC = () => {
                       closeModal();
                     }}
                     aria-label="O'chirish"
-                    className="px-4 h-11 rounded-2xl bg-[#E45D65]/12 text-[#E45D65] text-xs font-bold flex items-center gap-1"
+                    className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center gap-1"
                   >
                     <Trash2 size={14} />
                     <span>O'chirish</span>
@@ -2322,7 +2316,7 @@ export const ModalContainer: React.FC = () => {
                 {people.map((person) => (
                   <div
                     key={person.id}
-                    className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between"
+                    className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between"
                   >
                     <div
                       onClick={() => openModal('partner-profile', person)}
@@ -2335,13 +2329,13 @@ export const ModalContainer: React.FC = () => {
                           className="w-10 h-10 rounded-full object-cover"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-[#EAF0FF] text-[#4778F5] flex items-center justify-center font-bold text-xs">
+                        <div className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-xs">
                           {person.name.charAt(0)}
                         </div>
                       )}
                       <div>
-                        <p className="text-xs font-bold text-[#17191F]">{person.name}</p>
-                        <p className="text-[10px] text-[#777E8B]">
+                        <p className="text-xs font-bold text-ink">{person.name}</p>
+                        <p className="text-[10px] text-muted">
                           {person.location} • 🔥 {person.streak}d
                         </p>
                       </div>
@@ -2356,7 +2350,7 @@ export const ModalContainer: React.FC = () => {
                           sendConnectionRequest(person.id);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-[#EAF0FF] text-[#4778F5] text-xs font-bold flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl bg-accent-soft text-accent text-xs font-bold flex items-center gap-1"
                     >
                       <MessageCircle size={13} />
                       <span>
@@ -2373,12 +2367,12 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'notifications' && (
             <div className="py-3 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#777E8B]">
+                <span className="text-xs font-bold text-muted">
                   So'nggi xabarlar ({notifications.filter((n) => !n.read).length} yangi)
                 </span>
                 <button
                   onClick={markAllNotificationsRead}
-                  className="text-xs font-semibold text-[#4778F5]"
+                  className="text-xs font-semibold text-accent"
                 >
                   Hammasini o'qilgan qilish
                 </button>
@@ -2391,14 +2385,14 @@ export const ModalContainer: React.FC = () => {
                     onClick={() => openNotification(n)}
                     className={`p-3 rounded-2xl border text-xs cursor-pointer flex items-start justify-between gap-2 ${
                       n.read
-                        ? 'bg-[#F7F8FA] border-[#E9EBF0] text-[#777E8B]'
-                        : 'bg-[#EAF0FF]/60 border-[#4778F5]/30 text-[#17191F] font-medium'
+                        ? 'bg-surface-2 border-line text-muted'
+                        : 'bg-accent-soft/60 border-accent-soft text-ink font-medium'
                     }`}
                   >
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-[#17191F]">{n.title}</span>
-                        <span className="text-[10px] text-[#777E8B]">{n.time}</span>
+                        <span className="font-bold text-ink">{n.title}</span>
+                        <span className="text-[10px] text-muted">{n.time}</span>
                       </div>
                       <p className="text-[11px] leading-relaxed">{n.message}</p>
                     </div>
@@ -2408,22 +2402,22 @@ export const ModalContainer: React.FC = () => {
                         deleteNotification(n.id);
                       }}
                       aria-label="O'chirish"
-                      className="p-1 text-[#777E8B] hover:text-[#E45D65]"
+                      className="p-1 text-muted hover:text-coral"
                     >
                       <Trash2 size={13} />
                     </button>
                   </div>
                 ))}
                 {notifications.length === 0 && (
-                  <p className="text-xs text-center text-[#777E8B] py-4">
+                  <p className="text-xs text-center text-muted py-4">
                     Bildirishnomalar yo'q
                   </p>
                 )}
               </div>
 
               {/* Notification Settings toggles */}
-              <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] space-y-2">
-                <span className="text-[11px] font-bold text-[#17191F] block">
+              <div className="p-3 rounded-2xl bg-surface-2 border border-line space-y-2">
+                <span className="text-[11px] font-bold text-ink block">
                   Bildirishnoma sozlamalari
                 </span>
                 {(
@@ -2436,7 +2430,7 @@ export const ModalContainer: React.FC = () => {
                 ).map((item) => (
                   <label
                     key={item.key}
-                    className="flex items-center justify-between text-xs text-[#17191F] cursor-pointer"
+                    className="flex items-center justify-between text-xs text-ink cursor-pointer"
                   >
                     <span>{item.label}</span>
                     <input
@@ -2445,7 +2439,7 @@ export const ModalContainer: React.FC = () => {
                       onChange={(e) =>
                         updateNotificationSettings({ [item.key]: e.target.checked })
                       }
-                      className="accent-[#4778F5]"
+                      className="accent-accent"
                     />
                   </label>
                 ))}
@@ -2458,7 +2452,7 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3 space-y-3">
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
-                  <label className="text-xs font-bold text-[#777E8B] block mb-1">
+                  <label className="text-xs font-bold text-muted block mb-1">
                     Ism familiya
                   </label>
                   <input
@@ -2469,7 +2463,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-[#777E8B] block mb-1">
+                  <label className="text-xs font-bold text-muted block mb-1">
                     Yosh
                   </label>
                   <input
@@ -2482,7 +2476,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[#777E8B] block mb-1">
+                <label className="text-xs font-bold text-muted block mb-1">
                   Username
                 </label>
                 <input
@@ -2495,7 +2489,7 @@ export const ModalContainer: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-bold text-[#777E8B] block mb-1">
+                  <label className="text-xs font-bold text-muted block mb-1">
                     Hudud
                   </label>
                   <input
@@ -2506,7 +2500,7 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-[#777E8B] block mb-1">
+                  <label className="text-xs font-bold text-muted block mb-1">
                     Kunlik vaqt
                   </label>
                   <input
@@ -2519,12 +2513,12 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[#777E8B] block mb-1">Bio</label>
+                <label className="text-xs font-bold text-muted block mb-1">Bio</label>
                 <textarea
                   value={editBio}
                   onChange={(e) => setEditBio(e.target.value)}
                   rows={3}
-                  className="w-full rounded-2xl border border-[#E9EBF0] p-3 text-xs text-[#17191F] resize-none"
+                  className="w-full rounded-2xl border border-line p-3 text-xs text-ink resize-none"
                 />
               </div>
 
@@ -2550,7 +2544,7 @@ export const ModalContainer: React.FC = () => {
           {/* 9B. SUPPORT & HELP CENTER MODAL */}
           {activeModal === 'support' && (
             <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-[#EAF0FF] text-xs text-[#315ED1] space-y-1">
+              <div className="p-3 rounded-2xl bg-accent-soft text-xs text-accent space-y-1">
                 <p className="font-bold flex items-center gap-1.5">
                   <HelpCircle size={15} />
                   <span>Grow Mate Qo'llab-quvvatlash Markazi</span>
@@ -2561,23 +2555,23 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <p className="font-bold text-[#17191F]">Ko'p beriladigan savollar (FAQ):</p>
-                <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0]">
-                  <p className="font-bold text-[#17191F]">1. AI Match qanday ishlaydi?</p>
-                  <p className="text-[11px] text-[#777E8B]">
+                <p className="font-bold text-ink">Ko'p beriladigan savollar (FAQ):</p>
+                <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
+                  <p className="font-bold text-ink">1. AI Match qanday ishlaydi?</p>
+                  <p className="text-[11px] text-muted">
                     Sizning qiziqishlaringiz, yoshingiz, hududingiz va bo'sh vaqtingiz asosida eng mos hamrohni topadi.
                   </p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0]">
-                  <p className="font-bold text-[#17191F]">2. Streak qanday saqlanadi?</p>
-                  <p className="text-[11px] text-[#777E8B]">
+                <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
+                  <p className="font-bold text-ink">2. Streak qanday saqlanadi?</p>
+                  <p className="text-[11px] text-muted">
                     Har kuni kamida 1 ta vazifa yoki maqsad sessiyasini bajarganingizda streak oshadi.
                   </p>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#17191F] mb-1">
+                <label className="block text-xs font-bold text-ink mb-1">
                   Murojaat yoki fikr-mulohaza yuborish
                 </label>
                 <textarea
@@ -2585,7 +2579,7 @@ export const ModalContainer: React.FC = () => {
                   onChange={(e) => setSupportMsg(e.target.value)}
                   rows={3}
                   placeholder="Xabaringizni yozing..."
-                  className="w-full rounded-2xl border border-[#E9EBF0] p-3 text-xs text-[#17191F] resize-none"
+                  className="w-full rounded-2xl border border-line p-3 text-xs text-ink resize-none"
                 />
               </div>
 
@@ -2612,8 +2606,8 @@ export const ModalContainer: React.FC = () => {
               <div className="p-4 rounded-2xl gm-bento-elevated flex items-center gap-3">
                 <img src="/logo.png" alt="Grow Mate" className="w-12 h-12 rounded-2xl object-cover shrink-0" />
                 <div>
-                  <h4 className="text-base font-extrabold text-[var(--gm-text)]">Grow Mate v2.0</h4>
-                  <p className="text-xs font-medium text-[var(--gm-text-secondary)]">
+                  <h4 className="text-base font-extrabold text-[var(--ink)]">Grow Mate v2.0</h4>
+                  <p className="text-xs font-medium text-[var(--muted)]">
                     {t(
                       'Shaxsiy o‘sish, odatlar va maqsaddoshlar platformasi',
                       'Платформа личного роста, привычек и единомышленников',
@@ -2639,13 +2633,13 @@ export const ModalContainer: React.FC = () => {
                   },
                 ].map((item) => (
                   <div key={item.title} className="p-3 rounded-2xl gm-bento-card space-y-0.5">
-                    <p className="text-xs font-extrabold text-[var(--gm-text)]">{item.title}</p>
-                    <p className="text-[11px] text-[var(--gm-text-secondary)]">{item.desc}</p>
+                    <p className="text-xs font-extrabold text-[var(--ink)]">{item.title}</p>
+                    <p className="text-[11px] text-[var(--muted)]">{item.desc}</p>
                   </div>
                 ))}
               </div>
 
-              <p className="text-center text-[11px] text-[var(--gm-text-muted)]">
+              <p className="text-center text-[11px] text-[var(--dim)]">
                 © 2026 Grow Mate • Tashkent, Uzbekistan
               </p>
             </div>
@@ -2656,7 +2650,7 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-4">
               {/* 3-Language Switcher (O'zbek | Русский | English) */}
               <div className="space-y-1.5">
-                <span className="text-xs font-bold text-[#17191F] block">
+                <span className="text-xs font-bold text-ink block">
                   {t('Ilova tili', 'Язык приложения', 'App Language')}
                 </span>
                 <div className="grid grid-cols-3 gap-2">
@@ -2673,8 +2667,8 @@ export const ModalContainer: React.FC = () => {
                       onClick={() => setLanguage(langItem.id)}
                       className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
                         language === langItem.id
-                          ? 'bg-[#111315] border-[#111315] text-white'
-                          : 'bg-[#F7F8FA] border-[#E9EBF0] text-[#777E8B]'
+                          ? 'bg-invert border-invert text-white'
+                          : 'bg-surface-2 border-line text-muted'
                       }`}
                     >
                       {langItem.label}
@@ -2683,11 +2677,39 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-ink block">
+                  {t('Mavzu', 'Тема', 'Appearance')}
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'system', label: t('Tizim', 'Системная', 'System') },
+                      { id: 'light', label: t("Yorug'", 'Светлая', 'Light') },
+                      { id: 'dark', label: t("Qorong'i", 'Тёмная', 'Dark') },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setThemePreference(opt.id)}
+                      className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                        themePreference === opt.id
+                          ? 'bg-invert border-transparent text-invert-ink'
+                          : 'bg-surface-2 border-line text-muted'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Offline Mode Toggle */}
-              <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between">
+              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <WifiOff size={16} className="text-[#EBAA45]" />
-                  <p className="text-xs font-bold text-[#17191F]">
+                  <WifiOff size={16} className="text-amber" />
+                  <p className="text-xs font-bold text-ink">
                     {t('Oflayn rejim', 'Офлайн-режим', 'Offline mode')}
                   </p>
                 </div>
@@ -2695,8 +2717,8 @@ export const ModalContainer: React.FC = () => {
                   onClick={() => setIsOffline(!isOffline)}
                   className={`px-3 py-1 rounded-full text-xs font-bold ${
                     isOffline
-                      ? 'bg-[#EBAA45] text-white'
-                      : 'bg-white border border-[#E9EBF0] text-[#777E8B]'
+                      ? 'bg-amber text-white'
+                      : 'bg-surface border border-line text-muted'
                   }`}
                 >
                   {isOffline ? 'ON' : 'OFF'}
@@ -2705,8 +2727,8 @@ export const ModalContainer: React.FC = () => {
 
               {/* Blocked Users Management */}
               {blockedUserIds.length > 0 && (
-                <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] space-y-1.5">
-                  <span className="text-xs font-bold text-[#17191F] block">
+                <div className="p-3 rounded-2xl bg-surface-2 border border-line space-y-1.5">
+                  <span className="text-xs font-bold text-ink block">
                     {t('Bloklanganlar', 'Заблокированные', 'Blocked')} ({blockedUserIds.length})
                   </span>
                   {blockedUserIds.map((bid) => {
@@ -2716,7 +2738,7 @@ export const ModalContainer: React.FC = () => {
                         <span>{bp?.name || bid}</span>
                         <button
                           onClick={() => unblockUser(bid)}
-                          className="text-[#4778F5] font-bold"
+                          className="text-accent font-bold"
                         >
                           {t('Ochish', 'Разблокировать', 'Unblock')}
                         </button>
@@ -2733,7 +2755,7 @@ export const ModalContainer: React.FC = () => {
                     closeModal();
                     setCurrentScreen('calendar');
                   }}
-                  className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-[#17191F] text-[11px] font-bold"
+                  className="p-2.5 rounded-xl bg-surface-2 border border-line text-ink text-[11px] font-bold"
                 >
                   📅 {t('Kalendar', 'Календарь', 'Calendar')}
                 </button>
@@ -2742,7 +2764,7 @@ export const ModalContainer: React.FC = () => {
                     closeModal();
                     setCurrentScreen('projects');
                   }}
-                  className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-[#17191F] text-[11px] font-bold"
+                  className="p-2.5 rounded-xl bg-surface-2 border border-line text-ink text-[11px] font-bold"
                 >
                   📁 {t('Loyihalar', 'Проекты', 'Projects')}
                 </button>
@@ -2751,7 +2773,7 @@ export const ModalContainer: React.FC = () => {
                     closeModal();
                     setCurrentScreen('achievements');
                   }}
-                  className="p-2.5 rounded-xl bg-[#F7F8FA] border border-[#E9EBF0] text-[#17191F] text-[11px] font-bold"
+                  className="p-2.5 rounded-xl bg-surface-2 border border-line text-ink text-[11px] font-bold"
                 >
                   🏆 {t('Yutuqlar', 'Награды', 'Badges')}
                 </button>
@@ -2760,7 +2782,7 @@ export const ModalContainer: React.FC = () => {
               {/* Delete Account Only (No Logout in Settings) */}
               <button
                 onClick={deleteAccount}
-                className="w-full p-3 rounded-2xl bg-[#E45D65]/10 text-[#E45D65] text-xs font-bold flex items-center justify-center gap-1.5"
+                className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center justify-center gap-1.5"
               >
                 <Trash2 size={14} />
                 <span>{t("Hisobni o'chirish", 'Удалить аккаунт', 'Delete Account')}</span>
@@ -2772,13 +2794,13 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'pro' && (
             <div className="py-4 space-y-4">
               <div className="text-center space-y-1.5">
-                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-slate-900 flex items-center justify-center mx-auto shadow-[0_12px_28px_-4px_rgba(245,158,11,0.55)] ring-4 ring-white">
+                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-ink flex items-center justify-center mx-auto shadow-[0_12px_28px_-4px_rgba(245,158,11,0.55)] ring-4 ring-white">
                   <span className="text-2xl">👑</span>
                 </div>
-                <h3 className="text-base font-extrabold text-[#111315]">
+                <h3 className="text-base font-extrabold text-ink">
                   {t('Grow Mate PRO Imkoniyatlari', 'Преимущества Grow Mate PRO', 'Grow Mate PRO Benefits')}
                 </h3>
-                <p className="text-xs font-medium text-slate-600 max-w-[260px] mx-auto leading-relaxed">
+                <p className="text-xs font-medium text-muted max-w-[260px] mx-auto leading-relaxed">
                   {t(
                     '2 barobar tezroq XP yig‘ing, e’lonlaringizni TOPda chiqaring va jiddiy maqsaddoshlarni toping.',
                     'Получайте 2x XP, поднимайте цели в ТОП и растите без ограничений.',
@@ -2797,9 +2819,9 @@ export const ModalContainer: React.FC = () => {
                 ].map((feature) => (
                   <div
                     key={feature}
-                    className="p-2.5 rounded-2xl bg-[#F4FCFA] border border-slate-200/80 flex items-center gap-2.5 text-xs font-bold text-slate-800"
+                    className="p-2.5 rounded-2xl bg-surface-2 border border-line/80 flex items-center gap-2.5 text-xs font-bold text-ink"
                   >
-                    <Check size={15} className="text-[#0EA598] stroke-[2.8] shrink-0" />
+                    <Check size={15} className="text-accent stroke-[2.8] shrink-0" />
                     <span>{feature}</span>
                   </div>
                 ))}
@@ -2812,8 +2834,8 @@ export const ModalContainer: React.FC = () => {
                   onClick={() => selectSubscriptionPlan('monthly')}
                   className={`p-3 rounded-2xl border text-center transition-all ${
                     subscription.planId === 'monthly'
-                      ? 'bg-[#111315] text-white border-[#111315] shadow-md'
-                      : 'bg-white border-slate-200 text-slate-900'
+                      ? 'bg-invert text-invert-ink border-invert shadow-md'
+                      : 'bg-surface border-line text-ink'
                   }`}
                 >
                   <p className="text-[11px] font-semibold opacity-75">
@@ -2828,11 +2850,11 @@ export const ModalContainer: React.FC = () => {
                   onClick={() => selectSubscriptionPlan('annual')}
                   className={`p-3 rounded-2xl border text-center transition-all relative ${
                     subscription.planId !== 'monthly'
-                      ? 'bg-[#111315] text-white border-[#111315] shadow-md'
-                      : 'bg-white border-slate-200 text-slate-900'
+                      ? 'bg-invert text-invert-ink border-invert shadow-md'
+                      : 'bg-surface border-line text-ink'
                   }`}
                 >
-                  <span className="absolute -top-2 right-2 px-2 py-0.5 rounded-full bg-[#10B981] text-white text-[9px] font-extrabold">
+                  <span className="absolute -top-2 right-2 px-2 py-0.5 rounded-full bg-accent text-accent-ink text-[9px] font-extrabold">
                     -43%
                   </span>
                   <p className="text-[11px] font-semibold opacity-75">
@@ -2847,7 +2869,7 @@ export const ModalContainer: React.FC = () => {
 
               {/* Payment Method Selector: Click | Payme | Uzum | Visa */}
               <div className="space-y-1.5">
-                <p className="text-[11px] font-bold text-[#777E8B]">
+                <p className="text-[11px] font-bold text-muted">
                   {t("To'lov usulini tanlang:", 'Выберите способ оплаты:', 'Select payment method:')}
                 </p>
                 <div className="grid grid-cols-4 gap-1.5">
@@ -2865,8 +2887,8 @@ export const ModalContainer: React.FC = () => {
                       onClick={() => setPaymentMethod(pm.id)}
                       className={`py-2 rounded-xl text-[11px] font-extrabold border transition-all ${
                         paymentMethod === pm.id
-                          ? 'bg-[#111315] text-white border-[#111315]'
-                          : 'bg-[#F7F8FA] text-[#17191F] border-[#E9EBF0]'
+                          ? 'bg-invert text-invert-ink border-invert'
+                          : 'bg-surface-2 text-ink border-line'
                       }`}
                     >
                       {pm.label}
@@ -2923,7 +2945,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'xp-shop' && (
             <div className="py-3.5 space-y-3.5">
               {/* Top Balance Banner */}
-              <div className="p-4 rounded-2xl bg-[#111315] text-white flex items-center justify-between">
+              <div className="p-4 rounded-2xl bg-invert text-invert-ink flex items-center justify-between">
                 <div>
                   <p className="text-[11px] text-white/70 font-medium">
                     {t('Sizning XP hisobingiz', 'Ваш баланс XP', 'Your XP Balance')}
@@ -2938,7 +2960,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
-              <p className="text-xs text-[#777E8B]">
+              <p className="text-xs text-muted">
                 {t(
                   "Kunlik vazifalar va Check-in orqali yig'gan XP laringizga quyidagi imkoniyatlarni xarid qiling:",
                   'Обменивайте заработанные за выполнение задач XP на бонусы и PRO-функции:',
@@ -3009,17 +3031,17 @@ export const ModalContainer: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between gap-3"
+                      className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between gap-3"
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded-2xl bg-white border border-[#E9EBF0] flex items-center justify-center text-lg shrink-0 shadow-2xs">
+                        <div className="w-10 h-10 rounded-2xl bg-surface border border-line flex items-center justify-center text-lg shrink-0 shadow-2xs">
                           {item.icon}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-[#17191F] truncate">
+                          <p className="text-xs font-extrabold text-ink truncate">
                             {item.title}
                           </p>
-                          <p className="text-[11px] text-[#777E8B] leading-snug mt-0.5">
+                          <p className="text-[11px] text-muted leading-snug mt-0.5">
                             {item.desc}
                           </p>
                         </div>
@@ -3030,8 +3052,8 @@ export const ModalContainer: React.FC = () => {
                         onClick={() => buyXpShopItem(item.id)}
                         className={`px-3 py-2 rounded-xl text-xs font-extrabold shrink-0 transition-all ${
                           canAfford
-                            ? 'bg-[#111315] text-white shadow-xs active:scale-95'
-                            : 'bg-white border border-[#E9EBF0] text-[#777E8B]'
+                            ? 'bg-invert text-invert-ink shadow-xs active:scale-95'
+                            : 'bg-surface border border-line text-muted'
                         }`}
                       >
                         ⚡ {item.cost}
@@ -3046,11 +3068,11 @@ export const ModalContainer: React.FC = () => {
           {/* 12. BADGE DETAIL MODAL */}
           {activeModal === 'badge-detail' && modalPayload && (
             <div className="py-4 text-center space-y-3">
-              <div className="w-16 h-16 rounded-2xl bg-[#EAF0FF] text-[#4778F5] flex items-center justify-center mx-auto">
+              <div className="w-16 h-16 rounded-2xl bg-accent-soft text-accent flex items-center justify-center mx-auto">
                 <Trophy size={30} />
               </div>
-              <h3 className="text-base font-bold text-[#17191F]">{modalPayload.title}</h3>
-              <p className="text-xs text-[#777E8B]">{modalPayload.description}</p>
+              <h3 className="text-base font-bold text-ink">{modalPayload.title}</h3>
+              <p className="text-xs text-muted">{modalPayload.description}</p>
               <button
                 onClick={() => {
                   claimBadgeReward(modalPayload.id);
@@ -3067,109 +3089,15 @@ export const ModalContainer: React.FC = () => {
             </div>
           )}
 
-          {/* 14. DAILY CHECK-IN PROOF MODAL */}
-          {activeModal === 'checkin-proof' && (
-            <div className="py-3.5 space-y-3.5">
-              <p className="text-xs text-[#777E8B]">
-                {t(
-                  "Bugungi bajargan ishingiz bo'yicha qisqa hisobot (Check-in Proof) qoldiring — streak oshadi va hamrohingizga yuboriladi:",
-                  'Оставьте короткий отчет за сегодня — ваш стрик вырастет, а партнер получит уведомление:',
-                  'Share a quick daily check-in proof to boost your streak and notify your accountability partner:'
-                )}
-              </p>
-
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-[#777E8B]">
-                  {t('Isbot turi', 'Тип подтверждения', 'Proof Type')}
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    '📸 Screenshot / Rasm',
-                    '📝 Konspekt / Yozuv',
-                    '⏱️ Fokus sessiya',
-                  ].map((tag) => (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setProofTag(tag)}
-                      className={`p-2 rounded-xl text-[11px] font-bold border text-center transition-all ${
-                        proofTag === tag
-                          ? 'bg-[#111315] text-white border-[#111315]'
-                          : 'bg-[#F7F8FA] text-[#17191F] border-[#E9EBF0]'
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#777E8B] mb-1">
-                  {t('Bugungi natija tavsifi', 'Описание результата', 'What did you accomplish today?')}
-                </label>
-                <textarea
-                  rows={3}
-                  value={proofNote}
-                  onChange={(e) => setProofNote(e.target.value)}
-                  placeholder={t(
-                    'Masalan: Bugun 40 ta yangi so‘z yodladim va 45 daqiqa mashq qildim!',
-                    'Например: Выучил 40 слов и занимался 45 минут!',
-                    'e.g. Learned 40 new words and practiced for 45 minutes!'
-                  )}
-                  className="w-full rounded-2xl border border-[#E9EBF0] p-3 text-xs text-[#17191F] resize-none"
-                />
-                <div className="flex items-center justify-between pt-1.5 px-1 text-[11px] font-semibold">
-                  <span
-                    className={
-                      proofNote.trim().length >= 12 ? 'text-[#10B981]' : 'text-[#777E8B]'
-                    }
-                  >
-                    {proofNote.trim().length >= 12
-                      ? t('✓ Yuborishga tayyor', '✓ Готово к отправке', '✓ Ready to share')
-                      : t(
-                          `Mazmunli hisobot uchun kamida 12 ta belgi yozing`,
-                          'Минимум 12 символов для отчета',
-                          'Write at least 12 characters for a clear check-in'
-                        )}
-                  </span>
-                  <span
-                    className={
-                      proofNote.trim().length >= 12 ? 'text-[#10B981]' : 'text-[#777E8B]'
-                    }
-                  >
-                    {proofNote.trim().length}/12
-                  </span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={proofNote.trim().length < 12}
-                onClick={() => {
-                  submitCheckInProof(proofNote, proofTag);
-                  setProofNote('');
-                }}
-                className="w-full h-12 rounded-2xl gm-btn-primary disabled:opacity-45 text-xs font-bold transition-opacity"
-              >
-                {t(
-                  '🔥 Check-in tasdiqlash va hamrohga yuborish (+50 XP)',
-                  '🔥 Подтвердить Check-in (+50 XP)',
-                  '🔥 Submit Check-in Proof (+50 XP)'
-                )}
-              </button>
-            </div>
-          )}
-
           {/* 15. LIVE FIREBASE LEADERBOARD MODAL */}
           {activeModal === 'leaderboard' && (
             <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-[#F7F8FA] border border-[#E9EBF0] flex items-center justify-between">
+              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-[#17191F]">
+                  <p className="text-xs font-bold text-ink">
                     {t('Grow Mate Onlayn Reyting', 'Онлайн-рейтинг Grow Mate', 'Grow Mate Live Leaderboard')}
                   </p>
-                  <p className="text-[11px] text-[#777E8B]">
+                  <p className="text-[11px] text-muted">
                     {t(
                       'Eng faol foydalanuvchilar (XP va Streak bo‘yicha)',
                       'Самые активные участники по XP и стрику',
@@ -3187,11 +3115,11 @@ export const ModalContainer: React.FC = () => {
                     className={`p-3 rounded-2xl border flex items-center justify-between ${
                       idx === 0
                         ? 'bg-amber-50/70 border-amber-200'
-                        : 'bg-[#F7F8FA] border-[#E9EBF0]'
+                        : 'bg-surface-2 border-line'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 text-center font-extrabold text-xs text-[#17191F]">
+                      <span className="w-6 text-center font-extrabold text-xs text-ink">
                         {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
                       </span>
                       <img
@@ -3200,13 +3128,13 @@ export const ModalContainer: React.FC = () => {
                         className="w-9 h-9 rounded-full object-cover shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#17191F] truncate">{lu.name}</p>
-                        <p className="text-[10px] text-[#777E8B] truncate">
+                        <p className="text-xs font-bold text-ink truncate">{lu.name}</p>
+                        <p className="text-[10px] text-muted truncate">
                           📍 {lu.location} • 🔥 {lu.streak}d streak
                         </p>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-white border border-[#E9EBF0] text-[11px] font-extrabold text-[#111315] shrink-0">
+                    <span className="px-2.5 py-1 rounded-full bg-surface border border-line text-[11px] font-extrabold text-ink shrink-0">
                       ⚡ {lu.xp} XP
                     </span>
                   </div>

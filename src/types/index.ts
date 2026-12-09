@@ -17,9 +17,75 @@ export type ScreenType =
   | 'calendar'
   | 'projects'
   | 'tasks'
-  | 'community';
+  | 'community'
+  | 'checkin'
+  | 'premium'
+  | 'matches';
 
 export type WallpaperType = 'ios18' | 'aurora' | 'sunset' | 'crystal';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export type GoalArea = 'ielts' | 'coding' | 'sport' | 'reading' | 'language' | 'business';
+export type TimeSlot = 'morning' | 'afternoon' | 'evening';
+export type Pace = 'light' | 'medium' | 'intense';
+export type ProofType = 'none' | 'screen' | 'photo' | 'audio';
+export type Mood = 'hard' | 'ok' | 'good' | 'great';
+
+/** Public goal profile used for partner matching and trust; stored on `users/{uid}.growth`. */
+export interface GrowthProfile {
+  area: GoalArea;
+  levelFrom?: string;
+  levelTo?: string;
+  timeSlot: TimeSlot;
+  pace: Pace;
+  weakArea?: string;
+  /** 0 = Monday … 6 = Sunday */
+  plannedWeekdays: number[];
+  weeklyTargetMinutes: number;
+  /** YYYY-MM-DD; missed planned days before this date never count against trust. */
+  trustSince: string;
+}
+
+export interface CheckInItem {
+  title: string;
+  minutes: number;
+  skill?: string;
+}
+
+/** One per user per day: `users/{uid}/checkins/{date}`. */
+export interface CheckIn {
+  uid: string;
+  date: string;
+  items: CheckInItem[];
+  plannedCount: number;
+  proofType: ProofType;
+  proofUrl?: string;
+  mood: Mood;
+  createdAt: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+}
+
+export type TrustEventKind = 'proof' | 'full_week' | 'weekly_goal' | 'missed_day';
+
+export interface TrustEvent {
+  id: string;
+  kind: TrustEventKind;
+  delta: number;
+  date: string;
+  proofType?: ProofType;
+}
+
+export interface Challenge {
+  id: string;
+  title: string;
+  area?: GoalArea;
+  startsOn: string;
+  durationDays: number;
+  priceUzs: number;
+  participants: number;
+}
 
 export interface FirestoreUserDoc {
   uid: string;
@@ -60,6 +126,7 @@ export interface UserProfile {
   verified?: boolean;
   privateProfile?: boolean;
   hideProgress?: boolean;
+  growth?: GrowthProfile;
 }
 
 export interface MatchPreferences {
@@ -126,6 +193,9 @@ export interface Person {
   avatar?: string;
   avatarColor: string;
   verified?: boolean;
+  growth?: GrowthProfile;
+  trust?: number;
+  online?: boolean;
   matchScore?: number;
   matchBreakdown?: {
     criterion: string;
@@ -228,6 +298,9 @@ export interface ThreadMessage {
   attachmentName?: string;
   createdAt: string;
   read?: boolean;
+  /** 'checkin' messages point at `users/{authorId}/checkins/{checkInDate}`. */
+  kind?: 'text' | 'checkin' | 'ai';
+  checkInDate?: string;
 }
 
 export interface AIPlanRoutineItem {
@@ -249,6 +322,17 @@ export interface AIGeneratedPlan {
   paused?: boolean;
   scheduleSlot?: 'Morning' | 'Evening' | 'Flexible';
   routines: AIPlanRoutineItem[];
+  area?: GoalArea;
+  levelFrom?: string;
+  levelTo?: string;
+  startedOn?: string;
+  weeks?: AIPlanWeek[];
+}
+
+export interface AIPlanWeek {
+  title: string;
+  hours: number;
+  items: string[];
 }
 
 export type TaskPriority = 'low' | 'medium' | 'high';

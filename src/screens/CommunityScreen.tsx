@@ -14,8 +14,8 @@ export const CommunityScreen: React.FC = () => {
         <CommunityIllustration className="my-1 drop-shadow-xs" />
 
         <div className="space-y-1">
-          <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">Grow Together</h2>
-          <p className="text-xs text-slate-500 max-w-[260px] mx-auto leading-relaxed">
+          <h2 className="text-xl font-extrabold text-ink tracking-tight">Grow Together</h2>
+          <p className="text-xs text-muted max-w-[260px] mx-auto leading-relaxed">
             Join a community of ambitious learners and flow achievers.
           </p>
         </div>
@@ -40,10 +40,10 @@ export const CommunityScreen: React.FC = () => {
       {/* Popular Communities Section */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h3 className="font-bold text-slate-900 text-sm tracking-tight">Popular Communities</h3>
+          <h3 className="font-bold text-ink text-sm tracking-tight">Popular Communities</h3>
           <button
             onClick={() => showToast('Displaying top ranked global communities!')}
-            className="text-xs font-semibold text-slate-500 hover:text-emerald-600 flex items-center gap-0.5"
+            className="text-xs font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
             <span>&rarr;</span>
@@ -65,14 +65,14 @@ export const CommunityScreen: React.FC = () => {
                       key={idx}
                       src={av}
                       alt="member"
-                      className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-xs"
+                      className="w-8 h-8 rounded-full border-2 border-line object-cover shadow-xs"
                     />
                   ))}
                 </div>
 
                 <div>
-                  <h4 className="font-bold text-slate-900 text-xs">{comm.name}</h4>
-                  <p className="text-[11px] text-slate-500 font-medium">{comm.members}</p>
+                  <h4 className="font-bold text-ink text-xs">{comm.name}</h4>
+                  <p className="text-[11px] text-muted font-medium">{comm.members}</p>
                 </div>
               </div>
 
@@ -82,7 +82,7 @@ export const CommunityScreen: React.FC = () => {
                 onClick={() => toggleJoinCommunity(comm.id)}
                 className={`text-xs font-bold px-3.5 py-1.5 rounded-full transition-all flex items-center gap-1 ${
                   comm.isJoined
-                    ? 'ios-glass-subtle text-slate-700 hover:bg-white'
+                    ? 'ios-glass-subtle text-ink hover:bg-surface'
                     : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
                 }`}
               >
@@ -97,10 +97,10 @@ export const CommunityScreen: React.FC = () => {
       {/* Your Friends Section */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h3 className="font-bold text-slate-900 text-sm tracking-tight">Your Friends</h3>
+          <h3 className="font-bold text-ink text-sm tracking-tight">Your Friends</h3>
           <button
             onClick={() => openModal('friends-list')}
-            className="text-xs font-semibold text-slate-500 hover:text-emerald-600 flex items-center gap-0.5"
+            className="text-xs font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
             <span>&rarr;</span>
@@ -115,7 +115,7 @@ export const CommunityScreen: React.FC = () => {
                   key={friend.id}
                   src={friend.avatar}
                   alt={friend.name}
-                  className="w-8 h-8 rounded-full border-2 border-white object-cover shadow-xs"
+                  className="w-8 h-8 rounded-full border-2 border-line object-cover shadow-xs"
                 />
               ))}
             </div>
@@ -128,7 +128,7 @@ export const CommunityScreen: React.FC = () => {
           <motion.button
             whileTap={{ scale: 0.92 }}
             onClick={() => openModal('friends-list')}
-            className="text-xs font-bold text-slate-700 ios-glass-subtle px-3 py-1.5 rounded-full hover:bg-white transition-all"
+            className="text-xs font-bold text-ink ios-glass-subtle px-3 py-1.5 rounded-full hover:bg-surface transition-all"
           >
             See Friends &rarr;
           </motion.button>

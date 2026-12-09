@@ -199,8 +199,8 @@ export const DiscoverScreen: React.FC = () => {
     <div className="pb-4 pt-1 px-5 space-y-3.5 max-w-md mx-auto">
       {/* 1. SEARCH BAR (When toggled or active) */}
       <div className="flex items-center gap-2">
-        <div className="flex-1 h-10 rounded-full bg-white/90 border border-black/[0.06] px-3.5 flex items-center gap-2 shadow-2xs">
-          <Search size={15} className="text-[#6B7280] shrink-0" />
+        <div className="flex-1 h-10 rounded-full bg-surface border border-line px-3.5 flex items-center gap-2 shadow-2xs">
+          <Search size={15} className="text-muted shrink-0" />
           <input
             type="text"
             value={searchQuery}
@@ -210,14 +210,14 @@ export const DiscoverScreen: React.FC = () => {
               'Поиск по целям или региону...',
               'Search goals or region...'
             )}
-            className="w-full bg-transparent text-xs font-medium text-[#111315] placeholder:text-[#6B7280] focus:outline-none"
+            className="w-full bg-transparent text-xs font-medium text-ink placeholder:text-muted focus:outline-none"
           />
         </div>
 
         <button
           type="button"
           onClick={() => setCurrentScreen('create')}
-          className="h-10 px-3.5 rounded-full bg-[#0B1641] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-xs active:scale-95 transition-transform"
+          className="h-10 px-3.5 rounded-full bg-invert text-invert-ink text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-xs active:scale-95 transition-transform"
         >
           <Plus size={15} className="stroke-[2.5]" />
           <span>{t("E'lon", 'Создать', 'Post')}</span>
@@ -236,8 +236,8 @@ export const DiscoverScreen: React.FC = () => {
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
                   isActive
-                    ? 'bg-[#0B1641] text-white shadow-xs'
-                    : 'gm-bento-card text-[var(--gm-text)]'
+                    ? 'bg-invert text-invert-ink shadow-xs'
+                    : 'gm-bento-card text-[var(--ink)]'
                 }`}
               >
                 {cat.label}
@@ -250,7 +250,7 @@ export const DiscoverScreen: React.FC = () => {
           type="button"
           onClick={() => setShowSearch(!showSearch)}
           aria-label="Filter options"
-          className="w-9 h-9 rounded-full bg-white/90 border border-black/[0.06] flex items-center justify-center text-[#111315] shrink-0 shadow-2xs"
+          className="w-9 h-9 rounded-full bg-surface border border-line flex items-center justify-center text-ink shrink-0 shadow-2xs"
         >
           <LayoutGrid size={15} />
         </button>
@@ -258,9 +258,9 @@ export const DiscoverScreen: React.FC = () => {
 
       {/* INCOMING JOIN REQUESTS BANNER (For Goal Post Authors) */}
       {myIncomingGoalRequests.length > 0 && (
-        <div className="rounded-[24px] bg-white p-4 shadow-[0_6px_22px_rgba(17,19,21,0.06)] border border-amber-400/40 space-y-2.5">
+        <div className="rounded-[24px] bg-surface p-4 shadow-[0_6px_22px_rgba(17,19,21,0.06)] border border-amber-400/40 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#111315]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink">
               <Bell size={14} className="text-amber-500" />
               <span>
                 {t(
@@ -276,10 +276,10 @@ export const DiscoverScreen: React.FC = () => {
             {myIncomingGoalRequests.map(({ post, req }) => (
               <div
                 key={`${post.id}-${req.userId}`}
-                className="p-2.5 rounded-2xl bg-[#F2F4F7]/90 flex items-center justify-between gap-2"
+                className="p-2.5 rounded-2xl bg-surface-2 flex items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-[#111315] text-white flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                  <div className="w-9 h-9 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
                     {req.userAvatar ? (
                       <img
                         src={req.userAvatar}
@@ -291,11 +291,11 @@ export const DiscoverScreen: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#111315] truncate">
+                    <p className="text-xs font-bold text-ink truncate">
                       {req.userName}
                       {req.userAge ? `, ${req.userAge}` : ''} • {req.userLocation || 'Toshkent'}
                     </p>
-                    <p className="text-[11px] font-medium text-[#6B7280] truncate">
+                    <p className="text-[11px] font-medium text-muted truncate">
                       «{post.title}»
                     </p>
                   </div>
@@ -305,7 +305,7 @@ export const DiscoverScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => acceptGoalJoinRequest(post.id, req.userId)}
-                    className="h-8 px-2.5 rounded-full bg-[#111315] text-white text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
+                    className="h-8 px-2.5 rounded-full bg-invert text-invert-ink text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
                   >
                     <Check size={12} />
                     <span>{t('Qabul', 'Принять', 'Accept')}</span>
@@ -314,7 +314,7 @@ export const DiscoverScreen: React.FC = () => {
                     type="button"
                     onClick={() => rejectGoalJoinRequest(post.id, req.userId)}
                     aria-label="Decline"
-                    className="w-8 h-8 rounded-full bg-white text-[#6B7280] hover:text-rose-500 flex items-center justify-center border border-black/[0.06] active:scale-95 transition-transform"
+                    className="w-8 h-8 rounded-full bg-surface text-muted hover:text-rose-500 flex items-center justify-center border border-line active:scale-95 transition-transform"
                   >
                     <X size={13} />
                   </button>
@@ -328,10 +328,10 @@ export const DiscoverScreen: React.FC = () => {
       {/* 3. "Top goals" HEADER & 3 COMPACT INLINE FILTER DROPDOWNS (Region v | Format v | Date v) */}
       <div className="pt-1 flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-[20px] font-extrabold text-[#111315] tracking-tight leading-tight">
+          <h2 className="text-[20px] font-extrabold text-ink tracking-tight leading-tight">
             {t('Top maqsadlar', 'Топ целей', 'Top goals')}
           </h2>
-          <p className="text-xs font-medium text-[#6B7280] mt-0.5">
+          <p className="text-xs font-medium text-muted mt-0.5">
             {activeCategoryLabel} ({filteredPosts.length}) •{' '}
             {t(
               `${usedSlots}/${maxSlots} faol joy band`,
@@ -348,7 +348,7 @@ export const DiscoverScreen: React.FC = () => {
               aria-label="Region filter"
               value={regionFilter}
               onChange={(e) => setRegionFilter(e.target.value)}
-              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-[#111315] focus:outline-none cursor-pointer"
+              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-ink focus:outline-none cursor-pointer"
             >
               <option value="all">{t('Hudud', 'Регион', 'Region')}</option>
               {allRegions.map((reg) => (
@@ -359,7 +359,7 @@ export const DiscoverScreen: React.FC = () => {
             </select>
             <ChevronDown
               size={13}
-              className="pointer-events-none absolute right-0 text-[#6B7280]"
+              className="pointer-events-none absolute right-0 text-muted"
             />
           </div>
 
@@ -369,7 +369,7 @@ export const DiscoverScreen: React.FC = () => {
               aria-label="Format filter"
               value={formatFilter}
               onChange={(e) => setFormatFilter(e.target.value)}
-              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-[#111315] focus:outline-none cursor-pointer"
+              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-ink focus:outline-none cursor-pointer"
             >
               <option value="all">{t('Format', 'Формат', 'Format')}</option>
               <option value="online">{t('Onlayn', 'Онлайн', 'Online')}</option>
@@ -378,7 +378,7 @@ export const DiscoverScreen: React.FC = () => {
             </select>
             <ChevronDown
               size={13}
-              className="pointer-events-none absolute right-0 text-[#6B7280]"
+              className="pointer-events-none absolute right-0 text-muted"
             />
           </div>
 
@@ -388,7 +388,7 @@ export const DiscoverScreen: React.FC = () => {
               aria-label="Duration filter"
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value)}
-              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-[#111315] focus:outline-none cursor-pointer"
+              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-ink focus:outline-none cursor-pointer"
             >
               <option value="all">{t('Muddat', 'Срок', 'Date')}</option>
               <option value="7">7 {t('kun', 'дней', 'days')}</option>
@@ -397,7 +397,7 @@ export const DiscoverScreen: React.FC = () => {
             </select>
             <ChevronDown
               size={13}
-              className="pointer-events-none absolute right-0 text-[#6B7280]"
+              className="pointer-events-none absolute right-0 text-muted"
             />
           </div>
         </div>
@@ -405,12 +405,12 @@ export const DiscoverScreen: React.FC = () => {
 
       {/* 4. NUMBERED GOAL CARDS LIST (1, 2, 3, 4...) */}
       {filteredPosts.length === 0 ? (
-        <div className="rounded-[26px] bg-white p-7 text-center space-y-3.5 shadow-xs border border-black/[0.04] mt-2">
-          <div className="w-12 h-12 rounded-full bg-[#F2F4F7] mx-auto flex items-center justify-center text-[#111315]">
+        <div className="rounded-[26px] bg-surface p-7 text-center space-y-3.5 shadow-xs border border-line mt-2">
+          <div className="w-12 h-12 rounded-full bg-surface-2 mx-auto flex items-center justify-center text-ink">
             <Target size={22} />
           </div>
           <div className="space-y-1">
-            <p className="text-[15px] font-bold text-[#111315]">
+            <p className="text-[15px] font-bold text-ink">
               {hasActiveFilters
                 ? t(
                     'Bu filtr bo‘yicha maqsadlar topilmadi',
@@ -423,7 +423,7 @@ export const DiscoverScreen: React.FC = () => {
                     'No goal posts yet (0)'
                   )}
             </p>
-            <p className="text-xs font-medium text-[#6B7280] max-w-[250px] mx-auto leading-relaxed">
+            <p className="text-xs font-medium text-muted max-w-[250px] mx-auto leading-relaxed">
               {hasActiveFilters
                 ? t(
                     `Tanlangan mezon: ${activeCategoryLabel}. Filtrlarni kengaytirib ko'ring yoki o'z maqsadingizni e'lon qiling.`,
@@ -442,7 +442,7 @@ export const DiscoverScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="px-4 py-2.5 rounded-full bg-[#F2F4F7] text-[#111315] text-xs font-bold active:scale-95 transition-transform"
+                className="px-4 py-2.5 rounded-full bg-surface-2 text-ink text-xs font-bold active:scale-95 transition-transform"
               >
                 {t('Filtrlarni tozalash', 'Сбросить фильтры', 'Broaden Preferences')}
               </button>
@@ -450,7 +450,7 @@ export const DiscoverScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setCurrentScreen('create')}
-              className="px-5 py-2.5 rounded-full bg-[#111315] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform"
+              className="px-5 py-2.5 rounded-full bg-invert text-invert-ink text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform"
             >
               <Plus size={15} />
               <span>
@@ -477,15 +477,15 @@ export const DiscoverScreen: React.FC = () => {
                 key={post.id}
                 whileTap={{ scale: 0.99 }}
                 onClick={() => openModal('goal-post-detail', post)}
-                className="rounded-[24px] bg-white p-4 shadow-[0_4px_18px_rgba(17,19,21,0.04)] border border-black/[0.04] space-y-3 cursor-pointer hover:border-black/10 transition-all"
+                className="rounded-[24px] bg-surface p-4 shadow-[0_4px_18px_rgba(17,19,21,0.04)] border border-line space-y-3 cursor-pointer hover:border-line transition-all"
               >
                 {/* Top Row: Number + Goal Title + Boost Badge + Bookmark Icon */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-[17px] font-bold text-[#9CA3AF] select-none shrink-0 w-4">
+                    <span className="text-[17px] font-bold text-dim select-none shrink-0 w-4">
                       {idx + 1}
                     </span>
-                    <h3 className="text-[16px] font-bold text-[#111315] tracking-tight truncate">
+                    <h3 className="text-[16px] font-bold text-ink tracking-tight truncate">
                       {post.title}
                     </h3>
                     {post.boosted && (
@@ -504,8 +504,8 @@ export const DiscoverScreen: React.FC = () => {
                     aria-label="Bookmark goal"
                     className={`p-1 rounded-lg transition-colors shrink-0 ${
                       isSaved
-                        ? 'text-[#111315]'
-                        : 'text-[#9CA3AF] hover:text-[#111315]'
+                        ? 'text-ink'
+                        : 'text-dim hover:text-ink'
                     }`}
                   >
                     <Bookmark
@@ -516,30 +516,30 @@ export const DiscoverScreen: React.FC = () => {
                 </div>
 
                 {/* Middle Row: Format/Region • Duration Days • People Count */}
-                <div className="pl-7 flex items-center gap-3.5 flex-wrap text-xs font-medium text-[#6B7280]">
+                <div className="pl-7 flex items-center gap-3.5 flex-wrap text-xs font-medium text-muted">
                   <span className="inline-flex items-center gap-1">
                     {post.format === 'online' ? (
                       <>
-                        <Monitor size={13} className="text-[#9CA3AF]" />
+                        <Monitor size={13} className="text-dim" />
                         <span>{t('onlayn', 'онлайн', 'online')}</span>
                       </>
                     ) : (
                       <>
-                        <MapPin size={13} className="text-[#9CA3AF]" />
+                        <MapPin size={13} className="text-dim" />
                         <span>{post.location}</span>
                       </>
                     )}
                   </span>
 
                   <span className="inline-flex items-center gap-1">
-                    <Clock size={13} className="text-[#9CA3AF]" />
+                    <Clock size={13} className="text-dim" />
                     <span>
                       {post.durationDays} {t('kun', 'дней', 'days')}
                     </span>
                   </span>
 
                   <span className="inline-flex items-center gap-1">
-                    <Users size={13} className="text-[#9CA3AF]" />
+                    <Users size={13} className="text-dim" />
                     <span>
                       {post.memberIds?.length || 1}/{post.peopleNeeded} {t('kishi', 'чел.', 'people')}
                     </span>
@@ -548,8 +548,8 @@ export const DiscoverScreen: React.FC = () => {
 
                 {/* Match Rationale & Activity Reliability Cue */}
                 <div className="pl-7">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F2F4F7] text-[11px] font-semibold text-[#111315]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-2 text-[11px] font-semibold text-ink">
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
                     <span>
                       {t(
                         `Mos yo‘nalish (${post.categoryId}) • Kunlik check-in faol`,
@@ -579,7 +579,7 @@ export const DiscoverScreen: React.FC = () => {
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-[13px] font-bold text-[#111315] truncate leading-tight">
+                        <p className="text-[13px] font-bold text-ink truncate leading-tight">
                           {author.name}, {author.age}
                         </p>
                         {author.isPro && (
@@ -588,12 +588,12 @@ export const DiscoverScreen: React.FC = () => {
                           </span>
                         )}
                         {author.title && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[9px] font-extrabold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-full bg-accent-soft text-accent text-[9px] font-extrabold shrink-0">
                             {author.title}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] font-medium text-[#9CA3AF] leading-tight mt-0.5">
+                      <p className="text-[11px] font-medium text-dim leading-tight mt-0.5">
                         {formatRelativeTime(post.createdAt)}
                       </p>
                     </div>
@@ -629,7 +629,7 @@ export const DiscoverScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openGoalGroupChat(post.id)}
-                            className="h-8 px-3 rounded-full bg-[#EBE7F8] text-[#0B1641] text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
+                            className="h-8 px-3 rounded-full bg-surface-2 text-ink text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
                           >
                             <MessageSquare size={11} />
                             <span>{t('Guruh chati', 'Чат группы', 'Group Chat')}</span>
@@ -652,7 +652,7 @@ export const DiscoverScreen: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => requestJoinGoalPost(post.id)}
-                            className="h-8 px-3 rounded-full bg-[#0B1641] text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors active:scale-95"
+                            className="h-8 px-3 rounded-full bg-invert text-invert-ink text-[11px] font-bold inline-flex items-center gap-1 transition-colors active:scale-95"
                           >
                             <Plus size={12} className="stroke-[2.5]" />
                             <span>{t("Qo'shilish", 'Вступить', 'Join')}</span>
@@ -666,7 +666,7 @@ export const DiscoverScreen: React.FC = () => {
                       type="button"
                       onClick={() => openModal('goal-post-detail', post)}
                       aria-label="Open goal details"
-                      className="w-9 h-9 rounded-full bg-[#F2F4F7] hover:bg-[#E5E7EB] flex items-center justify-center text-[#6B7280] hover:text-[#111315] transition-colors"
+                      className="w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3 flex items-center justify-center text-muted hover:text-ink transition-colors"
                     >
                       <ChevronRight size={17} className="stroke-[2.2]" />
                     </button>
@@ -675,7 +675,7 @@ export const DiscoverScreen: React.FC = () => {
                       type="button"
                       onClick={() => openModal('goal-post-actions', post)}
                       aria-label="More options"
-                      className="w-8 h-8 rounded-full hover:bg-[#F2F4F7] flex items-center justify-center text-[#6B7280] hover:text-[#111315] transition-colors"
+                      className="w-8 h-8 rounded-full hover:bg-surface-2 flex items-center justify-center text-muted hover:text-ink transition-colors"
                     >
                       <MoreHorizontal size={17} />
                     </button>

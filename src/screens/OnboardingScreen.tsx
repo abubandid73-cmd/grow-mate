@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Sparkles,
-  ChevronLeft,
+  Sprout,
   Loader2,
   AlertCircle,
   ExternalLink,
@@ -10,6 +9,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { BackButton, Glow, PrimaryButton, StatTile } from '../components/ui';
 import {
   openTelegramDeepLink,
 } from '../services/firebase';
@@ -179,207 +179,165 @@ export const OnboardingScreen: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-44px)] flex flex-col justify-between max-w-md mx-auto pt-4 relative">
-      {/* Top Language Pill */}
-      <div className="px-6 flex justify-end">
-        <button
-          type="button"
-          onClick={cycleLanguage}
-          className="h-9 px-3 rounded-full ios-glass-button text-[11px] font-extrabold text-[#111315]"
-        >
-          {language === 'uz' ? '🇺🇿 UZ' : language === 'ru' ? '🇷🇺 RU' : '🇬🇧 EN'}
-        </button>
-      </div>
-
-      {/* Calm Error / Recovery Banner */}
-      <AnimatePresence>
-        {errorBanner && (
-          <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            role="alert"
-            className="mx-5 mt-2 p-3.5 rounded-2xl bg-[#111315] text-white shadow-xl flex items-start justify-between gap-2.5 z-50 border border-white/10"
+    <div className="relative min-h-full flex flex-col">
+      <Glow tone="green" />
+      <div className="relative flex-1 flex flex-col px-5 pt-[max(20px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-[18px] gm-pill-accent !shadow-none flex items-center justify-center">
+              <Sprout size={26} strokeWidth={2.4} />
+            </div>
+            <span className="text-[24px] font-extrabold tracking-tight">Grow Mate</span>
+          </div>
+          <button
+            type="button"
+            onClick={cycleLanguage}
+            className="h-10 px-4 rounded-full bg-surface-2 border border-line text-[13px] font-bold text-muted"
           >
-            <div className="flex items-start gap-2">
-              <AlertCircle size={17} className="shrink-0 mt-0.5 text-amber-400" />
-              <div className="space-y-1">
-                <p className="text-xs font-bold leading-snug">{errorBanner}</p>
+            {language.toUpperCase()}
+          </button>
+        </div>
+
+        <AnimatePresence>
+          {errorBanner && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              role="alert"
+              className="mt-4 p-4 rounded-2xl bg-coral-soft text-ink flex items-start gap-3"
+            >
+              <AlertCircle size={18} className="shrink-0 mt-0.5 text-coral" />
+              <p className="flex-1 text-[14px] font-semibold leading-snug">{errorBanner}</p>
+              <button
+                onClick={() => setErrorBanner(null)}
+                className="text-[13px] font-bold text-muted shrink-0"
+              >
+                {t('Yopish', 'Закрыть', 'Dismiss')}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {step === 'welcome' && (
+          <>
+            <div className="gm-hero mt-8 p-5">
+              <div className="flex items-center gap-4">
+                <span className="text-[88px] leading-[0.9] font-extrabold tracking-tight tabular">94%</span>
+                <div>
+                  <p className="text-[20px] font-extrabold">{t('moslik', 'совпадение', 'match')}</p>
+                  <p className="text-[15px] text-hero-muted leading-snug">
+                    {t('AI topgan sherigingiz bilan', 'с партнёром от AI', 'with your AI-found partner')}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex gap-3">
+                <StatTile value="9" label={t('kun streak', 'дней подряд', 'day streak')} />
+                <StatTile value="108" label={t('trust ball', 'доверие', 'trust')} />
+                <StatTile value="+15" tone="amber" label={t('audio isbot', 'аудио-пруф', 'audio proof')} />
               </div>
             </div>
-            <button
-              onClick={() => setErrorBanner(null)}
-              className="text-[11px] font-extrabold underline shrink-0 opacity-85 hover:opacity-100"
-            >
-              {t('Yopish', 'Закрыть', 'Dismiss')}
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
-      {/* UPPER BRAND HERO SECTION */}
-      <div className="px-6 pt-4 pb-5 flex flex-col items-center text-center space-y-3.5 my-auto">
-        <div className="w-22 h-22 rounded-[28px] bg-white/70 backdrop-blur-xl border border-white p-3.5 flex items-center justify-center shadow-[0_18px_40px_-10px_rgba(17,19,21,0.12)]">
-          <div className="w-14 h-14 rounded-2xl bg-[#111315] text-white flex items-center justify-center shadow-md">
-            <Sparkles size={27} className="stroke-[2.2]" />
-          </div>
-        </div>
+            <h1 className="mt-10 text-[44px] leading-[1.08] font-extrabold tracking-tight">
+              {t('Maqsadingga sherik bilan yet', 'Достигай цели вместе с партнёром', 'Reach your goal with a partner')}
+            </h1>
+            <p className="mt-4 text-[18px] leading-relaxed text-muted">
+              {t(
+                "IELTS, dasturlash, sport yoki kitob: qaysi maqsad bo'lmasin, AI senga mos sherik topadi. Har kuni isbot bilan bir-biringni oldinga itaring.",
+                'IELTS, программирование, спорт или книги: AI найдёт подходящего партнёра. Каждый день подталкивайте друг друга с доказательствами.',
+                'IELTS, coding, sport or reading: AI finds a partner who fits. Push each other forward every day, with proof.'
+              )}
+            </p>
 
-        <div className="space-y-1.5">
-          <h1 className="text-[30px] font-extrabold text-[#111315] tracking-tight leading-none">
-            Grow Mate
-          </h1>
-          <p className="text-[13px] font-medium text-[#6B7280]">
-            {t(
-              'Hamfikringizni toping. Birga rivojlaning.',
-              'Найдите единомышленников. Растите вместе.',
-              'Find your people. Grow together.'
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* LOWER WHITE ELEVATED AUTHENTICATION SHEET */}
-      <div className="zenvest-bottom-sheet px-6 pt-7 pb-10 flex flex-col justify-between space-y-6">
-        {step === 'welcome' && (
-          <div className="space-y-6">
-            <div className="space-y-1.5 text-center sm:text-left">
-              <h2 className="text-[23px] font-bold text-[#111315] tracking-tight">
-                {t('Grow Mate’ga xush kelibsiz', 'Добро пожаловать в Grow Mate', 'Welcome to Grow Mate')}
-              </h2>
-              <p className="text-xs font-medium text-[#6B7280] leading-relaxed">
-                {t(
-                  'Haqiqiy maqsaddoshlar bilan bog‘lanish va kunlik rejangizni yuritish uchun Google yoki Telegram orqali kiring.',
-                  'Войдите через Google или Telegram, чтобы находить партнеров по целям и вести свой план.',
-                  'Sign in with Google or Telegram to match with real accountability partners and track your goals.'
-                )}
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {/* 1. Real Google Sign-In */}
+            <div className="mt-auto pt-10 space-y-4">
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 disabled={loadingAction !== null}
                 onClick={handleGoogleSignIn}
-                className="w-full h-14 px-5 rounded-full bg-[#111315] hover:bg-[#1E2226] text-white text-[13px] font-bold flex items-center justify-center gap-3 shadow-[0_10px_24px_-6px_rgba(17,19,21,0.35)] transition-all disabled:opacity-60"
+                className="w-full h-16 rounded-full bg-white text-[#0a0f0d] border border-line text-[18px] font-bold flex items-center justify-center gap-3 disabled:opacity-60"
               >
-                {loadingAction === 'google' ? (
-                  <>
-                    <Loader2 size={18} className="animate-spin" />
-                    <span>{t('Google ochilmoqda...', 'Вход через Google...', 'Signing in with Google...')}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shrink-0 shadow-2xs">
-                      <GoogleLogoIcon />
-                    </span>
-                    <span>{t('Google orqali kirish', 'Войти через Google', 'Continue with Google')}</span>
-                  </>
-                )}
+                {loadingAction === 'google' ? <Loader2 size={20} className="animate-spin" /> : <GoogleLogoIcon />}
+                <span>{t('Google orqali davom etish', 'Продолжить с Google', 'Continue with Google')}</span>
               </motion.button>
-
-              {/* 2. Real Telegram Bot Auth */}
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 disabled={loadingAction !== null}
                 onClick={handleStartTelegram}
-                className="w-full h-14 px-5 rounded-full bg-[#F2F4F7] hover:bg-[#E5E9F0] text-[#111315] text-[13px] font-bold flex items-center justify-center gap-3 transition-all disabled:opacity-60"
+                className="w-full h-16 rounded-full text-white text-[18px] font-bold flex items-center justify-center gap-3 shadow-[0_10px_30px_-10px_rgba(14,165,233,0.7)] disabled:opacity-60"
+                style={{ background: 'var(--sky-grad)' }}
               >
                 {loadingAction === 'telegram-start' ? (
-                  <>
-                    <Loader2 size={18} className="animate-spin" />
-                    <span>{t('Telegram ochilmoqda...', 'Открытие Telegram...', 'Opening Telegram...')}</span>
-                  </>
+                  <Loader2 size={20} className="animate-spin" />
                 ) : (
-                  <>
-                    <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shrink-0 shadow-2xs">
-                      <TelegramLogoIcon />
-                    </span>
-                    <span>{t('Telegram orqali kirish', 'Войти через Telegram', 'Continue with Telegram')}</span>
-                  </>
+                  <Send size={20} className="fill-white" />
                 )}
+                <span>{t('Telegram orqali davom etish', 'Продолжить с Telegram', 'Continue with Telegram')}</span>
               </motion.button>
+              <p className="pt-1 text-center text-[13px] text-dim">
+                {t(
+                  'Davom etib, hurmat va halollik qoidalariga rozilik bildirasiz',
+                  'Продолжая, вы соглашаетесь с правилами уважения и честности',
+                  'By continuing you agree to the respect & honesty rules'
+                )}
+              </p>
             </div>
-
-            <p className="text-[11px] text-center font-medium text-[#6B7280] pt-1">
-              {t(
-                '100% bepul kirish • Telegram kod faqat rasmiy bot ichida yuboriladi',
-                'Бесплатный вход • Код отправляется только внутри Telegram бота',
-                'Free & secure • Codes are sent strictly inside Telegram'
-              )}
-            </p>
-          </div>
+          </>
         )}
 
         {step === 'telegram-verify' && (
-          <div className="space-y-5">
-            <button
+          <div className="mt-8 flex-1 flex flex-col">
+            <BackButton
               onClick={() => {
                 setErrorBanner(null);
                 setStep('welcome');
               }}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#111315]"
-            >
-              <ChevronLeft size={16} />
-              <span>{t('Orqaga', 'Назад', 'Back')}</span>
-            </button>
+            />
+            <h1 className="mt-6 text-[34px] leading-tight font-extrabold tracking-tight">
+              {t('Telegram kodi', 'Код из Telegram', 'Telegram code')}
+            </h1>
+            <p className="mt-3 text-[16px] leading-relaxed text-muted">
+              {t(
+                `@${tgBotUsername} botida START bosing va bot yuborgan 6 xonali kodni kiriting.`,
+                `Нажмите START в @${tgBotUsername} и введите 6-значный код.`,
+                `Tap START in @${tgBotUsername} and enter the 6-digit code it sends.`
+              )}
+            </p>
 
-            <div className="space-y-1.5">
-              <h2 className="text-[21px] font-bold text-[#111315] tracking-tight">
-                {t('Telegram tasdiqlash kodi', 'Код из Telegram', 'Telegram Verification')}
-              </h2>
-              <p className="text-xs font-medium text-[#6B7280] leading-relaxed">
-                {t(
-                  `1) @${tgBotUsername} botida START bosing. 2) Bot yuborgan 6 xonali kodni kiriting (yoki botda "✅ Kirishni tasdiqlash" tugmasini bosing).`,
-                  `1) Нажмите START в боте @${tgBotUsername}. 2) Введите 6-значный код (или нажмите кнопку подтверждения в боте).`,
-                  `1) Tap START in @${tgBotUsername}. 2) Enter the 6-digit code sent by the bot (or tap Approve inside Telegram).`
-                )}
-              </p>
-            </div>
-
-            {/* Live Telegram Bot Status Pill */}
             <div
-              className={`p-3 rounded-2xl flex items-center justify-between gap-2 text-xs font-bold ${
-                tgStatus === 'code_sent'
-                  ? 'bg-[#10B981]/12 text-[#0F9F6E]'
-                  : 'bg-[#F2F4F7] text-[#6B7280]'
+              className={`mt-6 p-4 rounded-2xl flex items-center justify-between gap-3 text-[14px] font-semibold ${
+                tgStatus === 'code_sent' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-muted'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 {tgStatus === 'code_sent' ? (
-                  <CheckCircle2 size={15} className="shrink-0" />
+                  <CheckCircle2 size={18} className="shrink-0" />
                 ) : (
-                  <Loader2 size={14} className="animate-spin shrink-0" />
+                  <Loader2 size={16} className="animate-spin shrink-0" />
                 )}
                 <span className="truncate">
                   {tgStatus === 'code_sent'
                     ? t(
-                        `Kod Telegram'ga yuborildi${tgMemberName ? ` (${tgMemberName})` : ''}!`,
-                        `Код отправлен в Telegram${tgMemberName ? ` (${tgMemberName})` : ''}!`,
-                        `Code sent in Telegram${tgMemberName ? ` (${tgMemberName})` : ''}!`
+                        `Kod yuborildi${tgMemberName ? ` (${tgMemberName})` : ''}`,
+                        `Код отправлен${tgMemberName ? ` (${tgMemberName})` : ''}`,
+                        `Code sent${tgMemberName ? ` (${tgMemberName})` : ''}`
                       )
-                    : t(
-                        `@${tgBotUsername} da START bosilishi kutilmoqda...`,
-                        `Ожидание START в @${tgBotUsername}...`,
-                        `Waiting for START in @${tgBotUsername}...`
-                      )}
+                    : t('START kutilmoqda…', 'Ожидание START…', 'Waiting for START…')}
                 </span>
               </span>
-
               <button
                 type="button"
                 onClick={() => openTelegramDeepLink(tgDeepLink, tgAppLink)}
-                className="px-2.5 py-1 rounded-full bg-white text-[#111315] text-[11px] font-extrabold inline-flex items-center gap-1 shadow-2xs shrink-0"
+                className="h-9 px-3 rounded-full bg-surface text-ink text-[13px] font-bold inline-flex items-center gap-1.5 shrink-0"
               >
-                <ExternalLink size={11} />
-                <span>{t('Ochish', 'Открыть', 'Open')}</span>
+                <ExternalLink size={14} />
+                {t('Ochish', 'Открыть', 'Open')}
               </button>
             </div>
 
             <input
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={6}
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
@@ -387,27 +345,15 @@ export const OnboardingScreen: React.FC = () => {
                 if (e.key === 'Enter') handleVerifyTelegramCode();
               }}
               placeholder="••••••"
-              className="w-full h-14 rounded-2xl bg-[#F2F4F7] text-center text-2xl font-extrabold tracking-[0.45em] text-[#111315] focus:outline-none"
+              aria-label={t('Tasdiqlash kodi', 'Код подтверждения', 'Verification code')}
+              className="mt-4 w-full h-16 rounded-2xl bg-surface-2 border border-line text-center text-[28px] font-extrabold tracking-[0.5em] focus:outline-none focus:border-accent"
             />
 
-            <motion.button
-              whileTap={{ scale: 0.98 }}
-              disabled={loadingAction !== null}
-              onClick={handleVerifyTelegramCode}
-              className="w-full h-14 rounded-full bg-[#111315] hover:bg-[#1E2226] text-white text-[13px] font-bold flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-60"
-            >
-              {loadingAction === 'telegram-verify' ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" />
-                  <span>{t('Tekshirilmoqda...', 'Проверка...', 'Verifying...')}</span>
-                </>
-              ) : (
-                <>
-                  <Send size={15} />
-                  <span>{t('Tasdiqlash va Kirish', 'Подтвердить и войти', 'Verify & Continue')}</span>
-                </>
-              )}
-            </motion.button>
+            <div className="mt-auto pt-8">
+              <PrimaryButton loading={loadingAction === 'telegram-verify'} onClick={handleVerifyTelegramCode}>
+                {t('Tasdiqlash', 'Подтвердить', 'Verify')}
+              </PrimaryButton>
+            </div>
           </div>
         )}
       </div>

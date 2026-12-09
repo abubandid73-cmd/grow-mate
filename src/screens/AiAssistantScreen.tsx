@@ -1,261 +1,192 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Check,
-  Sparkles,
-  Send,
-  Edit3,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Clock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { Pace } from '../types';
+import { addDays, checkInMinutes } from '../services/growth';
+import { buildWeeklyPlan, pickPartnerTopic } from '../services/weeklyPlan';
+import { areaById, pick } from '../services/areas';
+import { BackButton, PrimaryButton, Screen } from '../components/ui';
+import { dayMonth } from '../services/format';
+
+const LIGHTER: Record<Pace, Pace | null> = { intense: 'medium', medium: 'light', light: null };
+
+function daysBetween(a: string, b: string): number {
+  const [y1, m1, d1] = a.split('-').map(Number);
+  const [y2, m2, d2] = b.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
+}
 
 export const AiAssistantScreen: React.FC = () => {
   const {
-    activeAIPlan,
-    toggleAIRoutineComplete,
-    deleteAIRoutineItem,
-    confirmAIPlanToTasks,
-    sendChatMessage,
-    isAiTyping,
-    openModal,
-    setCurrentScreen,
-    triggerConfetti,
-    showToast,
     t,
+    language,
+    user,
+    today,
+    activeAIPlan,
+    setActiveAIPlan,
+    myCheckIns,
+    saveGrowthProfile,
+    isPartnerConnected,
+    activePartner,
+    sendThreadMessage,
+    addTasksForToday,
+    navigateBack,
+    setCurrentScreen,
+    showToast,
   } = useApp();
+  const growth = user.growth;
 
-  const [periodFilter, setPeriodFilter] = useState<'Weekly' | 'Monthly' | 'Custom'>('Weekly');
-  const [customGoalInput, setCustomGoalInput] = useState('');
+  // Rebuild when the goal profile changes; keep the original start date so progress survives edits.
+  useEffect(() => {
+    if (!growth) return;
+    const startedOn = activeAIPlan.area === growth.area && activeAIPlan.startedOn ? activeAIPlan.startedOn : today;
+    const fresh = buildWeeklyPlan(growth, startedOn);
+    if (
+      fresh.startedOn !== activeAIPlan.startedOn ||
+      fresh.dailyMinutes !== activeAIPlan.dailyMinutes ||
+      JSON.stringify(fresh.weeks) !== JSON.stringify(activeAIPlan.weeks)
+    ) {
+      setActiveAIPlan(fresh);
+    }
+  }, [growth, activeAIPlan, today]);
 
-  const completedCount = activeAIPlan.routines.filter((r) => r.completed).length;
-  const totalCount = activeAIPlan.routines.length;
+  const plan = activeAIPlan;
+  const weeks = plan.weeks || [];
+  const startedOn = plan.startedOn || today;
+  const currentWeek = Math.min(Math.max(0, Math.floor(daysBetween(startedOn, today) / 7)), Math.max(0, weeks.length - 1));
+  const [selected, setSelected] = useState(currentWeek);
+  useEffect(() => setSelected(currentWeek), [currentWeek]);
 
-  const isDefaultEmptyPlan =
-    activeAIPlan.id === 'plan-zero' || activeAIPlan.goalTitle === 'No AI Plan Generated Yet';
+  const progressPct = useMemo(() => {
+    const planned = plan.durationWeeks * 7 * plan.dailyMinutes;
+    const done = myCheckIns.filter((c) => c.date >= startedOn).reduce((s, c) => s + checkInMinutes(c), 0);
+    return planned > 0 ? Math.min(100, Math.round((done / planned) * 100)) : 0;
+  }, [myCheckIns, startedOn, plan.durationWeeks, plan.dailyMinutes]);
 
-  const quickSuggestions = ['IELTS 9.0', 'German B1', 'Fitness'];
+  if (!growth || weeks.length === 0) {
+    return (
+      <Screen tone="blue" withNav={false}>
+        <BackButton onClick={navigateBack} />
+        <p className="mt-10 text-[17px] text-muted">{t('Avval maqsadingizni tanlang.', 'Сначала выберите цель.', 'Pick your goal first.')}</p>
+      </Screen>
+    );
+  }
 
-  const handleBuildPlan = (goalText: string) => {
-    const trimmed = goalText.trim();
-    if (!trimmed || isAiTyping) return;
-    sendChatMessage(trimmed);
-    setCustomGoalInput('');
+  const week = weeks[selected];
+  const area = areaById(growth.area);
+  const lighter = LIGHTER[growth.pace];
+
+  const makeLighter = () => {
+    if (!lighter) {
+      showToast(t('Reja allaqachon eng yengil tempda', 'План уже в самом лёгком темпе', 'Already at the lightest pace'));
+      return;
+    }
+    const factor = lighter === 'light' ? 30 : 60;
+    saveGrowthProfile({ ...growth, pace: lighter, weeklyTargetMinutes: factor * growth.plannedWeekdays.length }, '');
+    showToast(t('Reja yengillashtirildi', 'План облегчён', 'Plan made lighter'));
   };
 
-  return (
-    <div className="pb-4 pt-1 px-5 space-y-3.5 max-w-md mx-auto">
-      {/* HEADER + + STEP CTA */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--gm-accent-text)]">
-            {t('Aqlli Bosqichlar', 'Умные вехи', 'Smart Milestones')}
-          </p>
-          <h1 className="text-[22px] font-extrabold text-[var(--gm-text)] tracking-tight leading-tight">
-            {t('AI Rivojlanish Rejasi', 'ИИ План Роста', 'AI Growth Planner')}
-          </h1>
-        </div>
+  const sendTopic = () => {
+    if (!isPartnerConnected) {
+      setCurrentScreen('matches');
+      return;
+    }
+    const topic = pickPartnerTopic(growth.area, Number(today.replace(/-/g, '')));
+    sendThreadMessage(activePartner.id, `${t('Bugungi mavzu', 'Тема дня', 'Today’s topic')}: "${topic}"`);
+    showToast(t('Mavzu sherikka yuborildi', 'Тема отправлена партнёру', 'Topic sent to your partner'));
+  };
 
-        <button
-          type="button"
-          onClick={() => openModal('edit-routine', null)}
-          className="h-9 px-3.5 rounded-full bg-[#C6FF00] text-[#07080C] text-xs font-extrabold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
-        >
-          <Plus size={14} className="stroke-[2.8]" />
-          <span>{t('Qadam', 'Шаг', 'Step')}</span>
-        </button>
+  const addToToday = () => {
+    const minutes = Math.max(10, Math.round(plan.dailyMinutes / Math.max(1, week.items.length)));
+    addTasksForToday(week.items.map((title) => ({ title, minutes })));
+    setCurrentScreen('home');
+  };
+
+  const weekStartLabel = addDays(startedOn, selected * 7);
+
+  return (
+    <Screen tone="blue" withNav={false} className="min-h-[100dvh] flex flex-col">
+      <div className="flex items-center gap-4">
+        <BackButton onClick={navigateBack} />
+        <h1 className="flex-1 text-[28px] font-extrabold tracking-tight">{t('AI yordamchi', 'AI помощник', 'AI assistant')}</h1>
       </div>
 
-      {/* SEGMENTED TIMEFRAME CONTROL */}
-      <div className="ios-segmented-container flex items-center">
-        {(
-          [
-            { id: 'Weekly', label: t('Haftalik', 'Неделя', 'Weekly') },
-            { id: 'Monthly', label: t('Oylik', 'Месяц', 'Monthly') },
-            { id: 'Custom', label: t('Maxsus', 'Свой план', 'Custom') },
-          ] as const
-        ).map((tab) => (
+      <section
+        className="mt-6 p-5 rounded-[28px] border border-line"
+        style={{ background: 'var(--blue-grad)', color: 'var(--blue-grad-ink)' }}
+      >
+        <p className="text-[15px] opacity-75">
+          {t('Katta maqsad', 'Большая цель', 'Big goal')} · {pick(area.label, language)} · {plan.durationWeeks} {t('hafta', 'нед', 'weeks')}
+        </p>
+        <p className="mt-2 text-[56px] leading-none font-extrabold tracking-tight tabular">
+          {growth.levelFrom} <span className="text-[34px] align-middle opacity-80">→</span> {growth.levelTo}
+        </p>
+        <div className="mt-5 flex gap-1.5" aria-hidden>
+          {weeks.map((_, i) => (
+            <span
+              key={i}
+              className="h-2 flex-1 rounded-full"
+              style={{ background: i <= currentWeek ? 'var(--blue)' : 'currentColor', opacity: i <= currentWeek ? 1 : 0.18 }}
+            />
+          ))}
+        </div>
+        <p className="mt-3 text-[15px] opacity-75">
+          {currentWeek + 1}-{t('hafta', 'неделя', 'week')} · {t(`reja ${progressPct}% bajarildi`, `план выполнен на ${progressPct}%`, `${progressPct}% of plan done`)}
+        </p>
+      </section>
+
+      <div className="mt-5 flex gap-2 overflow-x-auto no-scrollbar p-1.5 rounded-full bg-surface border border-line">
+        {weeks.map((_, i) => (
           <button
-            key={tab.id}
-            onClick={() => setPeriodFilter(tab.id)}
-            className={`flex-1 py-2 rounded-full text-xs font-bold transition-all ${
-              periodFilter === tab.id
-                ? 'bg-[#C6FF00] text-[#07080C] font-extrabold shadow-xs'
-                : 'text-[var(--gm-text-secondary)] hover:text-[var(--gm-text)]'
+            key={i}
+            type="button"
+            onClick={() => setSelected(i)}
+            className={`shrink-0 h-12 px-5 rounded-full text-[16px] font-bold transition-colors ${
+              i === selected ? 'bg-invert text-invert-ink' : 'text-muted'
             }`}
           >
-            {tab.label}
+            {i + 1}-{t('hafta', 'нед', 'wk')}
           </button>
         ))}
       </div>
 
-      {/* AI PLAN ARCHITECT PROMPT BENTO CARD */}
-      <div className="gm-bento-card p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--gm-text)]">
-            <Sparkles size={14} className="text-[var(--gm-accent-text)]" />
-            <span>{t('AI Reja Arxitektori', 'ИИ Архитектор Плана', 'AI Plan Architect')}</span>
-          </span>
-          {!isDefaultEmptyPlan && (
-            <span className="px-2.5 py-0.5 rounded-full gm-bento-elevated text-[10px] font-bold text-[var(--gm-accent-text)]">
-              {activeAIPlan.goalTitle}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={customGoalInput}
-            onChange={(e) => setCustomGoalInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleBuildPlan(customGoalInput);
-            }}
-            placeholder={t(
-              'Maqsadingizni yozing...',
-              'Введите вашу цель...',
-              'Enter your goal...'
-            )}
-            className="gm-input flex-1 h-10 text-xs"
-          />
-          <button
-            type="button"
-            disabled={isAiTyping}
-            onClick={() => handleBuildPlan(customGoalInput)}
-            className="h-10 px-4 rounded-2xl bg-[#C6FF00] text-[#07080C] text-xs font-extrabold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform disabled:opacity-50"
-          >
-            <Send size={12} className="stroke-[2.5]" />
-            <span>{isAiTyping ? '...' : t('Tuzish', 'Создать', 'Build')}</span>
-          </button>
-        </div>
-
-        {/* One-tap suggestion chips */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {quickSuggestions.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              onClick={() => handleBuildPlan(chip)}
-              className="px-3 py-1 rounded-full gm-bento-elevated text-[11px] font-bold text-[var(--gm-text-secondary)] hover:text-[var(--gm-text)] transition-colors"
-            >
-              + {chip}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* MILESTONE TIMELINE SECTION */}
-      <div className="gm-bento-card p-4 space-y-3.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-extrabold text-[var(--gm-text)] tracking-tight">
-            {periodFilter === 'Weekly'
-              ? t('Shu Haftalik Reja', 'План на неделю', "This Week's Plan")
-              : periodFilter === 'Monthly'
-              ? t('Shu Oylik Yo‘l Xaritasi', 'План на месяц', "This Month's Roadmap")
-              : t('Maxsus AI Reja', 'Персональный ИИ План', 'Custom AI Plan')}
+      <section className="gm-card mt-4 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-[19px] font-extrabold leading-snug">
+            {selected + 1}-{t('hafta', 'неделя', 'week')}: {week.title}
           </h2>
-          <span className="px-2.5 py-0.5 rounded-full gm-bento-elevated text-[11px] font-extrabold text-[var(--gm-accent-text)]">
-            {completedCount}/{totalCount} {t('Bajarildi', 'Готово', 'Done')}
+          <span className="flex items-center gap-1.5 text-[15px] text-muted shrink-0">
+            <Clock size={16} /> {week.hours} {t('soat', 'ч', 'h')}
           </span>
         </div>
+        <p className="mt-1 text-[14px] text-dim">{dayMonth(weekStartLabel, language)} – {dayMonth(addDays(weekStartLabel, 6), language)}</p>
+        <ol className="mt-4 space-y-3.5">
+          {week.items.map((item, i) => (
+            <li key={item} className="flex items-start gap-3.5">
+              <span className="w-8 h-8 shrink-0 rounded-full bg-blue-soft text-blue text-[15px] font-bold flex items-center justify-center">
+                {i + 1}
+              </span>
+              <span className="pt-1 text-[17px] leading-snug">{item}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
 
-        {activeAIPlan.routines.length === 0 ? (
-          <div className="p-4 rounded-2xl gm-bento-elevated text-center space-y-1.5">
-            <p className="text-xs font-bold text-[var(--gm-text)]">
-              {t('Maqsadingizni tanlang yoki "+ Qadam" bosing', 'Выберите цель выше или нажмите «+ Шаг»', 'Pick a goal chip above or tap + Step')}
-            </p>
-          </div>
-        ) : (
-          <div className="relative pl-4 space-y-2.5 before:content-[''] before:absolute before:left-[7px] before:top-4 before:bottom-4 before:w-[2px] before:bg-[var(--gm-card-border)]">
-            {activeAIPlan.routines.map((item) => (
-              <motion.div
-                key={item.id}
-                whileTap={{ scale: 0.99 }}
-                onClick={() => toggleAIRoutineComplete(item.id)}
-                className="relative p-3 rounded-2xl gm-bento-elevated flex items-center justify-between gap-2.5 cursor-pointer transition-colors"
-              >
-                {/* Timeline dot */}
-                <span
-                  className={`absolute -left-[14px] top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ring-2 ring-[var(--gm-card)] ${
-                    item.completed ? 'bg-[#C6FF00]' : 'bg-[var(--gm-text-muted)]'
-                  }`}
-                />
-
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                      item.completed
-                        ? 'bg-[#C6FF00] text-[#07080C]'
-                        : 'bg-[var(--gm-card)] text-transparent border border-[var(--gm-card-border)]'
-                    }`}
-                  >
-                    <Check size={14} className="stroke-[3]" />
-                  </div>
-
-                  <div className="min-w-0">
-                    <p
-                      className={`text-[13px] font-bold truncate ${
-                        item.completed
-                          ? 'text-[var(--gm-text-muted)] line-through'
-                          : 'text-[var(--gm-text)]'
-                      }`}
-                    >
-                      {item.title}
-                    </p>
-                    <p className="text-[11px] font-medium text-[var(--gm-text-secondary)] mt-0.5 truncate">
-                      {item.frequency} • {item.duration} • {item.time}
-                    </p>
-                  </div>
-                </div>
-
-                <div
-                  className="flex items-center gap-1 shrink-0"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    onClick={() => openModal('edit-routine', item)}
-                    aria-label="Edit milestone"
-                    className="w-7 h-7 rounded-full bg-[var(--gm-card)] flex items-center justify-center text-[var(--gm-text)] border border-[var(--gm-card-border)]"
-                  >
-                    <Edit3 size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteAIRoutineItem(item.id)}
-                    aria-label="Delete milestone"
-                    className="w-7 h-7 rounded-full bg-[#E45D65]/15 flex items-center justify-center text-[#E45D65]"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              </motion.div>
-            ))}
-
-            <button
-              onClick={() => {
-                confirmAIPlanToTasks(activeAIPlan);
-                triggerConfetti();
-                showToast(
-                  t(
-                    'AI qadamlar bugungi vazifalarga qo‘shildi! ✨',
-                    'Шаги ИИ добавлены в задачи на сегодня! ✨',
-                    'Synced AI milestones to Today’s Tasks! ✨'
-                  )
-                );
-                setCurrentScreen('home');
-              }}
-              className="w-full h-11 gm-btn-primary text-xs font-extrabold mt-1"
-            >
-              {t(
-                'Kunlik Vazifalarga O‘tkazish',
-                'Перенести в ежедневные задачи',
-                'Sync Milestones to Daily Checklist'
-              )}
-            </button>
-          </div>
-        )}
+      <p className="mt-7 mb-3 text-[15px] font-semibold text-muted">{t("Yordamchidan so'rash", 'Попросить помощника', 'Ask the assistant')}</p>
+      <div className="flex flex-wrap gap-2.5">
+        <button type="button" onClick={makeLighter} className="h-12 px-5 rounded-full bg-surface border border-line text-[16px] font-bold">
+          {t('Rejani yengillashtir', 'Облегчить план', 'Make it lighter')}
+        </button>
+        <button type="button" onClick={sendTopic} className="h-12 px-5 rounded-full bg-surface border border-line text-[16px] font-bold">
+          {t('Sherik bilan mavzu ber', 'Тема для партнёра', 'Topic for my partner')}
+        </button>
       </div>
-    </div>
+
+      <div className="mt-auto pt-10">
+        <PrimaryButton onClick={addToToday}>
+          {t("Bugungi vazifalarga qo'shish", 'Добавить в задачи на сегодня', 'Add to today’s tasks')} <ArrowRight size={22} />
+        </PrimaryButton>
+      </div>
+    </Screen>
   );
 };

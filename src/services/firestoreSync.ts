@@ -2,15 +2,20 @@ import {
   collection,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
   onSnapshot,
   query,
+  where,
   orderBy,
   limit,
+  serverTimestamp,
+  Timestamp,
   Unsubscribe,
 } from 'firebase/firestore';
-import { firestoreDb } from './firebase';
-import { GoalPost, Team, ThreadMessage } from '../types';
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { firestoreDb, firebaseApp } from './firebase';
+import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
 
 export function getGoalGroupThreadId(postId: string): string {
   return `post_group__${postId}`;
@@ -59,6 +64,8 @@ export interface LiveFirestoreUser {
   verified?: boolean;
   online?: boolean;
   updatedAt?: string;
+  growth?: GrowthProfile;
+  trust?: number;
 }
 
 /**
@@ -200,7 +207,7 @@ export function subscribeToUsers(
         users.push({
           id: uid,
           name: d.name || 'Grow Mate Member',
-          age: Number(d.age || 20),
+          age: Number(d.age || 0),
           location: d.location || 'Toshkent',
           avatar:
             d.photoUrl ||
@@ -218,6 +225,8 @@ export function subscribeToUsers(
           verified: true,
           online: true,
           updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined,
+          growth: d.growth && typeof d.growth.area === 'string' ? (d.growth as GrowthProfile) : undefined,
+          trust: typeof d.trust === 'number' ? d.trust : undefined,
         });
       });
       onUpdate(users);
@@ -343,6 +352,8 @@ export function subscribeToChatRoom(
           attachmentUrl: d.attachmentUrl,
           createdAt: d.createdAt || new Date().toISOString(),
           read: Boolean(d.read),
+          kind: d.kind === 'checkin' || d.kind === 'ai' ? d.kind : 'text',
+          checkInDate: typeof d.checkInDate === 'string' ? d.checkInDate : undefined,
         });
       });
       onUpdate(list);
@@ -382,4 +393,106 @@ export async function deleteChatMessageLive(
 ): Promise<void> {
   if (!roomId || !messageId) return;
   await deleteDoc(doc(firestoreDb, 'chat_rooms', roomId, 'messages', messageId));
+}
+
+/**
+ * Daily check-ins: `users/{uid}/checkins/{date}`. `serverCreatedAt` is set by the server
+ * clock (enforced in rules) so a check-in cannot be backdated.
+ */
+function checkInFromDoc(d: Record<string, any>): CheckIn {
+  const server = d.serverCreatedAt instanceof Timestamp ? d.serverCreatedAt.toDate().toISOString() : null;
+  return {
+    uid: d.uid,
+    date: d.date,
+    items: Array.isArray(d.items) ? d.items : [],
+    plannedCount: Number(d.plannedCount || 0),
+    proofType: d.proofType || 'none',
+    proofUrl: d.proofUrl || undefined,
+    mood: d.mood || 'good',
+    // Pending server writes have no timestamp yet; they were just created, so "now" is accurate.
+    createdAt: server || new Date().toISOString(),
+    verifiedBy: d.verifiedBy || undefined,
+    verifiedAt: d.verifiedAt || undefined,
+  };
+}
+
+export function subscribeToCheckIns(
+  uid: string,
+  sinceDate: string,
+  onUpdate: (checkIns: CheckIn[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(collection(firestoreDb, 'users', uid, 'checkins'), where('date', '>=', sinceDate));
+  return onSnapshot(
+    q,
+    (snap) => onUpdate(snap.docs.map((s) => checkInFromDoc(s.data()))),
+    (err) => onError?.(err)
+  );
+}
+
+export async function saveCheckInLive(
+  checkIn: Omit<CheckIn, 'createdAt' | 'verifiedBy' | 'verifiedAt'>,
+  isFirstToday: boolean
+): Promise<void> {
+  const clean = stripUndefined(checkIn);
+  await setDoc(
+    doc(firestoreDb, 'users', checkIn.uid, 'checkins', checkIn.date),
+    isFirstToday ? { ...clean, serverCreatedAt: serverTimestamp() } : clean,
+    { merge: true }
+  );
+}
+
+export async function verifyCheckInLive(ownerUid: string, date: string, verifierUid: string): Promise<void> {
+  await updateDoc(doc(firestoreDb, 'users', ownerUid, 'checkins', date), {
+    verifiedBy: verifierUid,
+    verifiedAt: new Date().toISOString(),
+  });
+}
+
+export async function updateGrowthProfileLive(uid: string, growth: GrowthProfile, trust: number): Promise<void> {
+  if (!uid) return;
+  await setDoc(
+    doc(firestoreDb, 'users', uid),
+    { growth: stripUndefined(growth), trust, updatedAt: new Date().toISOString() },
+    { merge: true }
+  );
+}
+
+const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+
+export async function uploadProofFile(uid: string, date: string, file: Blob, ext: string): Promise<string> {
+  if (file.size > PROOF_MAX_BYTES) {
+    throw new Error('Fayl 10 MB dan katta');
+  }
+  const path = `proofs/${uid}/${date}-${Date.now()}.${ext}`;
+  const fileRef = storageRef(getStorage(firebaseApp), path);
+  await uploadBytes(fileRef, file, { contentType: file.type || undefined });
+  return getDownloadURL(fileRef);
+}
+
+/** Challenges are created by admins (server / console); clients only read them. */
+export function subscribeToChallenges(
+  onUpdate: (challenges: Challenge[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(collection(firestoreDb, 'challenges'), orderBy('startsOn', 'asc'), limit(20));
+  return onSnapshot(
+    q,
+    (snap) =>
+      onUpdate(
+        snap.docs.map((s) => {
+          const d = s.data();
+          return {
+            id: s.id,
+            title: String(d.title || ''),
+            area: d.area,
+            startsOn: String(d.startsOn || ''),
+            durationDays: Number(d.durationDays || 0),
+            priceUzs: Number(d.priceUzs || 0),
+            participants: Number(d.participants || 0),
+          };
+        })
+      ),
+    (err) => onError?.(err)
+  );
 }
