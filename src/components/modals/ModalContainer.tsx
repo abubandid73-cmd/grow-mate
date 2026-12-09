@@ -25,9 +25,6 @@ import {
   Monitor,
   Sun,
   Moon,
-  CalendarDays,
-  FolderKanban,
-  ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { goalCategories, uzbekRegions } from '../../services/initialData';
@@ -2766,35 +2763,6 @@ export const ModalContainer: React.FC = () => {
                   </span>
                   <span className="gm-switch" aria-checked={isOffline} />
                 </button>
-              </div>
-
-              <div>
-                <span className="gm-label">{t('Bo‘limlar', 'Разделы', 'Sections')}</span>
-                <div className="gm-group">
-                  {(
-                    [
-                      { screen: 'calendar', label: t('Kalendar', 'Календарь', 'Calendar'), Icon: CalendarDays, tone: 'bg-blue-soft text-blue' },
-                      { screen: 'projects', label: t('Loyihalar', 'Проекты', 'Projects'), Icon: FolderKanban, tone: 'bg-accent-soft text-accent' },
-                      { screen: 'achievements', label: t('Yutuqlar', 'Награды', 'Badges'), Icon: Trophy, tone: 'bg-amber-soft text-amber' },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.screen}
-                      type="button"
-                      onClick={() => {
-                        closeModal();
-                        setCurrentScreen(item.screen);
-                      }}
-                      className="gm-row"
-                    >
-                      <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${item.tone}`}>
-                        <item.Icon size={19} />
-                      </span>
-                      <span className="flex-1">{item.label}</span>
-                      <ChevronRight size={20} className="text-dim" />
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {blockedUserIds.length > 0 && (

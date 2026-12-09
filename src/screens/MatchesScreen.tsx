@@ -103,12 +103,13 @@ export const MatchesScreen: React.FC = () => {
       <div className="flex items-center justify-between">
         <BackButton onClick={() => (isPartnerConnected ? navigateBack() : setCurrentScreen('home'))} />
         {!isPartnerConnected && <span className="text-[16px] font-bold text-muted tabular">3/3</span>}
-        <IconButton
-          label={t('Filtrlar', 'Фильтры', 'Filters')}
-          onClick={() => (user.isPro ? openModal('match-preferences') : setCurrentScreen('premium'))}
-        >
-          <SlidersHorizontal size={22} />
-        </IconButton>
+        {user.isPro ? (
+          <IconButton label={t('Filtrlar', 'Фильтры', 'Filters')} onClick={() => openModal('match-preferences')}>
+            <SlidersHorizontal size={22} />
+          </IconButton>
+        ) : (
+          <span className="w-14" />
+        )}
       </div>
 
       <h1 className="mt-8 text-[38px] leading-tight font-extrabold tracking-tight">

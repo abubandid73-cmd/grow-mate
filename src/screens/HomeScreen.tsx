@@ -1,8 +1,8 @@
 import React from 'react';
-import { Bell, Camera, Check, ChevronRight, Flame, ListChecks, MessageSquare, Trophy, UserPlus } from 'lucide-react';
+import { Bell, Camera, Check, Flame, ListChecks, MessageSquare, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PROOF_POINTS, weekDays } from '../services/growth';
-import { dayMonth, longDate, shortWeekdays } from '../services/format';
+import { longDate, shortWeekdays } from '../services/format';
 import { Avatar, Screen, StatTile } from '../components/ui';
 
 const Tile: React.FC<{
@@ -44,7 +44,6 @@ export const HomeScreen: React.FC = () => {
     personalStreak,
     trust,
     threadMessages,
-    challenges,
     unreadNotificationCount,
     openModal,
     setCurrentScreen,
@@ -64,7 +63,6 @@ export const HomeScreen: React.FC = () => {
 
   const partnerThread = isPartnerConnected ? threadMessages[activePartner.id] || [] : [];
   const lastPartnerMessage = [...partnerThread].reverse().find((m) => m.authorId === activePartner?.id && m.kind !== 'checkin');
-  const nextChallenge = challenges.find((c) => c.startsOn >= today) || challenges[0];
   const checkInPoints = PROOF_POINTS.audio;
 
   return (
@@ -168,34 +166,31 @@ export const HomeScreen: React.FC = () => {
         </div>
       </section>
 
-      <div className="mt-8 mb-4 flex items-center justify-between">
-        <h2 className="text-[24px] font-extrabold tracking-tight">{t('Bugun', 'Сегодня', 'Today')}</h2>
-        <button
-          type="button"
-          onClick={() => setCurrentScreen('ai')}
-          className="flex items-center gap-0.5 text-[16px] font-bold text-accent"
-        >
-          {t('AI reja', 'AI план', 'AI plan')} <ChevronRight size={18} />
-        </button>
-      </div>
+      <h2 className="mt-8 mb-4 text-[24px] font-extrabold tracking-tight">{t('Bugun', 'Сегодня', 'Today')}</h2>
 
       <div className="grid grid-cols-2 gap-3.5">
+        <div className="col-span-2">
+          <Tile onClick={() => setCurrentScreen('checkin')} icon={<Camera size={18} />} label="Check-in" accent>
+            {todayCheckIn ? (
+              <p className="text-[26px] leading-tight font-extrabold">
+                {t('Bugungi check-in yuborildi', 'Чек-ин отправлен', 'Today’s check-in sent')} ✓
+              </p>
+            ) : (
+              <div className="flex items-end justify-between gap-3">
+                <p className="text-[26px] leading-tight font-extrabold">
+                  {t('Bugun nima qildingiz?', 'Что сделали сегодня?', 'What did you do today?')}
+                </p>
+                <p className="text-[20px] font-extrabold shrink-0">+{checkInPoints}</p>
+              </div>
+            )}
+          </Tile>
+        </div>
+
         <Tile onClick={() => openModal('all-tasks')} icon={<ListChecks size={18} />} label={t('Vazifalar', 'Задачи', 'Tasks')}>
           <p className="text-[34px] leading-none font-extrabold tabular">
             {doneToday}
             <span className="text-[22px] text-muted">/{todayTasks.length}</span>
           </p>
-        </Tile>
-
-        <Tile onClick={() => setCurrentScreen('checkin')} icon={<Camera size={18} />} label="Check-in" accent>
-          {todayCheckIn ? (
-            <p className="text-[24px] leading-tight font-extrabold">{t('Yuborildi', 'Отправлен', 'Sent')} ✓</p>
-          ) : (
-            <p className="text-[34px] leading-none font-extrabold">
-              +{checkInPoints}
-              <span className="ml-1 text-[18px] font-bold">{t('ball', 'балл', 'pts')}</span>
-            </p>
-          )}
         </Tile>
 
         {isPartnerConnected ? (
@@ -204,7 +199,9 @@ export const HomeScreen: React.FC = () => {
               setActiveThreadId('');
               setCurrentScreen('chat');
             }}
-            icon={<MessageSquare size={18} />} label={partnerName}>
+            icon={<MessageSquare size={18} />}
+            label={partnerName}
+          >
             <p className="text-[17px] leading-snug font-bold line-clamp-2">
               {lastPartnerMessage?.text || t('Salom yozing', 'Напишите привет', 'Say hello')}
             </p>
@@ -214,19 +211,6 @@ export const HomeScreen: React.FC = () => {
             <p className="text-[17px] leading-snug font-bold">{t('Mos sherik topish', 'Найти партнёра', 'Find a partner')}</p>
           </Tile>
         )}
-
-        <Tile
-          onClick={() => setCurrentScreen('premium')}
-          icon={<Trophy size={18} />}
-          label={t('Marafon', 'Марафон', 'Challenge')}
-          labelClass="!text-amber"
-        >
-          <p className="text-[17px] leading-snug font-bold line-clamp-2">
-            {nextChallenge
-              ? `${nextChallenge.title}, ${dayMonth(nextChallenge.startsOn, language)}`
-              : t("Challenge'lar va Premium", 'Челленджи и Premium', 'Challenges & Premium')}
-          </p>
-        </Tile>
       </div>
     </Screen>
   );
