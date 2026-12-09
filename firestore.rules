@@ -80,7 +80,7 @@ service cloud.firestore {
           && request.resource.data.date == date
           && request.resource.data.dataUrl is string
           && request.resource.data.dataUrl.size() < 950000
-          && request.resource.data.dataUrl[0:11] in ['data:image/', 'data:audio/'];
+          && request.resource.data.dataUrl.split(',')[0].matches('data:(image|audio)/.*');
         allow delete: if isSelf(userId);
       }
     }
