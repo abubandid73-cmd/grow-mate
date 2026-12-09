@@ -1,13 +1,13 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 import { BottomNavigation } from '../navigation/BottomNavigation';
 import { BackButton } from '../ui';
 import { HomeScreen } from '../../screens/HomeScreen';
-import { DiscoverScreen } from '../../screens/DiscoverScreen';
 import { CreateGoalScreen } from '../../screens/CreateGoalScreen';
 import { AiAssistantScreen } from '../../screens/AiAssistantScreen';
-import { TeamsScreen } from '../../screens/TeamsScreen';
 import { ChatScreen } from '../../screens/ChatScreen';
 import { AnalyticsScreen } from '../../screens/AnalyticsScreen';
 import { ProfileScreen } from '../../screens/ProfileScreen';
@@ -19,13 +19,11 @@ import { ProjectsScreen } from '../../screens/ProjectsScreen';
 import { CheckInScreen } from '../../screens/CheckInScreen';
 import { PremiumScreen } from '../../screens/PremiumScreen';
 import { MatchesScreen } from '../../screens/MatchesScreen';
+import { CommunityHubScreen } from '../../screens/CommunityHubScreen';
 
 /** Older screens that don't draw their own header get a back button from the shell. */
 const LEGACY_SCREENS: Partial<Record<ScreenType, React.FC>> = {
-  discover: DiscoverScreen,
-  community: DiscoverScreen,
   create: CreateGoalScreen,
-  teams: TeamsScreen,
   achievements: AchievementsScreen,
   calendar: CalendarScreen,
   tasks: CalendarScreen,
@@ -41,10 +39,30 @@ const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
   checkin: CheckInScreen,
   premium: PremiumScreen,
   matches: MatchesScreen,
+  discover: CommunityHubScreen,
+  teams: CommunityHubScreen,
+  community: CommunityHubScreen,
 };
 
 export const DeviceWrapper: React.FC = () => {
   const { isAuthenticated, needsGoalSetup, currentScreen, navigateBack } = useApp();
+
+  // Android hardware back: close the open sheet, else go back a screen, else leave the app.
+  const { activeModal, closeModal } = useApp();
+  const backState = useRef({ activeModal, currentScreen, navigateBack, closeModal });
+  backState.current = { activeModal, currentScreen, navigateBack, closeModal };
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const sub = CapApp.addListener('backButton', () => {
+      const s = backState.current;
+      if (s.activeModal) s.closeModal();
+      else if (s.currentScreen !== 'home') s.navigateBack();
+      else CapApp.minimizeApp();
+    });
+    return () => {
+      sub.then((h) => h.remove());
+    };
+  }, []);
 
   let content: React.ReactNode;
   if (!isAuthenticated) {
@@ -69,7 +87,7 @@ export const DeviceWrapper: React.FC = () => {
   return (
     <div className="h-[100dvh] w-full bg-bg text-ink flex justify-center overflow-hidden">
       <div className="relative w-full max-w-[480px] h-full flex flex-col overflow-hidden">
-        <main key={currentScreen} className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+        <main key={['discover', 'teams', 'community'].includes(currentScreen) ? 'community' : currentScreen} className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
           {content}
         </main>
         <BottomNavigation />

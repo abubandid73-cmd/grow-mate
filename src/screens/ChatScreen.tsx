@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { CheckIn, ThreadMessage } from '../types';
 import { checkInMinutes, PROOF_POINTS, toDateKey, weekDays } from '../services/growth';
 import { relativeDay } from '../services/format';
-import { getGoalGroupThreadId } from '../services/firestoreSync';
+import { getGoalGroupThreadId, resolveProofUrl } from '../services/firestoreSync';
 import { Avatar, PrimaryButton, Screen } from '../components/ui';
 
 const isGroupThread = (id: string) => id.startsWith('post_group__') || id.startsWith('team-');
@@ -17,11 +17,24 @@ const CheckInCard: React.FC<{
 }> = ({ checkIn, fallbackText, mine, onVerify }) => {
   const { t } = useApp();
   const [verifying, setVerifying] = useState(false);
+  const [proofSrc, setProofSrc] = useState('');
+  useEffect(() => {
+    let alive = true;
+    setProofSrc('');
+    if (checkIn?.proofUrl) {
+      resolveProofUrl(checkIn.proofUrl)
+        .then((src) => alive && setProofSrc(src))
+        .catch(() => {});
+    }
+    return () => {
+      alive = false;
+    };
+  }, [checkIn?.proofUrl]);
   if (!checkIn) {
     return <div className="gm-card px-5 py-4 text-[16px]">{fallbackText}</div>;
   }
   const headline = checkIn.items[0]?.skill || checkIn.items[0]?.title || 'Check-in';
-  const isImage = checkIn.proofUrl && (checkIn.proofType === 'photo' || checkIn.proofType === 'screen');
+  const isImage = proofSrc && (checkIn.proofType === 'photo' || checkIn.proofType === 'screen');
 
   return (
     <div className="gm-card gm-card-accent p-4 w-full">
@@ -33,14 +46,15 @@ const CheckInCard: React.FC<{
       </div>
 
       {isImage ? (
-        <a href={checkIn.proofUrl} target="_blank" rel="noreferrer" className="mt-3 block">
-          <img src={checkIn.proofUrl} alt="" className="w-full h-40 object-cover rounded-[18px]" />
-        </a>
-      ) : checkIn.proofType === 'audio' && checkIn.proofUrl ? (
-        <audio src={checkIn.proofUrl} controls className="mt-3 w-full" />
+        <img src={proofSrc} alt="" className="mt-3 w-full max-h-72 object-cover rounded-[18px]" />
+      ) : checkIn.proofType === 'audio' && proofSrc ? (
+        <audio src={proofSrc} controls className="mt-3 w-full" />
       ) : (
         <div className="mt-3 rounded-[18px] p-4 bg-surface-2 flex items-center gap-2 text-[15px] text-muted">
-          <ImageIcon size={18} /> {t('isbotsiz', 'без доказательства', 'no proof')}
+          <ImageIcon size={18} />{' '}
+          {checkIn.proofUrl && checkIn.proofType !== 'none'
+            ? t('isbot yuklanmoqda…', 'загрузка…', 'loading proof…')
+            : t('isbotsiz', 'без доказательства', 'no proof')}
         </div>
       )}
 

@@ -5,7 +5,8 @@ import { CheckInItem, Mood, ProofType } from '../types';
 import { PROOF_POINTS, skillForTitle } from '../services/growth';
 import { IconButton, PrimaryButton, Screen } from '../components/ui';
 
-const AUDIO_LIMIT_S = 120;
+// Proofs are stored in Firestore (1 MiB per doc), so audio stays short and low-bitrate.
+const AUDIO_LIMIT_S = 60;
 
 function parseMinutes(duration?: string): number {
   const n = parseInt(duration || '', 10);
@@ -83,7 +84,7 @@ export const CheckInScreen: React.FC = () => {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
       const chunks: BlobPart[] = [];
       recorder.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
       recorder.onstop = () => {
@@ -278,7 +279,7 @@ export const CheckInScreen: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <Upload size={20} /> {t('Ovoz yozish (2 daqiqa)', 'Записать голос (2 мин)', 'Record voice (2 min)')}
+                  <Upload size={20} /> {t('Ovoz yozish (1 daqiqa)', 'Записать голос (1 мин)', 'Record voice (1 min)')}
                 </>
               )}
             </button>

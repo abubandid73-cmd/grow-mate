@@ -22,6 +22,12 @@ import {
   LogOut,
   KeyRound,
   HelpCircle,
+  Monitor,
+  Sun,
+  Moon,
+  CalendarDays,
+  FolderKanban,
+  ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { goalCategories, uzbekRegions } from '../../services/initialData';
@@ -327,14 +333,14 @@ export const ModalContainer: React.FC = () => {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: '100%', opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className="relative w-full max-w-md bg-surface border-t sm:border border-line rounded-t-[30px] sm:rounded-[30px] p-5 shadow-2xl max-h-[88vh] overflow-y-auto no-scrollbar"
+          className="relative w-full max-w-md bg-surface border-t sm:border border-line rounded-t-[32px] sm:rounded-[32px] px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar"
         >
-          {/* iOS Grabber Pill */}
-          <div className="w-10 h-1.5 bg-surface-2 rounded-full mx-auto -mt-1 mb-3 shrink-0" />
+          {/* Grabber */}
+          <div className="w-11 h-1.5 bg-surface-3 rounded-full mx-auto mb-4 shrink-0" />
 
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-line">
-            <h2 className="text-[16px] font-bold text-ink tracking-tight">
+          <div className="flex items-center justify-between gap-3 pb-2">
+            <h2 className="text-[22px] font-extrabold text-ink tracking-tight leading-tight">
               {activeModal === 'goal-post-detail' && t('Maqsad tafsilotlari', 'Детали цели', 'Goal Details')}
               {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
               {activeModal === 'partner-profile' && t('Hamroh Profili', 'Профиль партнера', 'Partner Profile')}
@@ -372,9 +378,9 @@ export const ModalContainer: React.FC = () => {
             <button
               onClick={closeModal}
               aria-label="Yopish"
-              className="w-8 h-8 rounded-full bg-surface-2 border border-line flex items-center justify-center text-muted hover:text-ink"
+              className="w-11 h-11 shrink-0 rounded-full bg-surface-2 flex items-center justify-center text-muted hover:text-ink active:scale-95 transition-transform"
             >
-              <X size={16} />
+              <X size={20} />
             </button>
           </div>
 
@@ -1106,52 +1112,71 @@ export const ModalContainer: React.FC = () => {
 
           {/* 5. CREATE TEAM & EDIT TEAM MODAL */}
           {(activeModal === 'create-team' || activeModal === 'edit-team') && (
-            <div className="py-3.5 space-y-3">
+            <div className="pt-2 pb-1 space-y-5">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
-                  Jamoa nomi
+                <label className="gm-label" htmlFor="team-name">
+                  {t('Klub nomi', 'Название клуба', 'Club name')}
                 </label>
                 <input
+                  id="team-name"
                   type="text"
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
-                  placeholder="Masalan: IELTS 8.0 Morning Guild"
+                  placeholder={t('Masalan: IELTS 8.0 tonggi klub', 'Например: IELTS 8.0 утренний клуб', 'e.g. IELTS 8.0 Morning Club')}
                   className="w-full gm-input"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
-                  Jamoa maqsadi
+                <label className="gm-label" htmlFor="team-goal">
+                  {t('Umumiy maqsad', 'Общая цель', 'Shared goal')}
                 </label>
                 <input
+                  id="team-goal"
                   type="text"
                   value={teamGoal}
                   onChange={(e) => setTeamGoal(e.target.value)}
-                  placeholder="Masalan: 60 kunda Speaking va Writing 7.5+"
+                  placeholder={t('Masalan: 60 kunda Speaking 7.5+', 'Например: Speaking 7.5+ за 60 дней', 'e.g. Speaking 7.5+ in 60 days')}
                   className="w-full gm-input"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <select
-                  value={teamCategory}
-                  onChange={(e) => setTeamCategory(e.target.value)}
-                  className="w-full gm-input"
-                >
-                  {goalCategories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.emoji} {c.label.uz}
-                    </option>
+              <div>
+                <span className="gm-label">{t('Yo‘nalish', 'Направление', 'Category')}</span>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    ...goalCategories.map((c) => ({ id: c.id, label: `${c.emoji} ${c.label[language as "uz" | "ru" | "en"] || c.label.uz}` })),
+                    ...customCategories.map((c) => ({ id: c, label: `🏷️ ${c}` })),
+                    { id: 'other', label: t('＋ Boshqa', '＋ Другое', '＋ Other') },
+                  ].map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={teamCategory === c.id}
+                      onClick={() => setTeamCategory(c.id)}
+                      className="gm-choice h-11 px-4"
+                    >
+                      {c.label}
+                    </button>
                   ))}
-                  {customCategories.map((cCat) => (
-                    <option key={cCat} value={cCat}>
-                      🏷️ {cCat}
-                    </option>
-                  ))}
-                  <option value="other">✨ Boshqa (o'zim yozaman)</option>
-                </select>
+                </div>
+                {teamCategory === 'other' && (
+                  <input
+                    type="text"
+                    value={customTeamCategory}
+                    onChange={(e) => setCustomTeamCategory(e.target.value)}
+                    placeholder={t('Yo‘nalish nomini yozing', 'Введите направление', 'Type a category')}
+                    className="w-full gm-input mt-3"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label className="gm-label" htmlFor="team-location">
+                  {t('Hudud', 'Регион', 'Location')}
+                </label>
                 <select
+                  id="team-location"
                   value={teamLocation}
                   onChange={(e) => setTeamLocation(e.target.value)}
                   className="w-full gm-input"
@@ -1163,52 +1188,49 @@ export const ModalContainer: React.FC = () => {
                   ))}
                   {customLocations.map((cLoc) => (
                     <option key={cLoc} value={cLoc}>
-                      📍 {cLoc}
+                      {cLoc}
                     </option>
                   ))}
-                  <option value="other">📍 Boshqa hudud...</option>
+                  <option value="other">{t('Boshqa hudud…', 'Другой регион…', 'Other location…')}</option>
                 </select>
+                {teamLocation === 'other' && (
+                  <input
+                    type="text"
+                    value={customTeamLocation}
+                    onChange={(e) => setCustomTeamLocation(e.target.value)}
+                    placeholder={t('Masalan: Andijon yoki Onlayn', 'Например: Андижан или Онлайн', 'e.g. Andijan or Online')}
+                    className="w-full gm-input mt-3"
+                  />
+                )}
               </div>
 
-              {teamCategory === 'other' && (
+              <div className="p-4 rounded-[20px] bg-surface-2">
+                <div className="flex items-center justify-between mb-4">
+                  <label className="text-[15px] font-bold text-ink" htmlFor="team-capacity">
+                    {t('A’zolar soni', 'Участников', 'Members')}
+                  </label>
+                  <span className="text-[22px] font-extrabold text-ink tabular">
+                    {teamCapacity}
+                    <span className="text-[14px] font-bold text-muted"> / 25</span>
+                  </span>
+                </div>
                 <input
-                  type="text"
-                  value={customTeamCategory}
-                  onChange={(e) => setCustomTeamCategory(e.target.value)}
-                  placeholder="Jamoa kategoriyasini yozing..."
-                  className="w-full gm-input"
-                />
-              )}
-
-              {teamLocation === 'other' && (
-                <input
-                  type="text"
-                  value={customTeamLocation}
-                  onChange={(e) => setCustomTeamLocation(e.target.value)}
-                  placeholder="Hudud nomini yozing (masalan: Andijon, Online...)"
-                  className="w-full gm-input"
-                />
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-ink mb-1">
-                  Maksimal a'zolar soni: {teamCapacity} kishi
-                </label>
-                <input
+                  id="team-capacity"
                   type="range"
                   min={3}
                   max={25}
                   value={teamCapacity}
                   onChange={(e) => setTeamCapacity(Number(e.target.value))}
-                  className="w-full accent-accent"
+                  className="gm-range"
+                  style={{ ['--fill' as any]: `${((teamCapacity - 3) / 22) * 100}%` }}
                 />
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 pt-1">
                 <button
                   onClick={() => {
                     if (!teamName.trim()) {
-                      showToast('Jamoa nomini kiriting');
+                      showToast(t('Klub nomini kiriting', 'Введите название клуба', 'Enter a club name'));
                       return;
                     }
                     if (teamCategory === 'other' && customTeamCategory.trim()) {
@@ -1246,17 +1268,21 @@ export const ModalContainer: React.FC = () => {
                     setTeamName('');
                     setTeamGoal('');
                   }}
-                  className="flex-1 h-12 rounded-2xl gm-btn-primary text-xs font-bold"
+                  disabled={!teamName.trim()}
+                  className="flex-1 gm-sheet-btn gm-btn-primary"
                 >
-                  {activeModal === 'edit-team' ? 'Saqlash' : 'Jamoani yaratish'}
+                  {activeModal === 'edit-team'
+                    ? t('Saqlash', 'Сохранить', 'Save')
+                    : t('Klub yaratish', 'Создать клуб', 'Create club')}
                 </button>
 
                 {activeModal === 'edit-team' && modalPayload && (
                   <button
                     onClick={() => deleteTeam(modalPayload.id)}
-                    className="px-4 h-12 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
+                    aria-label={t("O'chirish", 'Удалить', 'Delete')}
+                    className="w-[58px] h-[58px] shrink-0 rounded-full bg-coral-soft text-coral flex items-center justify-center"
                   >
-                    O'chirish
+                    <Trash2 size={20} />
                   </button>
                 )}
               </div>
@@ -2449,13 +2475,29 @@ export const ModalContainer: React.FC = () => {
 
           {/* 9. EDIT PROFILE MODAL */}
           {activeModal === 'edit-profile' && (
-            <div className="py-3 space-y-3">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="col-span-2">
-                  <label className="text-xs font-bold text-muted block mb-1">
-                    Ism familiya
+            <div className="pt-2 pb-1 space-y-5">
+              <div className="flex items-center gap-4 p-4 rounded-[20px] bg-surface-2">
+                <div
+                  className="w-16 h-16 shrink-0 rounded-full flex items-center justify-center text-[26px] font-extrabold text-[#06140e]"
+                  style={{ background: 'var(--accent-grad)' }}
+                >
+                  {(editName.trim()[0] || user.name[0] || '?').toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[18px] font-extrabold text-ink truncate">{editName || user.name}</p>
+                  <p className="text-[15px] font-semibold text-muted truncate">
+                    @{(editUsername || user.username || '').replace(/^@/, '')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[1fr_96px] gap-3">
+                <div>
+                  <label className="gm-label" htmlFor="ep-name">
+                    {t('Ism familiya', 'Имя и фамилия', 'Full name')}
                   </label>
                   <input
+                    id="ep-name"
                     type="text"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
@@ -2463,36 +2505,42 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-muted block mb-1">
-                    Yosh
+                  <label className="gm-label" htmlFor="ep-age">
+                    {t('Yosh', 'Возраст', 'Age')}
                   </label>
                   <input
+                    id="ep-age"
                     type="number"
+                    inputMode="numeric"
                     value={editAge}
                     onChange={(e) => setEditAge(e.target.value)}
-                    className="w-full gm-input"
+                    className="w-full gm-input text-center"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted block mb-1">
-                  Username
-                </label>
-                <input
-                  type="text"
-                  value={editUsername}
-                  onChange={(e) => setEditUsername(e.target.value)}
-                  className="w-full gm-input"
-                />
+                <label className="gm-label" htmlFor="ep-username">Username</label>
+                <div className="relative">
+                  <span className="absolute left-[18px] top-1/2 -translate-y-1/2 text-[16px] font-bold text-dim">@</span>
+                  <input
+                    id="ep-username"
+                    type="text"
+                    autoCapitalize="none"
+                    value={editUsername.replace(/^@/, '')}
+                    onChange={(e) => setEditUsername('@' + e.target.value.replace(/^@+/, ''))}
+                    className="w-full gm-input !pl-9"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-muted block mb-1">
-                    Hudud
+                  <label className="gm-label" htmlFor="ep-location">
+                    {t('Hudud', 'Регион', 'Location')}
                   </label>
                   <input
+                    id="ep-location"
                     type="text"
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
@@ -2500,10 +2548,11 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-muted block mb-1">
-                    Kunlik vaqt
+                  <label className="gm-label" htmlFor="ep-time">
+                    {t('Kunlik vaqt', 'Время в день', 'Daily time')}
                   </label>
                   <input
+                    id="ep-time"
                     type="text"
                     value={editAvailability}
                     onChange={(e) => setEditAvailability(e.target.value)}
@@ -2513,13 +2562,16 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-xs font-bold text-muted block mb-1">Bio</label>
+                <label className="gm-label" htmlFor="ep-bio">Bio</label>
                 <textarea
+                  id="ep-bio"
                   value={editBio}
-                  onChange={(e) => setEditBio(e.target.value)}
+                  onChange={(e) => setEditBio(e.target.value.slice(0, 160))}
                   rows={3}
-                  className="w-full rounded-2xl border border-line p-3 text-xs text-ink resize-none"
+                  placeholder={t('O‘zingiz va maqsadingiz haqida qisqacha', 'Коротко о себе и своей цели', 'A line about you and your goal')}
+                  className="w-full gm-input"
                 />
+                <p className="mt-1.5 text-right text-[13px] font-semibold text-dim tabular">{editBio.length}/160</p>
               </div>
 
               <button
@@ -2534,9 +2586,9 @@ export const ModalContainer: React.FC = () => {
                   });
                   closeModal();
                 }}
-                className="w-full h-12 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="gm-sheet-btn gm-btn-primary"
               >
-                O'zgarishlarni saqlash
+                {t('Saqlash', 'Сохранить', 'Save')}
               </button>
             </div>
           )}
@@ -2647,29 +2699,23 @@ export const ModalContainer: React.FC = () => {
 
           {/* 10. SETTINGS MODAL (Language, Offline & Quick Links — No Dark/Light Mode) */}
           {activeModal === 'settings' && (
-            <div className="py-3.5 space-y-4">
-              {/* 3-Language Switcher (O'zbek | Русский | English) */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-bold text-ink block">
-                  {t('Ilova tili', 'Язык приложения', 'App Language')}
-                </span>
+            <div className="pt-2 pb-1 space-y-6">
+              <div>
+                <span className="gm-label">{t('Ilova tili', 'Язык приложения', 'App language')}</span>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'uz', label: "🇺🇿 O'zbek" },
-                      { id: 'ru', label: '🇷🇺 Русский' },
-                      { id: 'en', label: '🇬🇧 English' },
+                      { id: 'uz', label: "O'zbek" },
+                      { id: 'ru', label: 'Русский' },
+                      { id: 'en', label: 'English' },
                     ] as const
                   ).map((langItem) => (
                     <button
                       key={langItem.id}
                       type="button"
+                      aria-pressed={language === langItem.id}
                       onClick={() => setLanguage(langItem.id)}
-                      className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
-                        language === langItem.id
-                          ? 'bg-invert border-invert text-white'
-                          : 'bg-surface-2 border-line text-muted'
-                      }`}
+                      className="gm-choice"
                     >
                       {langItem.label}
                     </button>
@@ -2677,115 +2723,107 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <span className="text-xs font-bold text-ink block">
-                  {t('Mavzu', 'Тема', 'Appearance')}
-                </span>
+              <div>
+                <span className="gm-label">{t('Mavzu', 'Тема', 'Appearance')}</span>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'system', label: t('Tizim', 'Системная', 'System') },
-                      { id: 'light', label: t("Yorug'", 'Светлая', 'Light') },
-                      { id: 'dark', label: t("Qorong'i", 'Тёмная', 'Dark') },
+                      { id: 'system', label: t('Tizim', 'Системная', 'System'), Icon: Monitor },
+                      { id: 'light', label: t("Yorug'", 'Светлая', 'Light'), Icon: Sun },
+                      { id: 'dark', label: t("Qorong'i", 'Тёмная', 'Dark'), Icon: Moon },
                     ] as const
                   ).map((opt) => (
                     <button
                       key={opt.id}
                       type="button"
+                      aria-pressed={themePreference === opt.id}
                       onClick={() => setThemePreference(opt.id)}
-                      className={`py-2.5 rounded-xl text-xs font-bold border transition-all ${
-                        themePreference === opt.id
-                          ? 'bg-invert border-transparent text-invert-ink'
-                          : 'bg-surface-2 border-line text-muted'
-                      }`}
+                      className="gm-choice !h-[76px] flex flex-col items-center justify-center gap-1.5"
                     >
-                      {opt.label}
+                      <opt.Icon size={22} />
+                      <span>{opt.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Offline Mode Toggle */}
-              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <WifiOff size={16} className="text-amber" />
-                  <p className="text-xs font-bold text-ink">
-                    {t('Oflayn rejim', 'Офлайн-режим', 'Offline mode')}
-                  </p>
-                </div>
+              <div className="gm-group">
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isOffline}
                   onClick={() => setIsOffline(!isOffline)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    isOffline
-                      ? 'bg-amber text-white'
-                      : 'bg-surface border border-line text-muted'
-                  }`}
+                  className="gm-row"
                 >
-                  {isOffline ? 'ON' : 'OFF'}
+                  <span className="w-10 h-10 rounded-full bg-amber-soft text-amber flex items-center justify-center shrink-0">
+                    <WifiOff size={19} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block">{t('Oflayn rejim', 'Офлайн-режим', 'Offline mode')}</span>
+                    <span className="block text-[13px] font-semibold text-muted">
+                      {t('Internetsiz ishlash', 'Работа без интернета', 'Work without internet')}
+                    </span>
+                  </span>
+                  <span className="gm-switch" aria-checked={isOffline} />
                 </button>
               </div>
 
-              {/* Blocked Users Management */}
+              <div>
+                <span className="gm-label">{t('Bo‘limlar', 'Разделы', 'Sections')}</span>
+                <div className="gm-group">
+                  {(
+                    [
+                      { screen: 'calendar', label: t('Kalendar', 'Календарь', 'Calendar'), Icon: CalendarDays, tone: 'bg-blue-soft text-blue' },
+                      { screen: 'projects', label: t('Loyihalar', 'Проекты', 'Projects'), Icon: FolderKanban, tone: 'bg-accent-soft text-accent' },
+                      { screen: 'achievements', label: t('Yutuqlar', 'Награды', 'Badges'), Icon: Trophy, tone: 'bg-amber-soft text-amber' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.screen}
+                      type="button"
+                      onClick={() => {
+                        closeModal();
+                        setCurrentScreen(item.screen);
+                      }}
+                      className="gm-row"
+                    >
+                      <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${item.tone}`}>
+                        <item.Icon size={19} />
+                      </span>
+                      <span className="flex-1">{item.label}</span>
+                      <ChevronRight size={20} className="text-dim" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {blockedUserIds.length > 0 && (
-                <div className="p-3 rounded-2xl bg-surface-2 border border-line space-y-1.5">
-                  <span className="text-xs font-bold text-ink block">
+                <div>
+                  <span className="gm-label">
                     {t('Bloklanganlar', 'Заблокированные', 'Blocked')} ({blockedUserIds.length})
                   </span>
-                  {blockedUserIds.map((bid) => {
-                    const bp = people.find((p) => p.id === bid);
-                    return (
-                      <div key={bid} className="flex items-center justify-between text-xs">
-                        <span>{bp?.name || bid}</span>
-                        <button
-                          onClick={() => unblockUser(bid)}
-                          className="text-accent font-bold"
-                        >
-                          {t('Ochish', 'Разблокировать', 'Unblock')}
-                        </button>
-                      </div>
-                    );
-                  })}
+                  <div className="gm-group">
+                    {blockedUserIds.map((bid) => {
+                      const bp = people.find((p) => p.id === bid);
+                      return (
+                        <div key={bid} className="gm-row">
+                          <span className="flex-1 truncate">{bp?.name || bid}</span>
+                          <button onClick={() => unblockUser(bid)} className="text-[15px] text-accent font-bold">
+                            {t('Ochish', 'Разблокировать', 'Unblock')}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
-              {/* Quick Screen Buttons */}
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  onClick={() => {
-                    closeModal();
-                    setCurrentScreen('calendar');
-                  }}
-                  className="p-2.5 rounded-xl bg-surface-2 border border-line text-ink text-[11px] font-bold"
-                >
-                  📅 {t('Kalendar', 'Календарь', 'Calendar')}
-                </button>
-                <button
-                  onClick={() => {
-                    closeModal();
-                    setCurrentScreen('projects');
-                  }}
-                  className="p-2.5 rounded-xl bg-surface-2 border border-line text-ink text-[11px] font-bold"
-                >
-                  📁 {t('Loyihalar', 'Проекты', 'Projects')}
-                </button>
-                <button
-                  onClick={() => {
-                    closeModal();
-                    setCurrentScreen('achievements');
-                  }}
-                  className="p-2.5 rounded-xl bg-surface-2 border border-line text-ink text-[11px] font-bold"
-                >
-                  🏆 {t('Yutuqlar', 'Награды', 'Badges')}
-                </button>
-              </div>
-
-              {/* Delete Account Only (No Logout in Settings) */}
               <button
                 onClick={deleteAccount}
-                className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center justify-center gap-1.5"
+                className="w-full h-14 rounded-full text-coral text-[15px] font-bold flex items-center justify-center gap-2 active:bg-coral-soft transition-colors"
               >
-                <Trash2 size={14} />
-                <span>{t("Hisobni o'chirish", 'Удалить аккаунт', 'Delete Account')}</span>
+                <Trash2 size={18} />
+                <span>{t("Hisobni o'chirish", 'Удалить аккаунт', 'Delete account')}</span>
               </button>
             </div>
           )}

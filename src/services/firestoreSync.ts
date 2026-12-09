@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   setDoc,
+  getDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
@@ -13,8 +14,7 @@ import {
   Timestamp,
   Unsubscribe,
 } from 'firebase/firestore';
-import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { firestoreDb, firebaseApp } from './firebase';
+import { firestoreDb } from './firebase';
 import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
 
 export function getGoalGroupThreadId(postId: string): string {
@@ -458,16 +458,89 @@ export async function updateGrowthProfileLive(uid: string, growth: GrowthProfile
   );
 }
 
-const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * Check-in proofs live in Firestore (`users/{uid}/proofs/{date}`) as a data URL, so the app
+ * needs no Cloud Storage bucket. A Firestore doc holds at most 1 MiB, so images are shrunk
+ * on the device and audio is recorded short and at a low bitrate.
+ */
+const PROOF_MAX_DATAURL = 900 * 1024;
+export const PROOF_REF_PREFIX = 'fsproof:';
 
-export async function uploadProofFile(uid: string, date: string, file: Blob, ext: string): Promise<string> {
-  if (file.size > PROOF_MAX_BYTES) {
-    throw new Error('Fayl 10 MB dan katta');
+const failedProof = () =>
+  new Error("Isbot faylini yuklab bo'lmadi. Keyinroq urinib ko'ring yoki isbotsiz yuboring.");
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function compressImage(file: Blob): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    for (const [maxSide, quality] of [
+      [1280, 0.72],
+      [1024, 0.6],
+      [800, 0.5],
+      [640, 0.45],
+    ] as const) {
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const url = canvas.toDataURL('image/jpeg', quality);
+      if (url.length <= PROOF_MAX_DATAURL) return url;
+    }
+  } finally {
+    bitmap.close();
   }
-  const path = `proofs/${uid}/${date}-${Date.now()}.${ext}`;
-  const fileRef = storageRef(getStorage(firebaseApp), path);
-  await uploadBytes(fileRef, file, { contentType: file.type || undefined });
-  return getDownloadURL(fileRef);
+  throw new Error('Rasm juda katta, boshqasini tanlang');
+}
+
+export async function uploadProofFile(uid: string, date: string, file: Blob, _ext: string): Promise<string> {
+  const dataUrl = file.type.startsWith('image/') ? await compressImage(file) : await blobToDataUrl(file);
+  if (dataUrl.length > PROOF_MAX_DATAURL) {
+    throw new Error('Audio juda uzun, 60 soniyagacha yozing');
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      setDoc(doc(firestoreDb, 'users', uid, 'proofs', date), {
+        uid,
+        date,
+        dataUrl,
+        createdAt: new Date().toISOString(),
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(failedProof()), 30_000);
+      }),
+    ]);
+  } catch (err) {
+    console.error('[proof upload]', err);
+    throw failedProof();
+  } finally {
+    clearTimeout(timer);
+  }
+  return `${PROOF_REF_PREFIX}${uid}/${date}`;
+}
+
+const proofCache = new Map<string, Promise<string>>();
+
+/** Turns a check-in's proofUrl into something an <img>/<audio> can play. */
+export function resolveProofUrl(proofUrl: string): Promise<string> {
+  if (!proofUrl.startsWith(PROOF_REF_PREFIX)) return Promise.resolve(proofUrl);
+  let p = proofCache.get(proofUrl);
+  if (!p) {
+    const [uid, date] = proofUrl.slice(PROOF_REF_PREFIX.length).split('/');
+    p = getDoc(doc(firestoreDb, 'users', uid, 'proofs', date)).then((snap) => String(snap.data()?.dataUrl || ''));
+    p.catch(() => proofCache.delete(proofUrl));
+    proofCache.set(proofUrl, p);
+  }
+  return p;
 }
 
 /** Challenges are created by admins (server / console); clients only read them. */

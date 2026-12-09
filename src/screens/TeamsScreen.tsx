@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Search, Users, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
-export const TeamsScreen: React.FC = () => {
+export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const {
     teams,
     joinedTeamIds,
@@ -33,9 +33,11 @@ export const TeamsScreen: React.FC = () => {
 
   return (
     <div className="pb-4 pt-2 px-5 space-y-3.5 max-w-md mx-auto">
-      <h1 className="text-[24px] font-extrabold text-[var(--ink)] tracking-tight leading-tight">
-        {t('Guruhlar va klublar', 'Группы и клубы', 'Groups & clubs')}
-      </h1>
+      {!embedded && (
+        <h1 className="text-[24px] font-extrabold text-[var(--ink)] tracking-tight leading-tight">
+          {t('Guruhlar va klublar', 'Группы и клубы', 'Groups & clubs')}
+        </h1>
+      )}
 
       {/* Search + + New CTA */}
       <div className="flex items-center gap-2">

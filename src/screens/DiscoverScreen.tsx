@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
   Bookmark,
-  ChevronRight,
   MoreHorizontal,
   Monitor,
   MapPin,
@@ -10,8 +9,6 @@ import {
   Users,
   Plus,
   Search,
-  LayoutGrid,
-  ChevronDown,
   Target,
   MessageSquare,
   Check,
@@ -67,7 +64,6 @@ export const DiscoverScreen: React.FC = () => {
   const [formatFilter, setFormatFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [showSearch, setShowSearch] = useState<boolean>(false);
 
   const categoryPills = useMemo(() => {
     const base = [
@@ -195,65 +191,51 @@ export const DiscoverScreen: React.FC = () => {
     setSearchQuery('');
   };
 
+  const categoryLabel = (id: string) => categoryPills.find((c) => c.id === id)?.label || id;
+
   return (
-    <div className="pb-4 pt-1 px-5 space-y-3.5 max-w-md mx-auto">
-      {/* 1. SEARCH BAR (When toggled or active) */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 h-10 rounded-full bg-surface border border-line px-3.5 flex items-center gap-2 shadow-2xs">
-          <Search size={15} className="text-muted shrink-0" />
+    <div className="pb-4 pt-1 px-5 space-y-4 max-w-md mx-auto">
+      {/* Search + new post */}
+      <div className="flex items-center gap-2.5">
+        <label className="flex-1 h-12 rounded-full bg-surface border border-line px-4 flex items-center gap-2.5">
+          <Search size={18} className="text-dim shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t(
-              "Maqsad yoki hudud bo'yicha qidirish...",
-              'Поиск по целям или региону...',
-              'Search goals or region...'
-            )}
-            className="w-full bg-transparent text-xs font-medium text-ink placeholder:text-muted focus:outline-none"
+            placeholder={t('Maqsad yoki hudud…', 'Цель или регион…', 'Goal or region…')}
+            className="w-full bg-transparent text-[16px] font-semibold text-ink placeholder:text-dim focus:outline-none"
           />
-        </div>
+        </label>
 
         <button
           type="button"
           onClick={() => setCurrentScreen('create')}
-          className="h-10 px-3.5 rounded-full bg-invert text-invert-ink text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-xs active:scale-95 transition-transform"
+          className="h-12 px-5 rounded-full gm-pill-accent text-[15px] font-extrabold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform"
         >
-          <Plus size={15} className="stroke-[2.5]" />
+          <Plus size={18} strokeWidth={2.6} />
           <span>{t("E'lon", 'Создать', 'Post')}</span>
         </button>
       </div>
 
-      {/* 2. HORIZONTAL CATEGORY PILLS ROW */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-          {categoryPills.map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
-                  isActive
-                    ? 'bg-invert text-invert-ink shadow-xs'
-                    : 'gm-bento-card text-[var(--ink)]'
-                }`}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowSearch(!showSearch)}
-          aria-label="Filter options"
-          className="w-9 h-9 rounded-full bg-surface border border-line flex items-center justify-center text-ink shrink-0 shadow-2xs"
-        >
-          <LayoutGrid size={15} />
-        </button>
+      {/* Category pills */}
+      <div className="-mx-5 px-5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {categoryPills.map((cat) => {
+          const isActive = selectedCategory === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              aria-pressed={isActive}
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`h-10 px-4 rounded-full text-[14px] font-bold whitespace-nowrap transition-colors shrink-0 border ${
+                isActive ? 'bg-invert text-invert-ink border-transparent' : 'bg-surface text-muted border-line'
+              }`}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* INCOMING JOIN REQUESTS BANNER (For Goal Post Authors) */}
@@ -325,81 +307,70 @@ export const DiscoverScreen: React.FC = () => {
         </div>
       )}
 
-      {/* 3. "Top goals" HEADER & 3 COMPACT INLINE FILTER DROPDOWNS (Region v | Format v | Date v) */}
-      <div className="pt-1 flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-[20px] font-extrabold text-ink tracking-tight leading-tight">
-            {t('Top maqsadlar', 'Топ целей', 'Top goals')}
+      {/* Results header + filters */}
+      <div className="pt-1 space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-[22px] font-extrabold text-ink tracking-tight">
+            {t("E'lonlar", 'Объявления', 'Goal posts')}{' '}
+            <span className="text-muted tabular">{filteredPosts.length}</span>
           </h2>
-          <p className="text-xs font-medium text-muted mt-0.5">
-            {activeCategoryLabel} ({filteredPosts.length}) •{' '}
-            {t(
-              `${usedSlots}/${maxSlots} faol joy band`,
-              `${usedSlots} из ${maxSlots} слотов занято`,
-              `${usedSlots} of ${maxSlots} partner slots used`
-            )}
-          </p>
+          <span className="text-[13px] font-semibold text-muted tabular">
+            {t(`${usedSlots}/${maxSlots} joy band`, `${usedSlots}/${maxSlots} слотов`, `${usedSlots}/${maxSlots} slots`)}
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 pt-1 flex-wrap justify-end">
-          {/* Region Dropdown */}
-          <div className="relative inline-flex items-center">
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              {
+                label: 'Region filter',
+                value: regionFilter,
+                set: setRegionFilter,
+                options: [
+                  { v: 'all', l: t('Hudud', 'Регион', 'Region') },
+                  ...allRegions.map((reg) => ({ v: reg, l: reg })),
+                ],
+              },
+              {
+                label: 'Format filter',
+                value: formatFilter,
+                set: setFormatFilter,
+                options: [
+                  { v: 'all', l: t('Format', 'Формат', 'Format') },
+                  { v: 'online', l: t('Onlayn', 'Онлайн', 'Online') },
+                  { v: 'offline', l: t('Oflayn', 'Офлайн', 'Offline') },
+                  { v: 'hybrid', l: t('Aralash', 'Гибрид', 'Hybrid') },
+                ],
+              },
+              {
+                label: 'Duration filter',
+                value: dateFilter,
+                set: setDateFilter,
+                options: [
+                  { v: 'all', l: t('Muddat', 'Срок', 'Length') },
+                  { v: '7', l: `7 ${t('kun', 'дней', 'days')}` },
+                  { v: '30', l: `30 ${t('kun', 'дней', 'days')}` },
+                  { v: '90', l: `90 ${t('kun', 'дней', 'days')}` },
+                ],
+              },
+            ] as const
+          ).map((f) => (
             <select
-              aria-label="Region filter"
-              value={regionFilter}
-              onChange={(e) => setRegionFilter(e.target.value)}
-              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-ink focus:outline-none cursor-pointer"
+              key={f.label}
+              aria-label={f.label}
+              value={f.value}
+              onChange={(e) => f.set(e.target.value)}
+              className={`gm-input !h-11 !rounded-full !pl-4 !pr-9 !text-[14px] ${
+                f.value !== 'all' ? '!border-accent !bg-accent-soft' : ''
+              }`}
             >
-              <option value="all">{t('Hudud', 'Регион', 'Region')}</option>
-              {allRegions.map((reg) => (
-                <option key={reg} value={reg}>
-                  {reg}
+              {f.options.map((o) => (
+                <option key={o.v} value={o.v}>
+                  {o.l}
                 </option>
               ))}
             </select>
-            <ChevronDown
-              size={13}
-              className="pointer-events-none absolute right-0 text-muted"
-            />
-          </div>
-
-          {/* Format Dropdown */}
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="Format filter"
-              value={formatFilter}
-              onChange={(e) => setFormatFilter(e.target.value)}
-              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-ink focus:outline-none cursor-pointer"
-            >
-              <option value="all">{t('Format', 'Формат', 'Format')}</option>
-              <option value="online">{t('Onlayn', 'Онлайн', 'Online')}</option>
-              <option value="offline">{t('Oflayn', 'Офлайн', 'Offline')}</option>
-              <option value="hybrid">{t('Aralash', 'Гибрид', 'Hybrid')}</option>
-            </select>
-            <ChevronDown
-              size={13}
-              className="pointer-events-none absolute right-0 text-muted"
-            />
-          </div>
-
-          {/* Date / Duration Dropdown */}
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="Duration filter"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="appearance-none bg-transparent pr-4 pl-1 py-1 text-xs font-bold text-ink focus:outline-none cursor-pointer"
-            >
-              <option value="all">{t('Muddat', 'Срок', 'Date')}</option>
-              <option value="7">7 {t('kun', 'дней', 'days')}</option>
-              <option value="30">30 {t('kun', 'дней', 'days')}</option>
-              <option value="90">90 {t('kun', 'дней', 'days')}</option>
-            </select>
-            <ChevronDown
-              size={13}
-              className="pointer-events-none absolute right-0 text-muted"
-            />
-          </div>
+          ))}
         </div>
       </div>
 
@@ -472,27 +443,32 @@ export const DiscoverScreen: React.FC = () => {
               AVATAR_BADGE_COLORS[idx % AVATAR_BADGE_COLORS.length];
             const initialLetter = (author.name || 'M').trim().charAt(0).toUpperCase();
 
+            const memberCount = post.memberIds?.length || 1;
+            const fill = Math.min(100, Math.round((memberCount / Math.max(1, post.peopleNeeded)) * 100));
+
             return (
-              <motion.div
+              <motion.article
                 key={post.id}
                 whileTap={{ scale: 0.99 }}
                 onClick={() => openModal('goal-post-detail', post)}
-                className="rounded-[24px] bg-surface p-4 shadow-[0_4px_18px_rgba(17,19,21,0.04)] border border-line space-y-3 cursor-pointer hover:border-line transition-all"
+                className="gm-card p-5 space-y-4 cursor-pointer"
               >
-                {/* Top Row: Number + Goal Title + Boost Badge + Bookmark Icon */}
+                {/* Title + bookmark */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-[17px] font-bold text-dim select-none shrink-0 w-4">
-                      {idx + 1}
-                    </span>
-                    <h3 className="text-[16px] font-bold text-ink tracking-tight truncate">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="h-7 px-3 rounded-full bg-accent-soft text-accent text-[13px] font-bold inline-flex items-center">
+                        {categoryLabel(post.categoryId)}
+                      </span>
+                      {post.boosted && (
+                        <span className="h-7 px-3 rounded-full bg-amber-soft text-amber text-[13px] font-extrabold inline-flex items-center">
+                          TOP
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-[19px] leading-snug font-extrabold text-ink tracking-tight line-clamp-2">
                       {post.title}
                     </h3>
-                    {post.boosted && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-700 text-[10px] font-extrabold shrink-0">
-                        ⚡ TOP
-                      </span>
-                    )}
                   </div>
 
                   <button
@@ -501,187 +477,121 @@ export const DiscoverScreen: React.FC = () => {
                       e.stopPropagation();
                       toggleSaveGoalPost(post.id);
                     }}
-                    aria-label="Bookmark goal"
-                    className={`p-1 rounded-lg transition-colors shrink-0 ${
-                      isSaved
-                        ? 'text-ink'
-                        : 'text-dim hover:text-ink'
+                    aria-label={t('Saqlash', 'Сохранить', 'Save')}
+                    aria-pressed={isSaved}
+                    className={`w-11 h-11 -mr-2 -mt-1 rounded-full flex items-center justify-center shrink-0 ${
+                      isSaved ? 'text-accent' : 'text-dim'
                     }`}
                   >
-                    <Bookmark
-                      size={18}
-                      className={isSaved ? 'fill-current' : ''}
-                    />
+                    <Bookmark size={21} className={isSaved ? 'fill-current' : ''} />
                   </button>
                 </div>
 
-                {/* Middle Row: Format/Region • Duration Days • People Count */}
-                <div className="pl-7 flex items-center gap-3.5 flex-wrap text-xs font-medium text-muted">
-                  <span className="inline-flex items-center gap-1">
-                    {post.format === 'online' ? (
-                      <>
-                        <Monitor size={13} className="text-dim" />
-                        <span>{t('onlayn', 'онлайн', 'online')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <MapPin size={13} className="text-dim" />
-                        <span>{post.location}</span>
-                      </>
-                    )}
+                {/* Meta */}
+                <div className="flex items-center gap-4 flex-wrap text-[14px] font-semibold text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    {post.format === 'online' ? <Monitor size={16} /> : <MapPin size={16} />}
+                    {post.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : post.location}
                   </span>
-
-                  <span className="inline-flex items-center gap-1">
-                    <Clock size={13} className="text-dim" />
-                    <span>
-                      {post.durationDays} {t('kun', 'дней', 'days')}
-                    </span>
-                  </span>
-
-                  <span className="inline-flex items-center gap-1">
-                    <Users size={13} className="text-dim" />
-                    <span>
-                      {post.memberIds?.length || 1}/{post.peopleNeeded} {t('kishi', 'чел.', 'people')}
-                    </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock size={16} />
+                    {post.durationDays} {t('kun', 'дней', 'days')}
                   </span>
                 </div>
 
-                {/* Match Rationale & Activity Reliability Cue */}
-                <div className="pl-7">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-2 text-[11px] font-semibold text-ink">
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                    <span>
-                      {t(
-                        `Mos yo‘nalish (${post.categoryId}) • Kunlik check-in faol`,
-                        `Общий фокус (${post.categoryId}) • Активен сегодня`,
-                        `Shared focus (${post.categoryId}) • Active check-in window`
-                      )}
+                {/* Spots */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[14px] font-semibold">
+                    <span className="inline-flex items-center gap-1.5 text-muted">
+                      <Users size={16} /> {t('A’zolar', 'Участники', 'Members')}
                     </span>
+                    <span className="text-ink tabular">
+                      {memberCount}/{post.peopleNeeded}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-surface-3 overflow-hidden">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${fill}%` }} />
                   </div>
                 </div>
 
-                {/* Bottom Row: Author Avatar + Name, Age & Relative Time + '>' Circle Button + '...' Menu */}
-                <div className="pl-7 pt-0.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                {/* Author + action */}
+                <div className="pt-3 border-t border-line flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden ${badgeColor}`}
+                      className={`w-11 h-11 rounded-full flex items-center justify-center font-extrabold text-[15px] shrink-0 overflow-hidden ${badgeColor}`}
                     >
                       {author.avatar ? (
-                        <img
-                          src={author.avatar}
-                          alt={author.name}
-                          className="w-full h-full object-cover"
-                        />
+                        <img src={author.avatar} alt="" className="w-full h-full object-cover" />
                       ) : (
                         <span>{initialLetter}</span>
                       )}
                     </div>
-
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-[13px] font-bold text-ink truncate leading-tight">
-                          {author.name}, {author.age}
-                        </p>
-                        {author.isPro && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-700 text-[9px] font-extrabold shrink-0">
-                            👑 PRO
-                          </span>
-                        )}
-                        {author.title && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-accent-soft text-accent text-[9px] font-extrabold shrink-0">
-                            {author.title}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] font-medium text-dim leading-tight mt-0.5">
+                      <p className="text-[15px] font-bold text-ink truncate leading-tight">
+                        {author.name}
+                        {author.age ? `, ${author.age}` : ''}
+                        {author.isPro && <span className="ml-1.5 text-[12px] font-extrabold text-amber">PRO</span>}
+                      </p>
+                      <p className="text-[13px] font-medium text-dim leading-tight mt-0.5">
                         {formatRelativeTime(post.createdAt)}
                       </p>
                     </div>
                   </div>
 
-                  <div
-                    className="flex items-center gap-1.5 shrink-0"
-                    onClick={(e) => e.stopPropagation()}
-                  >
+                  <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                     {(() => {
                       const isAuthor = isSameUser(post.authorId);
-                      const isMember =
-                        isAuthor || (post.memberIds || []).some((id) => isSameUser(id));
-                      const isPending = (post.pendingRequests || []).some((r) =>
-                        isSameUser(r.userId)
-                      );
+                      const isMember = isAuthor || (post.memberIds || []).some((id) => isSameUser(id));
+                      const isPending = (post.pendingRequests || []).some((r) => isSameUser(r.userId));
                       const pendingCount = post.pendingRequests?.length || 0;
-                      const isFull = (post.memberIds?.length || 1) >= post.peopleNeeded;
+                      const isFull = memberCount >= post.peopleNeeded;
+                      const base =
+                        'h-11 px-4 rounded-full text-[14px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform';
 
                       if (isAuthor && pendingCount > 0) {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => openModal('goal-post-detail', post)}
-                            className="h-8 px-2.5 rounded-full bg-amber-400/20 text-amber-800 text-[11px] font-extrabold inline-flex items-center gap-1 active:scale-95 transition-transform"
-                          >
-                            <span>🔔 {pendingCount} {t("so'rov", 'запрос', 'req')}</span>
+                          <button type="button" onClick={() => openModal('goal-post-detail', post)} className={`${base} bg-amber-soft text-amber`}>
+                            <Bell size={16} /> {pendingCount} {t("so'rov", 'запр.', 'req.')}
                           </button>
                         );
                       }
                       if (isMember) {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => openGoalGroupChat(post.id)}
-                            className="h-8 px-3 rounded-full bg-surface-2 text-ink text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
-                          >
-                            <MessageSquare size={11} />
-                            <span>{t('Guruh chati', 'Чат группы', 'Group Chat')}</span>
+                          <button type="button" onClick={() => openGoalGroupChat(post.id)} className={`${base} bg-surface-2 text-ink`}>
+                            <MessageSquare size={16} /> {t('Chat', 'Чат', 'Chat')}
                           </button>
                         );
                       }
                       if (isPending) {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => openModal('goal-post-detail', post)}
-                            className="h-8 px-2.5 rounded-full bg-amber-500/15 text-amber-700 text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
-                          >
-                            <span>⏳ {t('Kutilmoqda', 'Ожидание', 'Pending')}</span>
-                          </button>
+                          <span className={`${base} bg-surface-2 text-muted`}>
+                            <Clock size={16} /> {t('Kutilmoqda', 'Ожидание', 'Pending')}
+                          </span>
                         );
                       }
                       if (!isFull) {
                         return (
-                          <button
-                            type="button"
-                            onClick={() => requestJoinGoalPost(post.id)}
-                            className="h-8 px-3 rounded-full bg-invert text-invert-ink text-[11px] font-bold inline-flex items-center gap-1 transition-colors active:scale-95"
-                          >
-                            <Plus size={12} className="stroke-[2.5]" />
-                            <span>{t("Qo'shilish", 'Вступить', 'Join')}</span>
+                          <button type="button" onClick={() => requestJoinGoalPost(post.id)} className={`${base} bg-invert text-invert-ink`}>
+                            <Plus size={16} strokeWidth={2.6} /> {t("Qo'shilish", 'Вступить', 'Join')}
                           </button>
                         );
                       }
-                      return null;
+                      return (
+                        <span className={`${base} bg-surface-2 text-dim`}>{t("To'lgan", 'Заполнено', 'Full')}</span>
+                      );
                     })()}
 
                     <button
                       type="button"
-                      onClick={() => openModal('goal-post-detail', post)}
-                      aria-label="Open goal details"
-                      className="w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3 flex items-center justify-center text-muted hover:text-ink transition-colors"
-                    >
-                      <ChevronRight size={17} className="stroke-[2.2]" />
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => openModal('goal-post-actions', post)}
-                      aria-label="More options"
-                      className="w-8 h-8 rounded-full hover:bg-surface-2 flex items-center justify-center text-muted hover:text-ink transition-colors"
+                      aria-label={t('Boshqa amallar', 'Ещё', 'More')}
+                      className="w-11 h-11 rounded-full flex items-center justify-center text-muted"
                     >
-                      <MoreHorizontal size={17} />
+                      <MoreHorizontal size={20} />
                     </button>
                   </div>
                 </div>
-              </motion.div>
+              </motion.article>
             );
           })}
         </div>
