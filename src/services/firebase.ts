@@ -495,7 +495,8 @@ async function fetchAuthBackend(
   for (const base of candidates) {
     try {
       const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 5000);
+      // A free-tier host sleeps when idle and can take ~50s to wake; local dev answers at once.
+      const timer = window.setTimeout(() => controller.abort(), configuredBase ? 60000 : 5000);
       const res = await fetch(`${base}${pathSuffix}`, {
         ...options,
         signal: controller.signal,
