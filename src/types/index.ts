@@ -455,6 +455,8 @@ export interface NotificationItem {
   title: string;
   message: string;
   time: string;
+  /** ISO time it was created; `time` is the legacy fixed label. */
+  createdAt?: string;
   read: boolean;
   type: 'streak' | 'task' | 'community' | 'achievement' | 'tip' | 'match';
   targetScreen?: ScreenType;

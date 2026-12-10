@@ -48,14 +48,14 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('Guruhlarni qidirish', 'Поиск групп', 'Search groups')}
-            className="w-full bg-transparent text-xs font-medium text-[var(--ink)] placeholder:text-[var(--dim)] focus:outline-none"
+            className="w-full bg-transparent text-[15px] font-medium text-[var(--ink)] placeholder:text-[var(--dim)] focus:outline-none"
           />
         </div>
 
         <button
           onClick={() => openModal('create-team')}
           aria-label="Create group"
-          className="h-10 px-4 rounded-xl bg-invert text-invert-ink text-xs font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+          className="h-12 px-4 rounded-xl bg-invert text-invert-ink text-[15px] font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
         >
           <Plus size={14} className="stroke-[2.5]" />
           <span>{t('Yangi', 'Создать', 'New')}</span>
@@ -73,7 +73,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
+            className={`px-4 py-1.5 rounded-full text-[15px] font-bold transition-all ${
               activeTab === tab.id
                 ? 'bg-invert text-invert-ink shadow-xs'
                 : 'gm-bento-card text-[var(--ink)]'
@@ -94,14 +94,14 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
           <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] mx-auto flex items-center justify-center text-[var(--ink)]">
             <Users size={20} />
           </div>
-          <p className="text-xs font-semibold text-[var(--muted)]">
+          <p className="text-[15px] font-semibold text-[var(--muted)]">
             {activeTab === 'My groups'
               ? t('Hali guruhlarga qo‘shilmagansiz', 'Вы еще не вступили в группы', 'No joined groups yet')
               : t('Hali guruhlar yo‘q', 'Групп пока нет', 'No groups yet')}
           </p>
           <button
             onClick={() => openModal('create-team')}
-            className="px-4 py-2 rounded-xl bg-invert text-invert-ink text-xs font-bold inline-flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-invert text-invert-ink text-[15px] font-bold inline-flex items-center gap-1.5"
           >
             <Plus size={14} />
             <span>{t('Guruh yaratish', 'Создать группу', 'Create group')}</span>

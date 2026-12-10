@@ -57,3 +57,18 @@ export function minutesToHours(minutes: number): string {
   const h = minutes / 60;
   return Number.isInteger(h) ? String(h) : h.toFixed(1);
 }
+
+/** "Hozir", "5 daqiqa oldin", "3 soat oldin", "Kecha", then day-month. */
+export function timeAgo(iso: string, lang: Lang, now: number = Date.now()): string {
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return '';
+  const min = Math.max(0, Math.floor((now - then) / 60_000));
+  if (min < 1) return { uz: 'Hozir', ru: 'Только что', en: 'Just now' }[lang];
+  if (min < 60) return { uz: `${min} daqiqa oldin`, ru: `${min} мин назад`, en: `${min} min ago` }[lang];
+  const h = Math.floor(min / 60);
+  if (h < 24) return { uz: `${h} soat oldin`, ru: `${h} ч назад`, en: `${h} h ago` }[lang];
+  if (h < 48) return { uz: 'Kecha', ru: 'Вчера', en: 'Yesterday' }[lang];
+  const d = new Date(then);
+  const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  return dayMonth(key, lang);
+}

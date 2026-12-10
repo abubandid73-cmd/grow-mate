@@ -141,3 +141,15 @@ describe('matchScore', () => {
     expect(far).toBeLessThan(twin);
   });
 });
+
+describe('timeAgo', () => {
+  const now = new Date('2026-12-10T12:00:00').getTime();
+  it('counts minutes, hours and days back', async () => {
+    const { timeAgo } = await import('./format');
+    expect(timeAgo('2026-12-10T11:59:40', 'uz', now)).toBe('Hozir');
+    expect(timeAgo('2026-12-10T11:55:00', 'uz', now)).toBe('5 daqiqa oldin');
+    expect(timeAgo('2026-12-10T09:00:00', 'en', now)).toBe('3 h ago');
+    expect(timeAgo('2026-12-09T08:00:00', 'uz', now)).toBe('Kecha');
+    expect(timeAgo('2026-12-01T08:00:00', 'uz', now)).toBe('1-dekabr');
+  });
+});

@@ -350,7 +350,10 @@ export function subscribeToConnectionRequests(
     from: new Map(),
     to: new Map(),
   };
+  // Wait until both sides have loaded once, so the first update is the full picture.
+  const loaded = { from: false, to: false };
   const emit = () => {
+    if (!loaded.from || !loaded.to) return;
     const merged = new Map([...sides.from, ...sides.to]);
     onUpdate([...merged.values()]);
   };
@@ -363,9 +366,14 @@ export function subscribeToConnectionRequests(
           next.set(docSnap.id, { ...(docSnap.data() as LivePartnerRequest), id: docSnap.id });
         });
         sides[side] = next;
+        loaded[side] = true;
         emit();
       },
       (err) => {
+        // Still show the other side's requests rather than nothing at all.
+        console.warn(`[requests] ${side} query failed:`, err);
+        loaded[side] = true;
+        emit();
         onError?.(err);
       }
     );

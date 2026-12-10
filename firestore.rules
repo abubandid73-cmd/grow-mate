@@ -156,8 +156,12 @@ service cloud.firestore {
     //   cancelled - only the sender
     //   ended     - either of the two
     match /connection_requests/{reqId} {
-      allow read: if isSignedIn()
-        && request.auth.uid in [resource.data.fromUid, resource.data.toUid];
+      // Written as two equalities (not `in [..]`) so Firestore can prove the app's
+      // `where('fromUid' | 'toUid', '==', me)` queries are allowed.
+      allow read: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid
+        || resource.data.toUid == request.auth.uid
+      );
       allow create: if isSignedIn()
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
