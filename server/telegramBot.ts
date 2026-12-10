@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { Express, Request, Response } from 'express';
 import { createTelegramCustomToken } from './firebaseAdmin';
+import { rateLimit } from './rateLimit';
 
 export interface TelegramUserInfo {
   id: string;
@@ -20,7 +21,13 @@ interface TelegramAuthSession {
   chatId?: number;
   messageId?: number;
   telegramUser?: TelegramUserInfo;
+  /** Created by a plain /start in the bot (no app session); only these can be found by code alone. */
+  standalone?: boolean;
 }
+
+// The 6-digit code is the only secret in the plain-/start flow, so guessing must stay slow.
+const startLimiter = rateLimit({ name: 'telegram_start', windowMs: 10 * 60 * 1000, max: 10 });
+const verifyLimiter = rateLimit({ name: 'telegram_verify', windowMs: 10 * 60 * 1000, max: 15 });
 
 const sessions = new Map<string, TelegramAuthSession>();
 const googleRelaySessions = new Map<
@@ -134,6 +141,7 @@ async function handleTelegramUpdate(update: any) {
           expiresAt: Date.now() + 5 * 60 * 1000,
           chatId,
           telegramUser: tgUser,
+          standalone: true,
         };
         sessions.set(fallbackId, session);
       }
@@ -143,7 +151,9 @@ async function handleTelegramUpdate(update: any) {
         parse_mode: 'HTML',
         text:
           `🔐 <b>Grow Mate</b> tasdiqlash kodi: <b>${otpCode}</b>\n\n` +
-          `Kodni ilovaga kiriting yoki pastdagi tugmani bosing (5 daqiqa amal qiladi).`,
+          `Kodni ilovaga kiriting yoki pastdagi tugmani bosing (5 daqiqa amal qiladi).\n\n` +
+          `⚠️ Faqat hozir o'zingiz Grow Mate ilovasida kirishni boshlagan bo'lsangiz tasdiqlang. ` +
+          `Kodni hech kimga bermang: kim uni kiritsa, hisobingizga kiradi.`,
         reply_markup: {
           inline_keyboard: [
             [
@@ -322,7 +332,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     return res.json({ status: 'pending', idToken: null, accessToken: null });
   });
 
-  app.post('/api/auth/telegram/start', (_req: Request, res: Response) => {
+  app.post('/api/auth/telegram/start', startLimiter, (_req: Request, res: Response) => {
     if (!botToken) {
       return res.status(503).json({
         error: 'BOT_NOT_CONFIGURED',
@@ -400,7 +410,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     });
   });
 
-  app.post('/api/auth/telegram/verify', async (req: Request, res: Response) => {
+  app.post('/api/auth/telegram/verify', verifyLimiter, async (req: Request, res: Response) => {
     const { sessionId, code } = req.body || {};
     const cleanCode = String(code || '').replace(/[^0-9]/g, '');
     if (cleanCode.length !== 6) {
@@ -411,10 +421,12 @@ export function registerTelegramAuthRoutes(app: Express) {
     }
 
     let session = sessionId ? sessions.get(String(sessionId)) : undefined;
-    // Allow code lookup across active code_sent sessions if user used plain /start
+    // The user typed plain /start in the bot, so their code belongs to a standalone session.
+    // Only those are searched: a session started from another app (deep link) is bound to
+    // that app, and handing it out by code alone would let a guess take over its login.
     if (session && !session.code) {
       for (const s of sessions.values()) {
-        if (s.status === 'code_sent' && s.code === cleanCode && Date.now() <= s.expiresAt) {
+        if (s.standalone && s.status === 'code_sent' && s.code === cleanCode && Date.now() <= s.expiresAt) {
           session = s;
           break;
         }

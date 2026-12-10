@@ -293,6 +293,8 @@ export interface ThreadMessage {
   authorName?: string;
   authorAvatar?: string;
   isSystem?: boolean;
+  /** Uid of whoever posted a system notice; required by the rules. */
+  systemBy?: string;
   text: string;
   attachmentUrl?: string;
   attachmentName?: string;

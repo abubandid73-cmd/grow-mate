@@ -1728,6 +1728,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const sysMsg: ThreadMessage = {
       id: `sys-open-${Date.now()}`,
       authorId: 'system',
+      systemBy: myUidForGrowth,
       authorName: 'Grow Mate',
       text: `🎯 «${newPost.title}» guruh chati ochildi!`,
       isSystem: true,
@@ -1932,6 +1933,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const sysMsg: ThreadMessage = {
       id: `sys-join-${Date.now()}`,
       authorId: 'system',
+      systemBy: myUidForGrowth,
       authorName: 'Grow Mate',
       text: `🎉 ${req?.userName || "Yangi a'zo"} guruhga qo'shildi!`,
       isSystem: true,
@@ -1993,6 +1995,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const sysMsg: ThreadMessage = {
       id: `sys-leave-${Date.now()}`,
       authorId: 'system',
+      systemBy: myUidForGrowth,
       authorName: 'Grow Mate',
       text: `👋 ${user.name || "A'zo"} guruhdan chiqdi`,
       isSystem: true,
