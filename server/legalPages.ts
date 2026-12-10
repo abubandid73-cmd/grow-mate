@@ -2,13 +2,17 @@ import { Express, Request, Response } from 'express';
 
 /**
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
- * Contact address comes from SUPPORT_EMAIL (set it on Render); without it, only the in-app
- * route is offered.
+ * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
 const UPDATED = '2026-12-10';
+const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
+
+function supportEmail(): string {
+  return process.env.SUPPORT_EMAIL?.trim() || DEFAULT_SUPPORT_EMAIL;
+}
 
 function contactHtml(): string {
-  const email = process.env.SUPPORT_EMAIL?.trim();
+  const email = supportEmail();
   return email
     ? `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>`
     : 'ilova ichidagi Profil → Sozlamalar bo‘limi / the in-app Profile → Settings screen';
@@ -130,7 +134,7 @@ function privacyHtml(): string {
 }
 
 function deleteAccountHtml(): string {
-  const email = process.env.SUPPORT_EMAIL?.trim();
+  const email = supportEmail();
   const byEmail = email
     ? `<h2>Ilovaga kira olmasangiz</h2>
 <p><a href="mailto:${escapeHtml(email)}?subject=Grow%20Mate%20hisobini%20o%27chirish">${escapeHtml(email)}</a> manziliga Google email yoki Telegram @username’ingizni yozing. Hisobingizni 30 kun ichida o‘chiramiz.</p>`
