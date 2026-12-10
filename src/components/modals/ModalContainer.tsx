@@ -351,8 +351,8 @@ export const ModalContainer: React.FC = () => {
             <h2 className="text-[22px] font-extrabold text-ink tracking-tight leading-tight">
               {activeModal === 'goal-post-detail' && t('Maqsad tafsilotlari', 'Детали цели', 'Goal Details')}
               {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
-              {activeModal === 'partner-profile' && t('Hamroh Profili', 'Профиль партнера', 'Partner Profile')}
-              {activeModal === 'why-match' && t('Nega bu hamroh mos?', 'Почему этот партнер подходит?', 'Why This Match?')}
+              {activeModal === 'partner-profile' && t('Sherik profili', 'Профиль партнера', 'Partner Profile')}
+              {activeModal === 'why-match' && t('Nega bu sherik mos?', 'Почему этот партнер подходит?', 'Why This Match?')}
               {activeModal === 'match-preferences' && t('AI Match mezonlari', 'Критерии подбора', 'Match Preferences')}
               {activeModal === 'create-team' && t('Yangi klub yaratish', 'Создать новый клуб', 'Create New Club')}
               {activeModal === 'edit-team' && t('Klubni tahrirlash', 'Редактировать клуб', 'Edit Club')}
@@ -371,7 +371,7 @@ export const ModalContainer: React.FC = () => {
                 (modalPayload?.id
                   ? t('Qadamni tahrirlash', 'Редактировать шаг', 'Edit Milestone')
                   : t("Yangi qadam qo'shish", 'Добавить шаг', 'Add Milestone'))}
-              {activeModal === 'friends-list' && t("Do'stlar va Hamrohlar", 'Друзья и партнеры', 'Friends & Partners')}
+              {activeModal === 'friends-list' && t("Do'stlar va sheriklar", 'Друзья и партнеры', 'Friends & Partners')}
               {activeModal === 'notifications' && t('Bildirishnomalar', 'Уведомления', 'Notifications')}
               {activeModal === 'edit-profile' && t('Profilni tahrirlash', 'Редактировать профиль', 'Edit Profile')}
               {activeModal === 'support' && t("Qo'llab-quvvatlash markazi", 'Центр поддержки', 'Help & Support')}
@@ -951,7 +951,7 @@ export const ModalContainer: React.FC = () => {
                     }}
                     className="w-full h-14 rounded-full gm-btn-primary text-[16px]"
                   >
-                    {t("Hamkorlik so'rovi yuborish", 'Отправить запрос', 'Send partner request')}
+                    {t("Sheriklik so'rovi yuborish", 'Отправить запрос', 'Send partner request')}
                   </button>
                 )}
 
@@ -965,7 +965,7 @@ export const ModalContainer: React.FC = () => {
                       }}
                       className="gm-row"
                     >
-                      <span className="flex-1">{t('Hamkorlikni tugatish', 'Завершить партнёрство', 'End partnership')}</span>
+                      <span className="flex-1">{t('Sheriklikni tugatish', 'Завершить партнёрство', 'End partnership')}</span>
                     </button>
                   )}
                   <button
@@ -1044,7 +1044,7 @@ export const ModalContainer: React.FC = () => {
               >
                 {connectionStates[modalPayload.id] === 'connected'
                   ? 'Xabar yozish (Chat)'
-                  : "Hamkorlik so'rovi yuborish"}
+                  : "Sheriklik so'rovi yuborish"}
               </button>
             </div>
           )}
@@ -1333,7 +1333,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'invite-member' && modalPayload && (
             <div className="py-3.5 space-y-2.5">
               <p className="text-[15px] text-muted">
-                <b>{modalPayload.name}</b> jamoasiga taklif qilish uchun hamroh tanlang:
+                <b>{modalPayload.name}</b> jamoasiga taklif qilish uchun sherik tanlang:
               </p>
               <div className="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
                 {people.map((p) => {
@@ -1382,7 +1382,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'schedule-checkin' && (
             <div className="py-3.5 space-y-3">
               <p className="text-[15px] text-muted">
-                Hamrohingiz bilan navbatdagi check-in vaqtini belgilang:
+                Sherigingiz bilan navbatdagi check-in vaqtini belgilang:
               </p>
               <div>
                 <label className="block text-[15px] font-bold text-ink mb-1">
@@ -1581,7 +1581,7 @@ export const ModalContainer: React.FC = () => {
                   className="accent-accent"
                 />
                 <span>
-                  🤝 {t('Hamroh bilan birgalikda bajarish', 'Выполнять вместе с партнером', 'Share with accountability partner')}
+                  🤝 {t('Sherik bilan birgalikda bajarish', 'Выполнять вместе с партнером', 'Share with accountability partner')}
                 </span>
               </label>
 
@@ -1891,7 +1891,7 @@ export const ModalContainer: React.FC = () => {
                   onChange={(e) => setProjShared(e.target.checked)}
                   className="accent-accent"
                 />
-                <span>🤝 Hamroh bilan umumiy (Shared Project)</span>
+                <span>🤝 Sherik bilan umumiy (Shared Project)</span>
               </label>
               <button
                 onClick={() => {
@@ -2472,7 +2472,7 @@ export const ModalContainer: React.FC = () => {
                   </p>
                   <p className="text-[15px] text-muted max-w-[260px] mx-auto">
                     {t(
-                      "Hamkorlik so'rovlari va javoblar shu yerda chiqadi.",
+                      "Sheriklik so'rovlari va javoblar shu yerda chiqadi.",
                       'Здесь появятся запросы и ответы партнёров.',
                       'Partner requests and replies will show up here.'
                     )}
@@ -2522,7 +2522,7 @@ export const ModalContainer: React.FC = () => {
                 <div className="gm-group">
                   {(
                     [
-                      { key: 'partnerActivity', label: t("Hamkor so'rovlari va faolligi", 'Запросы и активность партнёра', 'Partner requests & activity') },
+                      { key: 'partnerActivity', label: t("Sherik so'rovlari va faolligi", 'Запросы и активность партнёра', 'Partner requests & activity') },
                       { key: 'dailyReminder', label: t('Kunlik eslatmalar', 'Ежедневные напоминания', 'Daily reminders') },
                       { key: 'teamUpdates', label: t('Jamoa xabarlari', 'Новости команды', 'Team updates') },
                       { key: 'chatMessages', label: t('Chat xabarlari', 'Сообщения чата', 'Chat messages') },
@@ -2683,7 +2683,7 @@ export const ModalContainer: React.FC = () => {
                 <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
                   <p className="font-bold text-ink">1. AI Match qanday ishlaydi?</p>
                   <p className="text-[11px] text-muted">
-                    Sizning qiziqishlaringiz, yoshingiz, hududingiz va bo'sh vaqtingiz asosida eng mos hamrohni topadi.
+                    Sizning qiziqishlaringiz, yoshingiz, hududingiz va bo'sh vaqtingiz asosida eng mos sherikni topadi.
                   </p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
@@ -2752,7 +2752,7 @@ export const ModalContainer: React.FC = () => {
                     desc: t('Siz bilan bir xil maqsadli insonlar bilan guruh bo‘lib ishlang.', 'Достигайте целей вместе с людьми со схожими целями.', 'Join goal-focused groups and stay accountable together.'),
                   },
                   {
-                    title: t('Streak va Analitika', 'Стрики и Аналитика', 'Streaks & Analytics'),
+                    title: t('Ketma-ketlik va analitika', 'Стрики и Аналитика', 'Streaks & Analytics'),
                     desc: t('Har kungi intizomingizni real vaqtda kuzatib boring.', 'Отслеживайте вашу ежедневную дисциплину в реальном времени.', 'Track your daily consistency in real time.'),
                   },
                 ].map((item) => (

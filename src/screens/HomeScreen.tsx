@@ -93,22 +93,24 @@ export const HomeScreen: React.FC = () => {
       </header>
 
       <section className="gm-hero mt-6 p-5">
-        <div className="flex items-center gap-4">
-          <span className="text-[80px] leading-[0.9] font-extrabold tabular">
+        <div className="flex items-center gap-3">
+          <span className="text-[72px] leading-[0.9] font-extrabold tabular shrink-0">
             {isPartnerConnected ? sharedStreak : personalStreak}
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-[20px] font-extrabold">{t('kunlik streak', 'дней подряд', 'day streak')}</p>
+            <p className="text-[19px] font-extrabold leading-tight whitespace-nowrap">
+              {t('kun ketma-ket', 'дней подряд', 'day streak')}
+            </p>
             <p className="text-[15px] text-hero-muted truncate">
               {isPartnerConnected
-                ? t(`${partnerName} bilan birga`, `вместе с ${partnerName}`, `together with ${partnerName}`)
+                ? t(`${partnerName} bilan`, `с ${partnerName}`, `with ${partnerName}`)
                 : t('yolg‘iz', 'в одиночку', 'solo')}
             </p>
           </div>
           {isPartnerConnected ? (
-            <div className="flex -space-x-3 shrink-0">
-              <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={52} className="ring-2 ring-[var(--hero-tile-line)]" />
-              <Avatar name={activePartner.name} seed={activePartner.id} size={52} className="ring-2 ring-[var(--hero-tile-line)]" />
+            <div className="flex -space-x-2.5 shrink-0">
+              <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={44} className="ring-2 ring-[var(--hero-tile-line)]" />
+              <Avatar name={activePartner.name} seed={activePartner.id} size={44} className="ring-2 ring-[var(--hero-tile-line)]" />
             </div>
           ) : (
             <button
@@ -121,14 +123,17 @@ export const HomeScreen: React.FC = () => {
           )}
         </div>
         <div className="mt-5 flex gap-3">
-          <StatTile value={`${doneToday}/${todayTasks.length}`} label={t('siz bugun', 'вы сегодня', 'you today')} />
+          <StatTile
+            value={todayTasks.length ? `${doneToday}/${todayTasks.length}` : '—'}
+            label={t('Siz bugun', 'Вы сегодня', 'You today')}
+          />
           {isPartnerConnected && (
             <StatTile
               value={partnerToday ? `${partnerToday.items.length}/${partnerToday.plannedCount || partnerToday.items.length}` : '—'}
-              label={t(`${partnerName} bugun`, `${partnerName} сегодня`, `${partnerName} today`)}
+              label={t('Sherik bugun', 'Партнёр сегодня', 'Partner today')}
             />
           )}
-          <StatTile value={trust.score} label={t('trust ball', 'доверие', 'trust')} />
+          <StatTile value={trust.score} label={t('Ishonch', 'Доверие', 'Trust')} />
         </div>
       </section>
 

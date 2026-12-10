@@ -48,7 +48,7 @@ export async function enablePush(uid: string, onOpen: (screen: PushScreen) => vo
   await PushNotifications.createChannel({
     id: 'default',
     name: 'Grow Mate',
-    description: 'Hamkor so‘rovlari, check-in va xabarlar',
+    description: 'Sherik so‘rovlari, check-in va xabarlar',
     importance: 4,
     visibility: 1,
   }).catch(() => {});

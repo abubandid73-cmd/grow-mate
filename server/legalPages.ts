@@ -59,15 +59,15 @@ function privacyHtml(): string {
   <li><b>Profil:</b> o‘zingiz kiritgan yosh, shahar, rasm, bio, maqsadlar va qulay vaqt.</li>
   <li><b>Faollik:</b> kunlik check-in’lar, streak, ball, ishonch darajasi.</li>
   <li><b>Isbotlar:</b> check-in uchun yuborgan foto, skrinshot yoki ovozli yozuvingiz. Mikrofon faqat siz ovoz yozishni boshlaganingizda ishlatiladi.</li>
-  <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va hamkorlik so‘rovlari.</li>
+  <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va sheriklik so‘rovlari.</li>
   <li><b>Shikoyatlar:</b> boshqa foydalanuvchi ustidan yuborgan shikoyatingiz.</li>
 </ul>
 <p>Reklama identifikatori, joylashuv (GPS) yoki kontaktlaringizni yig‘maymiz.</p>
 
 <h2>Nima uchun ishlatamiz</h2>
 <ul>
-  <li>Hisobingizni yuritish va sizga mos hamkor topish.</li>
-  <li>Check-in’larni hamkoringiz bilan bo‘lishish va tasdiqlash.</li>
+  <li>Hisobingizni yuritish va sizga mos sherik topish.</li>
+  <li>Check-in’larni sherigingiz bilan bo‘lishish va tasdiqlash.</li>
   <li>Chat va jamiyat funksiyalarini ishlatish.</li>
   <li>Spam va suiiste’molning oldini olish, shikoyatlarni ko‘rib chiqish.</li>
 </ul>
@@ -76,15 +76,15 @@ function privacyHtml(): string {
 <h2>Kim ko‘radi</h2>
 <ul>
   <li><b>Hamma foydalanuvchilar:</b> profilingiz (ism, rasm, yosh, shahar, bio, maqsadlar, streak), maqsad e’lonlari, jamoalar va guruh chatlari.</li>
-  <li><b>Faqat tasdiqlangan hamkoringiz:</b> check-in’laringiz va isbotlaringiz.</li>
-  <li><b>Faqat ikki tomon:</b> shaxsiy (1:1) chat va hamkorlik so‘rovlari.</li>
+  <li><b>Faqat tasdiqlangan sherigingiz:</b> check-in’laringiz va isbotlaringiz.</li>
+  <li><b>Faqat ikki tomon:</b> shaxsiy (1:1) chat va sheriklik so‘rovlari.</li>
 </ul>
 
 <h2>Qayerda saqlanadi</h2>
 <p>Ma’lumotlar Google Firebase (Authentication, Cloud Firestore) xizmatida saqlanadi. Kirish serverimiz Render.com’da ishlaydi. Bu xizmatlar ma’lumotlarni O‘zbekistondan tashqarida, jumladan AQSh va Yevropa Ittifoqida qayta ishlashi mumkin. Ulanish HTTPS orqali shifrlangan.</p>
 
 <h2>Qancha saqlanadi va o‘chirish</h2>
-<p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, check-in, isbot, hamkorlik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
+<p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
 
 <h2>Bolalar</h2>
 <p>Grow Mate 13 yoshdan kichiklar uchun mo‘ljallanmagan va ulardan ataylab ma’lumot yig‘maymiz.</p>
@@ -155,7 +155,7 @@ function deleteAccountHtml(): string {
 </ol>
 ${byEmail}
 <h2>Nima o‘chiriladi</h2>
-<p>Profil, check-in’lar, foto va ovozli isbotlar, hamkorlik so‘rovlari, maqsad e’lonlari, jamoalar, shaxsiy chatlar, guruhlardagi xabarlaringiz, boshqalarning e’lonlaridagi izoh va like’laringiz, kirish hisobi.</p>
+<p>Profil, check-in’lar, foto va ovozli isbotlar, sheriklik so‘rovlari, maqsad e’lonlari, jamoalar, shaxsiy chatlar, guruhlardagi xabarlaringiz, boshqalarning e’lonlaridagi izoh va like’laringiz, kirish hisobi.</p>
 <h2>Nima saqlanib qolishi mumkin</h2>
 <p>Siz yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha.</p>
 

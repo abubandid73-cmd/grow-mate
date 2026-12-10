@@ -1124,7 +1124,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     triggerConfetti();
     showToast(
       t(
-        'Maqsadlaringiz saqlandi! Endi sizga mos hamrohlar topiladi 🎯',
+        'Maqsadlaringiz saqlandi! Endi sizga mos sheriklar topiladi 🎯',
         'Цели сохранены! Теперь подберем подходящих партнеров 🎯',
         'Goals saved! Ready to grow together 🎯'
       )
@@ -1352,14 +1352,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     pushNotification(
       t('📤 So‘rov yuborildi', '📤 Запрос отправлен', '📤 Request sent'),
       t(
-        `${person?.name || 'Hamroh'}ga hamkorlik so'rovi yubordingiz. Javobini shu yerda ko'rasiz.`,
+        `${person?.name || 'Sherigingiz'}ga sheriklik so'rovi yubordingiz. Javobini shu yerda ko'rasiz.`,
         `Вы отправили запрос ${person?.name || 'партнёру'}. Ответ появится здесь.`,
         `You sent a partner request to ${person?.name || 'a partner'}. Their answer will show up here.`
       ),
       'match',
       'matches'
     );
-    showToast(`So'rov yuborildi: ${person?.name || 'Hamroh'} 🤝`);
+    showToast(`So'rov yuborildi: ${person?.name || 'Sherigingiz'} 🤝`);
   };
 
   const acceptConnectionRequest = (personId: string) => {
@@ -1384,7 +1384,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     track(AnalyticsEvent.FirstPartnerConnected, { personId });
     triggerConfetti();
-    showToast(`${person?.name || 'Hamroh'} bilan hamkorlik boshlandi! 🎉`);
+    showToast(`${person?.name || 'Sherigingiz'} bilan sheriklik boshlandi! 🎉`);
   };
 
   const rejectConnectionRequest = (personId: string) => {
@@ -1423,7 +1423,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updatedAt: new Date().toISOString(),
       }).catch(() => {});
     }
-    showToast(`${person?.name || 'Hamroh'}ga yuborilgan so'rov bekor qilindi.`);
+    showToast(`${person?.name || 'Sherigingiz'}ga yuborilgan so'rov bekor qilindi.`);
   };
 
   const endPartnership = (personId: string) => {
@@ -1451,7 +1451,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
       return next;
     });
-    showToast('Hamkorlik yakunlandi. Yangi sherik tanlashingiz mumkin.');
+    showToast('Sheriklik yakunlandi. Yangi sherik tanlashingiz mumkin.');
   };
 
   // --- REAL-TIME CLOUD FIRESTORE LISTENERS (Live Goals, Real Users, Requests, Teams & Chat) ---
@@ -1598,9 +1598,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         const toName = r.toName || 'Grow Mate';
         if (r.status === 'pending' && incoming) {
           pushNotification(
-            t('📩 Yangi hamkorlik so‘rovi', '📩 Новый запрос', '📩 New partner request'),
+            t('📩 Yangi sheriklik so‘rovi', '📩 Новый запрос', '📩 New partner request'),
             t(
-              `${fromName} sizga hamkorlik so'rovi yubordi.`,
+              `${fromName} sizga sheriklik so'rovi yubordi.`,
               `${fromName} отправил(а) вам запрос на партнёрство.`,
               `${fromName} sent you a partner request.`
             ),
@@ -1617,7 +1617,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           pushNotification(
             t('🤝 So‘rov qabul qilindi', '🤝 Запрос принят', '🤝 Request accepted'),
             t(
-              `${toName} so'rovingizni qabul qildi. Endi siz hamkorsiz!`,
+              `${toName} so'rovingizni qabul qildi. Endi siz sheriklarsiz!`,
               `${toName} принял(а) ваш запрос. Теперь вы партнёры!`,
               `${toName} accepted your request. You're partners now!`
             ),
@@ -1640,9 +1640,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           );
         } else if (r.status === 'ended' && r.fromUid !== myUid) {
           pushNotification(
-            t('Hamkorlik tugatildi', 'Партнёрство завершено', 'Partnership ended'),
+            t('Sheriklik tugatildi', 'Партнёрство завершено', 'Partnership ended'),
             t(
-              `${fromName} siz bilan hamkorlikni tugatdi.`,
+              `${fromName} siz bilan sheriklikni tugatdi.`,
               `${fromName} завершил(а) партнёрство.`,
               `${fromName} ended the partnership.`
             ),
@@ -1771,7 +1771,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setRawPeople((prev) => [...prev].sort(() => Math.random() - 0.5));
     showToast(
       t(
-        'Firebase onlayn hamrohlar bazasi yangilandi ✨',
+        'Firebase onlayn sheriklar bazasi yangilandi ✨',
         'Онлайн-база партнеров обновлена ✨',
         'Live Firebase partner pool refreshed ✨'
       )
@@ -1790,7 +1790,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
     sendThreadMessage(
       activePartner.id,
-      `📅 Hamroh Check-in belgilandi: Soat ${time || '20:00'} — "${note || 'Kunlik sarhisob'}"`
+      `📅 Sherik check-in belgilandi: Soat ${time || '20:00'} — "${note || 'Kunlik sarhisob'}"`
     );
     showToast(`Check-in belgilandi (${time || '20:00'}) ✅`);
   };
@@ -1853,7 +1853,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const updateSharingPermissions = (updates: Partial<SharingPermissions>) => {
     setSharingPermissions((prev) => ({ ...prev, ...updates }));
-    showToast('Hamroh bilan ulashish ruxsatlari yangilandi!');
+    showToast('Sherik bilan ulashish ruxsatlari yangilandi!');
   };
 
   // --- GOAL POSTS & COMMUNITY ---
@@ -1927,7 +1927,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       period: 'weekly',
       isShared: true,
       milestones: [
-        { id: `ms-${Date.now()}-1`, title: 'Hamroh va jamoa yig‘ish', completed: true },
+        { id: `ms-${Date.now()}-1`, title: 'Sherik va jamoa yig‘ish', completed: true },
         { id: `ms-${Date.now()}-2`, title: 'Birinchi 7 kunlik sprint', completed: false },
       ],
     };
@@ -2411,7 +2411,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         };
       })
     );
-    showToast(`${person?.name || 'Hamroh'} jamoaga qo'shildi! 🤝`);
+    showToast(`${person?.name || 'Sherigingiz'} jamoaga qo'shildi! 🤝`);
   };
 
   const acceptTeamInvitation = (teamId: string) => {
@@ -3369,7 +3369,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       id: `plan-${Date.now()}`,
       goalTitle: text.length > 48 ? `${text.slice(0, 48)}...` : text,
       summary:
-        "AI maqsadingizni o'rganib, kunlik 3 ta aniq bosqichli reja va hamroh bilan birga bajariladigan jadval tuzdi.",
+        "AI maqsadingizni o'rganib, kunlik 3 ta aniq bosqichli reja va sherik bilan birga bajariladigan jadval tuzdi.",
       durationWeeks: lower.includes('90') ? 12 : 8,
       dailyMinutes: 70,
       paused: false,
