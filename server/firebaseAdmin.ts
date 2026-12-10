@@ -11,7 +11,7 @@ import { getAuth, DecodedIdToken } from 'firebase-admin/auth';
  */
 let adminApp: App | null | undefined;
 
-function getAdminApp(): App | null {
+export function getAdminApp(): App | null {
   if (adminApp !== undefined) return adminApp;
   try {
     if (getApps().length) {

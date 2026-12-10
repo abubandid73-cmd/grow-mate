@@ -186,6 +186,24 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // User reports (Google Play UGC policy). Write-only for users; reviewed in the Firebase
+    // console or with the Admin SDK.
+    match /reports/{reportId} {
+      allow read, update, delete: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'targetUid', 'targetType', 'targetId', 'reason', 'createdAt', 'status'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid
+        && request.resource.data.targetType in ['user', 'goal_post', 'message']
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() <= 200
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 300
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'open';
+    }
+
     // Chat rooms and messages.
     match /chat_rooms/{roomId} {
       allow read: if canAccessRoom(roomId);

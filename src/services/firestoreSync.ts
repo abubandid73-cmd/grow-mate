@@ -622,3 +622,20 @@ export function subscribeToChallenges(
     (err) => onError?.(err)
   );
 }
+
+/** A user report (`reports/{id}`); write-only for users, reviewed by admins. */
+export async function submitReportLive(report: {
+  reporterId: string;
+  targetUid: string;
+  targetType: 'user' | 'goal_post' | 'message';
+  targetId: string;
+  reason: string;
+}): Promise<void> {
+  await setDoc(doc(collection(firestoreDb, 'reports')), {
+    ...report,
+    targetId: report.targetId.slice(0, 200),
+    reason: report.reason.slice(0, 300),
+    createdAt: serverTimestamp(),
+    status: 'open',
+  });
+}
