@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
+import { disablePush, enablePush, notifyPartner } from '../services/push';
 import {
   ScreenType,
   WallpaperType,
@@ -1135,7 +1136,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const logout = () => {
     const uid = user.uid || user.id;
-    realFirebaseSignOut().catch(() => {});
+    // Drop this phone's push token while still signed in (rules need the auth).
+    disablePush()
+      .catch(() => {})
+      .finally(() => realFirebaseSignOut().catch(() => {}));
     setIsAuthenticated(false);
     setNeedsGoalSetup(false);
     try {
@@ -1151,6 +1155,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const deleteAccount = async () => {
     try {
+      await disablePush().catch(() => {});
       await deleteAccountOnServer();
     } catch (err) {
       showToast((err as Error)?.message || "Hisobni o'chirib bo'lmadi.");
@@ -1196,6 +1201,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [partnerCheckIns, setPartnerCheckIns] = useState<CheckIn[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const checkInWindowStart = addDays(today, -400);
+
+  // Push notifications: ask permission and register this phone once signed in.
+  useEffect(() => {
+    if (!isAuthenticated || !myUidForGrowth) return;
+    enablePush(myUidForGrowth, (screen) => setCurrentScreen(screen)).catch((err) =>
+      console.warn('[push] enable failed', err)
+    );
+  }, [isAuthenticated, myUidForGrowth]);
 
   useEffect(() => {
     if (!isAuthenticated || isOffline || !myUidForGrowth) return;
@@ -1296,6 +1309,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const points = PROOF_POINTS[input.proofType];
     setUser((u) => applyXpDelta(u, points));
     if (partnerUid) {
+      notifyPartner('checkin', partnerUid, { date: today });
       const summary = input.items.map((it) => it.title).join(', ');
       sendThreadMessage(partnerUid, `Check-in: ${summary}`, undefined, {
         kind: 'checkin',
@@ -1330,7 +1344,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         status: 'pending',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      }).catch(() => {});
+      })
+        .then(() => notifyPartner('request', personId))
+        .catch(() => {});
     }
     track(AnalyticsEvent.ConnectionRequestSent, { personId });
     pushNotification(
@@ -1362,7 +1378,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         status: 'accepted',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      }).catch(() => {});
+      })
+        .then(() => notifyPartner('accepted', personId))
+        .catch(() => {});
     }
     track(AnalyticsEvent.FirstPartnerConnected, { personId });
     triggerConfetti();
@@ -2519,17 +2537,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       read: true,
       ...extra,
     };
+    const nextThread = [...(threadMessages[threadId] || []), msg];
     setThreadMessages((prev) => {
-      const nextThread = [...(prev[threadId] || []), msg];
-      sendChatMessageLive(canonicalRoomId, msg).catch(() => {
-        syncThreadMessagesToFirestore(canonicalRoomId, nextThread);
-      });
+      const thread = [...(prev[threadId] || []), msg];
       return {
         ...prev,
-        [threadId]: nextThread,
-        [canonicalRoomId]: nextThread,
+        [threadId]: thread,
+        [canonicalRoomId]: thread,
       };
     });
+    // Check-in messages are already announced by the check-in push.
+    const dmPartner =
+      canonicalRoomId.startsWith('dm__') && extra?.kind !== 'checkin'
+        ? canonicalRoomId.slice(4).split('__').find((id) => id !== myUid) || ''
+        : '';
+    sendChatMessageLive(canonicalRoomId, msg)
+      .then(() => {
+        if (dmPartner) notifyPartner('message', dmPartner, { messageId: msg.id });
+      })
+      .catch(() => {
+        syncThreadMessagesToFirestore(canonicalRoomId, nextThread);
+      });
   };
 
   const deleteThreadMessage = (threadId: string, messageId: string) => {
