@@ -902,12 +902,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  // Read inside long-lived subscriptions, so keep the latest settings in a ref.
+  const notificationSettingsRef = useRef(notificationSettings);
+  notificationSettingsRef.current = notificationSettings;
+
+  /** Whether the user's notification settings allow this kind of notification. */
+  const notificationsAllowed = (type: NotificationItem['type']): boolean => {
+    const settings = notificationSettingsRef.current;
+    if (type === 'match') return settings.partnerActivity !== false;
+    if (type === 'community') return settings.teamUpdates !== false;
+    return settings.dailyReminder !== false;
+  };
+
   const pushNotification = (
     title: string,
     message: string,
     type: NotificationItem['type'],
     targetScreen: ScreenType = 'home'
   ) => {
+    if (!notificationsAllowed(type)) return;
     const newItem: NotificationItem = {
       id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title,
@@ -1576,7 +1589,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             'match',
             'matches'
           );
-          showToast(t(`📩 ${fromName} sizga so'rov yubordi`, `📩 Запрос от ${fromName}`, `📩 Request from ${fromName}`));
+          if (notificationsAllowed('match')) {
+            showToast(t(`📩 ${fromName} sizga so'rov yubordi`, `📩 Запрос от ${fromName}`, `📩 Request from ${fromName}`));
+          }
           continue;
         }
         if (isFirstLoad) continue;
@@ -1591,7 +1606,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             'match',
             'chat'
           );
-          showToast(t(`🤝 ${toName} so'rovingizni qabul qildi`, `🤝 ${toName} принял(а) запрос`, `🤝 ${toName} accepted`));
+          if (notificationsAllowed('match')) {
+            showToast(t(`🤝 ${toName} so'rovingizni qabul qildi`, `🤝 ${toName} принял(а) запрос`, `🤝 ${toName} accepted`));
+          }
         } else if (r.status === 'rejected' && !incoming) {
           pushNotification(
             t('So‘rov rad etildi', 'Запрос отклонён', 'Request declined'),
@@ -1762,6 +1779,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const blockUser = (personId: string) => {
     const person = people.find((p) => p.id === personId);
+    // Blocking also closes things on the server, or the other side would still see us as
+    // their partner (with access to our check-ins) or keep a request waiting.
+    const myUid = user.uid || user.id;
+    const state = connectionStates[personId];
+    if (myUid && personId && (state === 'connected' || state === 'pending')) {
+      const incoming = incomingRequests.includes(personId);
+      const status = state === 'connected' ? 'ended' : incoming ? 'rejected' : 'cancelled';
+      const fromIsMe = status !== 'rejected';
+      upsertConnectionRequestLive({
+        id: getConnectionRequestId(myUid, personId),
+        fromUid: fromIsMe ? myUid : personId,
+        fromName: fromIsMe ? user.name || 'Grow Mate Member' : person?.name || 'Member',
+        toUid: fromIsMe ? personId : myUid,
+        toName: fromIsMe ? person?.name || 'Member' : user.name || 'Grow Mate Member',
+        status,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
     setBlockedUserIds((prev) => (prev.includes(personId) ? prev : [...prev, personId]));
     setConnectionStates((prev) => ({ ...prev, [personId]: 'none' }));
     setIncomingRequests((prev) => prev.filter((id) => id !== personId));
