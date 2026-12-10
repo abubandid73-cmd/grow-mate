@@ -232,8 +232,8 @@ export const OnboardingScreen: React.FC = () => {
                 </div>
               </div>
               <div className="mt-5 flex gap-3">
-                <StatTile value="9" label={t('kun streak', 'дней подряд', 'day streak')} />
-                <StatTile value="108" label={t('trust ball', 'доверие', 'trust')} />
+                <StatTile value="9" label={t('kun ketma-ket', 'дней подряд', 'day streak')} />
+                <StatTile value="108" label={t('ishonch balli', 'доверие', 'trust')} />
                 <StatTile value="+15" tone="amber" label={t('audio isbot', 'аудио-пруф', 'audio proof')} />
               </div>
             </div>

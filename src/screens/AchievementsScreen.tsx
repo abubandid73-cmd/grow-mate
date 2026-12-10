@@ -218,8 +218,8 @@ export const AchievementsScreen: React.FC = () => {
           className="w-full h-12 rounded-full bg-surface text-ink text-xs font-bold shadow-xs border border-line hover:bg-surface transition-colors"
         >
           {activePartner
-            ? `${t('Hamrohni taklif qilish', 'Пригласить партнера', 'Invite Partner')} (${activePartner.name})`
-            : t('Hamroh topish va taklif qilish', 'Найти и пригласить партнера', 'Find & Invite Partner')}
+            ? `${t('Sherikni taklif qilish', 'Пригласить партнера', 'Invite Partner')} (${activePartner.name})`
+            : t('Sherik topish va taklif qilish', 'Найти и пригласить партнера', 'Find & Invite Partner')}
         </motion.button>
       </div>
     </div>

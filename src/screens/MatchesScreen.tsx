@@ -82,7 +82,7 @@ export const MatchesScreen: React.FC = () => {
         <div className="mt-5 flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-[17px] font-bold text-blue">
             <ShieldCheck size={20} />
-            Trust <span className="tabular">{p.trust ?? TRUST_START}</span>
+            {t('Ishonch', 'Доверие', 'Trust')} <span className="tabular">{p.trust ?? TRUST_START}</span>
           </span>
           {isIncoming ? (
             <InvertButton onClick={() => acceptConnectionRequest(p.id)}>

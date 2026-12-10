@@ -50,7 +50,7 @@ export async function resolveEvent(
   if (kind === 'request') {
     if (r.status !== 'pending' || r.fromUid !== me || r.toUid !== otherUid) return { error: 'NO_SUCH_REQUEST' };
     return {
-      content: { title: '📩 Yangi hamkorlik so‘rovi', body: `${myName} sizga hamkorlik so‘rovi yubordi.`, screen: 'matches' },
+      content: { title: '📩 Yangi sheriklik so‘rovi', body: `${myName} sizga sheriklik so‘rovi yubordi.`, screen: 'matches' },
       dedupeKey: `request:${reqId}:${r.updatedAt || r.createdAt || ''}`,
     };
   }
@@ -61,7 +61,7 @@ export async function resolveEvent(
   if (kind === 'accepted') {
     if (r.toUid !== me || r.fromUid !== otherUid) return { error: 'NOT_ACCEPTED_BY_YOU' };
     return {
-      content: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz hamkorsiz!`, screen: 'chat' },
+      content: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!`, screen: 'chat' },
       dedupeKey: `accepted:${reqId}:${r.updatedAt || ''}`,
     };
   }
@@ -72,7 +72,7 @@ export async function resolveEvent(
     const checkIn = await db.doc(`users/${me}/checkins/${date}`).get();
     if (!checkIn.exists) return { error: 'NO_SUCH_CHECKIN' };
     return {
-      content: { title: '✅ Hamkoringiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!`, screen: 'chat' },
+      content: { title: '✅ Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!`, screen: 'chat' },
       dedupeKey: `checkin:${me}:${date}`,
     };
   }

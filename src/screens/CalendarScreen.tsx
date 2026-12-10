@@ -26,7 +26,7 @@ export const CalendarScreen: React.FC = () => {
 
   const [showEvents, setShowEvents] = useState(false);
 
-  const partnerName = activePartner?.name || t('Hamroh', 'Партнер', 'Partner');
+  const partnerName = activePartner?.name || t('Sherik', 'Партнер', 'Partner');
 
   return (
     <div className="pb-24 px-6 pt-2 space-y-4 max-w-md mx-auto">

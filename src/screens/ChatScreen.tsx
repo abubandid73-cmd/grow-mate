@@ -206,7 +206,9 @@ export const ChatScreen: React.FC = () => {
               <Avatar name={activePartner.name} seed={activePartner.id} size={56} />
               <div className="flex-1 min-w-0">
                 <p className="text-[21px] font-extrabold truncate">{partnerName}</p>
-                <p className="text-[14px] font-semibold text-accent">trust {partnerTrust?.score ?? activePartner.trust ?? 100}</p>
+                <p className="text-[14px] font-semibold text-accent">
+                  {t('ishonch', 'доверие', 'trust')} {partnerTrust?.score ?? activePartner.trust ?? 100}
+                </p>
               </div>
               <button
                 type="button"
@@ -223,7 +225,7 @@ export const ChatScreen: React.FC = () => {
         {!groupId && (
           <div className="mt-3 grid grid-cols-3 gap-2.5">
             {[
-              { v: `${sharedStreak} ${t('kun', 'дн', 'd')}`, l: 'streak' },
+              { v: `${sharedStreak} ${t('kun', 'дн', 'd')}`, l: t('ketma-ket', 'подряд', 'streak') },
               { v: `${fraction(myToday)} · ${fraction(partnerToday)}`, l: t('bugun', 'сегодня', 'today') },
               { v: `${weekPct}%`, l: t('hafta rejasi', 'план недели', 'week plan') },
             ].map((s) => (

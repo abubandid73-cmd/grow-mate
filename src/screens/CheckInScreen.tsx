@@ -116,7 +116,13 @@ export const CheckInScreen: React.FC = () => {
     setCustomTitle('');
   };
 
-  const chosenItems = [...options.filter((o) => selected.has(o.key)).map((o) => o.item), ...extra];
+  // Text typed in the "add" field counts even if "+" was never tapped.
+  const typed = customTitle.trim();
+  const chosenItems = [
+    ...options.filter((o) => selected.has(o.key)).map((o) => o.item),
+    ...extra,
+    ...(typed ? [{ title: typed, minutes: 30, skill: skillForTitle(typed) }] : []),
+  ];
   const needsFile = proofType !== 'none' && !proofFile && !(todayCheckIn?.proofUrl && todayCheckIn.proofType === proofType);
   const points = PROOF_POINTS[proofType];
 
@@ -135,6 +141,7 @@ export const CheckInScreen: React.FC = () => {
       options
         .filter((o) => o.taskId && selected.has(o.key) && !todayTasks.find((tk) => tk.id === o.taskId)?.completed)
         .forEach((o) => toggleTask(o.taskId!));
+      setCustomTitle('');
       navigateBack();
     } catch (err: any) {
       showToast(
@@ -178,6 +185,15 @@ export const CheckInScreen: React.FC = () => {
       </div>
 
       <p className="mt-8 mb-3 text-[16px] font-semibold text-muted">1. {t('Nima qildingiz?', 'Что сделали?', 'What did you do?')}</p>
+      {options.length === 0 && extra.length === 0 && (
+        <p className="mb-3 text-[15px] text-muted leading-snug">
+          {t(
+            'Bugun uchun vazifa yo‘q. Bugun nima qilganingizni pastga yozing.',
+            'На сегодня задач нет. Напишите ниже, что сделали сегодня.',
+            'No tasks for today. Write below what you did today.'
+          )}
+        </p>
+      )}
       <div className="space-y-3">
         {options.map((o) => {
           const on = selected.has(o.key);
@@ -227,7 +243,11 @@ export const CheckInScreen: React.FC = () => {
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addCustom()}
-            placeholder={t('Boshqa ish qo‘shish…', 'Добавить другое…', 'Add something else…')}
+            placeholder={
+              options.length === 0 && extra.length === 0
+                ? t('Masalan: 30 daqiqa ingliz tili', 'Например: 30 минут английского', 'e.g. 30 min of English')
+                : t('Boshqa ish qo‘shish…', 'Добавить другое…', 'Add something else…')
+            }
             className="flex-1 h-14 px-6 rounded-full bg-surface border border-line text-[16px] focus:outline-none focus:border-accent"
           />
           <IconButton label={t("Qo'shish", 'Добавить', 'Add')} onClick={addCustom}>
@@ -334,6 +354,17 @@ export const CheckInScreen: React.FC = () => {
       </div>
 
       <div className="mt-auto pt-10">
+        {!sending && (chosenItems.length === 0 || needsFile || recording) && (
+          <p className="mb-3 text-center text-[15px] font-semibold text-muted">
+            {recording
+              ? t('Avval ovoz yozishni to‘xtating', 'Сначала остановите запись', 'Stop recording first')
+              : chosenItems.length === 0
+              ? t('Kamida bitta ishni belgilang yoki yozing', 'Отметьте или напишите хотя бы одно дело', 'Pick or write at least one thing')
+              : proofType === 'audio'
+              ? t('Ovoz yozing yoki isbotni “Yo‘q” qiling', 'Запишите голос или выберите «Нет»', 'Record your voice or choose “None”')
+              : t('Rasm qo‘shing yoki isbotni “Yo‘q” qiling', 'Добавьте фото или выберите «Нет»', 'Add a picture or choose “None”')}
+          </p>
+        )}
         <PrimaryButton disabled={chosenItems.length === 0 || needsFile || recording} loading={sending} onClick={submit}>
           {t('Yuborish', 'Отправить', 'Send')}
         </PrimaryButton>
