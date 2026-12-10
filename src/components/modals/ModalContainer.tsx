@@ -32,6 +32,7 @@ import { useApp } from '../../context/AppContext';
 import { goalCategories, uzbekRegions } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
 import { apiPageUrl, openExternalPage } from '../../services/firebase';
+import { timeAgo } from '../../services/format';
 import { WallpaperType, TaskPriority, AIPlanRoutineItem, MatchPreferences } from '../../types';
 
 export const ModalContainer: React.FC = () => {
@@ -412,7 +413,7 @@ export const ModalContainer: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => toggleLikeGoalPost(liveGoalPost.id)}
-                    className={`px-2.5 py-1.5 rounded-full border flex items-center gap-1 text-xs font-bold ${
+                    className={`px-2.5 py-1.5 rounded-full border flex items-center gap-1 text-[15px] font-bold ${
                       liveGoalPost.likedByIds?.includes(user.id)
                         ? 'bg-coral-soft border-coral/30 text-coral'
                         : 'bg-surface-2 border-line text-muted'
@@ -453,19 +454,19 @@ export const ModalContainer: React.FC = () => {
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
                   <MapPin size={14} className="mx-auto text-accent mb-0.5" />
-                  <p className="text-xs font-bold text-ink">{liveGoalPost.location}</p>
+                  <p className="text-[15px] font-bold text-ink">{liveGoalPost.location}</p>
                   <p className="text-[10px] text-muted">Hudud</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
                   <Clock size={14} className="mx-auto text-accent mb-0.5" />
-                  <p className="text-xs font-bold text-ink">
+                  <p className="text-[15px] font-bold text-ink">
                     {liveGoalPost.durationDays} kun
                   </p>
                   <p className="text-[10px] text-muted">Muddat</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
                   <Users size={14} className="mx-auto text-accent mb-0.5" />
-                  <p className="text-xs font-bold text-ink">
+                  <p className="text-[15px] font-bold text-ink">
                     {liveGoalPost.memberIds?.length || 1}/{liveGoalPost.peopleNeeded}
                   </p>
                   <p className="text-[10px] text-muted">A'zolar</p>
@@ -501,7 +502,7 @@ export const ModalContainer: React.FC = () => {
                 return (
                   <div className="p-3.5 rounded-2xl bg-surface-2 border border-line space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-ink">
+                      <span className="text-[15px] font-extrabold text-ink">
                         👥 {t("Guruh a'zolari", 'Участники группы', 'Group Members')}
                       </span>
                       <span className="text-[11px] font-bold text-muted">
@@ -514,7 +515,7 @@ export const ModalContainer: React.FC = () => {
                           key={m.id}
                           className="flex items-center gap-2.5 p-2 rounded-xl bg-surface border border-line"
                         >
-                          <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                          <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center text-[13px] font-bold shrink-0 overflow-hidden">
                             {m.avatar ? (
                               <img src={m.avatar} alt={m.name} className="w-full h-full object-cover" />
                             ) : (
@@ -522,7 +523,7 @@ export const ModalContainer: React.FC = () => {
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold text-ink truncate">
+                            <p className="text-[15px] font-bold text-ink truncate">
                               {m.name}
                               {m.isMe ? ` (${t('Siz', 'Вы', 'You')})` : ''}
                             </p>
@@ -557,7 +558,7 @@ export const ModalContainer: React.FC = () => {
 
               <div className="p-3.5 rounded-2xl bg-surface-2 border border-line space-y-1">
                 <span className="text-[11px] font-bold text-muted">Tavsif</span>
-                <p className="text-xs text-ink leading-relaxed">
+                <p className="text-[15px] text-ink leading-relaxed">
                   {liveGoalPost.description}
                 </p>
               </div>
@@ -567,7 +568,7 @@ export const ModalContainer: React.FC = () => {
                 (liveGoalPost.pendingRequests?.length || 0) > 0 && (
                   <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-extrabold text-ink">
+                      <span className="text-[15px] font-extrabold text-ink">
                         🔔 {t(
                           `Qo'shilish so'rovlari (${liveGoalPost.pendingRequests?.length || 0})`,
                           `Запросы на вступление (${liveGoalPost.pendingRequests?.length || 0})`,
@@ -582,7 +583,7 @@ export const ModalContainer: React.FC = () => {
                           className="p-2.5 rounded-xl bg-surface border border-amber-100 flex items-center justify-between gap-2"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                            <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-[13px] shrink-0 overflow-hidden">
                               {req.userAvatar ? (
                                 <img
                                   src={req.userAvatar}
@@ -594,7 +595,7 @@ export const ModalContainer: React.FC = () => {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-ink truncate">
+                              <p className="text-[15px] font-bold text-ink truncate">
                                 {req.userName}
                                 {req.userAge ? `, ${req.userAge}` : ''}
                               </p>
@@ -626,7 +627,7 @@ export const ModalContainer: React.FC = () => {
 
               {/* Comments Section */}
               <div className="space-y-2">
-                <span className="text-xs font-bold text-ink">
+                <span className="text-[15px] font-bold text-ink">
                   Izohlar ({liveGoalPost.comments?.length || 0})
                 </span>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
@@ -634,7 +635,7 @@ export const ModalContainer: React.FC = () => {
                     (c: { id: string; authorName: string; text: string; createdAt: string }) => (
                       <div
                         key={c.id}
-                        className="p-2.5 rounded-xl bg-surface-2 border border-line text-xs"
+                        className="p-2.5 rounded-xl bg-surface-2 border border-line text-[15px]"
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-ink">{c.authorName}</span>
@@ -661,7 +662,7 @@ export const ModalContainer: React.FC = () => {
                       }
                     }}
                     placeholder="Izoh yozing..."
-                    className="flex-1 h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs focus:outline-none focus:border-accent"
+                    className="flex-1 h-12 px-3 rounded-xl bg-surface-2 border border-line text-[15px] focus:outline-none focus:border-accent"
                   />
                   <button
                     onClick={() => {
@@ -669,7 +670,7 @@ export const ModalContainer: React.FC = () => {
                       addGoalPostComment(liveGoalPost.id, commentText);
                       setCommentText('');
                     }}
-                    className="px-3.5 h-10 rounded-xl gm-btn-primary text-xs font-bold"
+                    className="px-3.5 h-12 rounded-xl gm-btn-primary text-[15px] font-bold"
                   >
                     Yuborish
                   </button>
@@ -703,7 +704,7 @@ export const ModalContainer: React.FC = () => {
                         <>
                           <button
                             onClick={() => openGoalGroupChat(liveGoalPost.id)}
-                            className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold flex items-center justify-center gap-1.5"
+                            className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold flex items-center justify-center gap-1.5"
                           >
                             <MessageCircle size={16} />
                             <span>
@@ -717,7 +718,7 @@ export const ModalContainer: React.FC = () => {
                           {!isAuthor && (
                             <button
                               onClick={() => leaveGoalPost(liveGoalPost.id)}
-                              className="px-3.5 h-11 rounded-2xl bg-surface-2 text-muted text-xs font-bold"
+                              className="px-3.5 h-11 rounded-2xl bg-surface-2 text-muted text-[15px] font-bold"
                             >
                               {t('Chiqish', 'Выйти', 'Leave')}
                             </button>
@@ -726,14 +727,14 @@ export const ModalContainer: React.FC = () => {
                       ) : isPending ? (
                         <button
                           onClick={() => cancelGoalJoinRequest(liveGoalPost.id)}
-                          className="flex-1 h-11 rounded-2xl bg-amber-500/15 text-amber-800 border border-amber-300 text-xs font-bold flex items-center justify-center gap-1.5"
+                          className="flex-1 h-11 rounded-2xl bg-amber-500/15 text-amber-800 border border-amber-300 text-[15px] font-bold flex items-center justify-center gap-1.5"
                         >
                           <span>⏳ {t("So'rovni bekor qilish", 'Отменить запрос', 'Cancel Request')}</span>
                         </button>
                       ) : isFull ? (
                         <button
                           disabled
-                          className="flex-1 h-11 rounded-2xl bg-surface-2 text-dim text-xs font-bold flex items-center justify-center cursor-not-allowed"
+                          className="flex-1 h-11 rounded-2xl bg-surface-2 text-dim text-[15px] font-bold flex items-center justify-center cursor-not-allowed"
                         >
                           {t("Joylar to'lgan", 'Места заполнены', 'Group Full')} ({memberCount}/
                           {liveGoalPost.peopleNeeded})
@@ -741,7 +742,7 @@ export const ModalContainer: React.FC = () => {
                       ) : (
                         <button
                           onClick={() => requestJoinGoalPost(liveGoalPost.id)}
-                          className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold flex items-center justify-center gap-1.5"
+                          className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold flex items-center justify-center gap-1.5"
                         >
                           <Check size={16} />
                           <span>
@@ -762,14 +763,14 @@ export const ModalContainer: React.FC = () => {
                               closeModal();
                               setCurrentScreen('create');
                             }}
-                            className="px-3.5 h-11 rounded-2xl bg-accent-soft text-accent text-xs font-bold flex items-center gap-1"
+                            className="px-3.5 h-11 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold flex items-center gap-1"
                           >
                             <Edit3 size={14} />
                             <span>{t('Tahrir', 'Изм.', 'Edit')}</span>
                           </button>
                           <button
                             onClick={() => deleteGoalPost(liveGoalPost.id)}
-                            className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
+                            className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -789,7 +790,7 @@ export const ModalContainer: React.FC = () => {
                 onClick={() => {
                   openModal('goal-post-detail', liveGoalPost);
                 }}
-                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
                 <span>📄 E'lon tafsilotlari va izohlar</span>
                 <span>&rarr;</span>
@@ -800,7 +801,7 @@ export const ModalContainer: React.FC = () => {
                   toggleSaveGoalPost(liveGoalPost.id);
                   closeModal();
                 }}
-                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
                 <span>
                   {savedPostIds.includes(liveGoalPost.id)
@@ -815,7 +816,7 @@ export const ModalContainer: React.FC = () => {
                   shareGoalPost(liveGoalPost.id);
                   closeModal();
                 }}
-                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink flex items-center justify-between"
+                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
                 <span>🔗 Havolani ulashish (Share)</span>
                 <Share2 size={15} />
@@ -829,14 +830,14 @@ export const ModalContainer: React.FC = () => {
                       closeModal();
                       setCurrentScreen('create');
                     }}
-                    className="w-full p-3 rounded-2xl bg-accent-soft text-accent text-xs font-bold flex items-center justify-between"
+                    className="w-full p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold flex items-center justify-between"
                   >
                     <span>✏️ E'lonni tahrirlash</span>
                     <Edit3 size={15} />
                   </button>
                   <button
                     onClick={() => deleteGoalPost(liveGoalPost.id)}
-                    className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center justify-between"
+                    className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold flex items-center justify-between"
                   >
                     <span>🗑️ E'lonni o'chirish</span>
                     <Trash2 size={15} />
@@ -850,7 +851,7 @@ export const ModalContainer: React.FC = () => {
                       id: liveGoalPost.id,
                     });
                   }}
-                  className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-xs font-bold flex items-center justify-between"
+                  className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-[15px] font-bold flex items-center justify-between"
                 >
                   <span>⚠️ Shikoyat yuborish (Report Post)</span>
                   <ShieldAlert size={15} className="text-amber" />
@@ -861,95 +862,124 @@ export const ModalContainer: React.FC = () => {
 
           {/* 2. PARTNER PROFILE MODAL */}
           {activeModal === 'partner-profile' && modalPayload && (
-            <div className="py-3.5 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-[17px] font-bold text-ink">
-                    {modalPayload.name}, {modalPayload.age}
+            <div className="pt-1 pb-1 space-y-5">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 shrink-0 rounded-full bg-surface-2 overflow-hidden flex items-center justify-center text-[24px] font-extrabold text-ink">
+                  {modalPayload.avatar && !String(modalPayload.avatar).includes('unsplash') ? (
+                    <img src={modalPayload.avatar} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    (modalPayload.name || '?').charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[20px] font-extrabold text-ink leading-tight truncate">
+                    {modalPayload.name}
+                    {modalPayload.age ? `, ${modalPayload.age}` : ''}
                   </h3>
-                  <p className="text-xs text-muted">
-                    📍 {modalPayload.location} • 🔥 {modalPayload.streak || 10} kun streak
+                  <p className="text-[15px] font-semibold text-muted mt-0.5 truncate">
+                    {[
+                      modalPayload.location ? `📍 ${modalPayload.location}` : '',
+                      `🔥 ${modalPayload.streak || 0} ${t('kun', 'дн.', 'days')}`,
+                    ]
+                      .filter(Boolean)
+                      .join('  ·  ')}
                   </p>
                 </div>
-                <span className="text-xs font-bold text-accent bg-accent-soft px-3 py-1 rounded-full">
-                  {modalPayload.matchScore || 92}% Mos
-                </span>
-              </div>
-
-              <p className="text-xs text-ink leading-relaxed bg-surface-2 p-3 rounded-2xl border border-line">
-                {modalPayload.bio}
-              </p>
-
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-muted">Maqsad va vaqti</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(modalPayload.goals || []).map((g: string, i: number) => (
-                    <span
-                      key={i}
-                      className="text-[11px] font-semibold bg-accent-soft text-accent px-2.5 py-1 rounded-full"
-                    >
-                      🎯 {g}
-                    </span>
-                  ))}
-                </div>
-                {modalPayload.availability && (
-                  <p className="text-xs text-muted pt-1">
-                    ⏰ Bo'sh vaqti: {modalPayload.availability}
-                  </p>
+                {typeof modalPayload.matchScore === 'number' && modalPayload.matchScore > 0 && (
+                  <span className="shrink-0 text-[14px] font-bold text-accent bg-accent-soft px-3 py-1.5 rounded-full">
+                    {modalPayload.matchScore}% {t('mos', 'совп.', 'match')}
+                  </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-2">
+              {modalPayload.bio && (
+                <p className="text-[16px] text-ink leading-relaxed bg-surface-2 px-4 py-3.5 rounded-[20px]">
+                  {modalPayload.bio}
+                </p>
+              )}
+
+              {((modalPayload.goals || []).length > 0 || modalPayload.availability) && (
+                <div>
+                  <span className="gm-label">{t('Maqsad va vaqti', 'Цели и время', 'Goals & time')}</span>
+                  {(modalPayload.goals || []).length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-2">
+                      {(modalPayload.goals || []).map((g: string, i: number) => (
+                        <span key={i} className="text-[14px] font-semibold bg-accent-soft text-accent px-3 py-1.5 rounded-full">
+                          🎯 {g}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {modalPayload.availability && (
+                    <p className="text-[15px] font-semibold text-muted">
+                      ⏰ {t("Bo'sh vaqti", 'Свободное время', 'Free time')}: {modalPayload.availability}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="space-y-2.5 pt-1">
                 {connectionStates[modalPayload.id] === 'connected' ? (
-                  <>
-                    <button
-                      onClick={() => {
-                        closeModal();
-                        setActiveThreadId(modalPayload.id);
-                        setCurrentScreen('chat');
-                      }}
-                      className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold"
-                    >
-                      Xabar yozish (Chat)
-                    </button>
-                    <button
-                      onClick={() => {
-                        endPartnership(modalPayload.id);
-                        closeModal();
-                      }}
-                      className="px-3 h-11 rounded-2xl bg-amber-soft text-ink text-xs font-bold"
-                    >
-                      Hamkorlikni tugatish
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeModal();
+                      setActiveThreadId(modalPayload.id);
+                      setCurrentScreen('chat');
+                    }}
+                    className="w-full h-14 rounded-full gm-btn-primary text-[16px]"
+                  >
+                    {t('Xabar yozish', 'Написать', 'Message')}
+                  </button>
                 ) : connectionStates[modalPayload.id] === 'pending' ? (
                   <button
+                    type="button"
                     onClick={() => {
                       cancelConnectionRequest(modalPayload.id);
                       closeModal();
                     }}
-                    className="flex-1 h-11 rounded-2xl bg-surface-2 border border-line text-muted text-xs font-bold"
+                    className="w-full h-14 rounded-full gm-btn-secondary text-[16px]"
                   >
-                    ⏳ So'rovni bekor qilish
+                    {t("So'rovni bekor qilish", 'Отменить запрос', 'Cancel request')}
                   </button>
                 ) : (
                   <button
+                    type="button"
                     onClick={() => {
                       sendConnectionRequest(modalPayload.id);
                       closeModal();
                     }}
-                    className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                    className="w-full h-14 rounded-full gm-btn-primary text-[16px]"
                   >
-                    Bog'lanish so'rovi yuborish
+                    {t("Hamkorlik so'rovi yuborish", 'Отправить запрос', 'Send partner request')}
                   </button>
                 )}
 
-                <button
-                  onClick={() => blockUser(modalPayload.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
-                >
-                  Bloklash
-                </button>
+                <div className="gm-group">
+                  {connectionStates[modalPayload.id] === 'connected' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        endPartnership(modalPayload.id);
+                        closeModal();
+                      }}
+                      className="gm-row"
+                    >
+                      <span className="flex-1">{t('Hamkorlikni tugatish', 'Завершить партнёрство', 'End partnership')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openModal('report-block', modalPayload)}
+                    className="gm-row"
+                  >
+                    <span className="flex-1">{t('Shikoyat qilish', 'Пожаловаться', 'Report')}</span>
+                    <ShieldAlert size={19} className="text-amber" />
+                  </button>
+                  <button type="button" onClick={() => blockUser(modalPayload.id)} className="gm-row !text-coral">
+                    <span className="flex-1">{t('Bloklash', 'Заблокировать', 'Block')}</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -959,7 +989,7 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-3.5">
               <div className="p-3.5 rounded-2xl bg-accent-soft flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold text-accent">
+                  <p className="text-[15px] font-semibold text-accent">
                     {modalPayload.name} bilan moslik ko'rsatkichi
                   </p>
                   <p className="text-[11px] text-accent">
@@ -990,7 +1020,7 @@ export const ModalContainer: React.FC = () => {
                     key={i}
                     className="p-3 rounded-xl bg-surface-2 border border-line space-y-1"
                   >
-                    <div className="flex items-center justify-between text-xs font-bold">
+                    <div className="flex items-center justify-between text-[15px] font-bold">
                       <span className="text-ink">{item.criterion}</span>
                       <span className="text-accent">{item.score}%</span>
                     </div>
@@ -1010,7 +1040,7 @@ export const ModalContainer: React.FC = () => {
                     closeModal();
                   }
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 {connectionStates[modalPayload.id] === 'connected'
                   ? 'Xabar yozish (Chat)'
@@ -1022,7 +1052,7 @@ export const ModalContainer: React.FC = () => {
           {/* 4. MATCHING PREFERENCES MODAL (Editable Form) */}
           {activeModal === 'match-preferences' && (
             <div className="py-3.5 space-y-3">
-              <p className="text-xs text-muted">
+              <p className="text-[15px] text-muted">
                 AI Match mezonlarini o'zgartiring va tavsiyalarni yangilang:
               </p>
 
@@ -1113,7 +1143,7 @@ export const ModalContainer: React.FC = () => {
                   updateUser({ availability: prefAvailability });
                   closeModal();
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 Mezonlarni saqlash
               </button>
@@ -1302,7 +1332,7 @@ export const ModalContainer: React.FC = () => {
           {/* 5B. INVITE MEMBER TO TEAM MODAL */}
           {activeModal === 'invite-member' && modalPayload && (
             <div className="py-3.5 space-y-2.5">
-              <p className="text-xs text-muted">
+              <p className="text-[15px] text-muted">
                 <b>{modalPayload.name}</b> jamoasiga taklif qilish uchun hamroh tanlang:
               </p>
               <div className="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
@@ -1321,19 +1351,19 @@ export const ModalContainer: React.FC = () => {
                             className="w-9 h-9 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-xs">
+                          <div className="w-9 h-9 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-[13px]">
                             {p.name.charAt(0)}
                           </div>
                         )}
                         <div>
-                          <p className="text-xs font-bold text-ink">{p.name}</p>
+                          <p className="text-[15px] font-bold text-ink">{p.name}</p>
                           <p className="text-[10px] text-muted">{p.location}</p>
                         </div>
                       </div>
                       <button
                         disabled={alreadyInTeam}
                         onClick={() => inviteTeamMember(modalPayload.id, p.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                        className={`px-3 py-1.5 rounded-xl text-[15px] font-bold ${
                           alreadyInTeam
                             ? 'bg-surface-2 text-muted'
                             : 'bg-accent text-accent-ink'
@@ -1351,11 +1381,11 @@ export const ModalContainer: React.FC = () => {
           {/* 5C. SCHEDULE CHECK-IN MODAL */}
           {activeModal === 'schedule-checkin' && (
             <div className="py-3.5 space-y-3">
-              <p className="text-xs text-muted">
+              <p className="text-[15px] text-muted">
                 Hamrohingiz bilan navbatdagi check-in vaqtini belgilang:
               </p>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Sana va vaqt
                 </label>
                 <input
@@ -1367,7 +1397,7 @@ export const ModalContainer: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Check-in mavzusi
                 </label>
                 <input
@@ -1385,7 +1415,7 @@ export const ModalContainer: React.FC = () => {
                     checkInTopic.trim() || 'Kunlik check-in'
                   );
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 Check-in belgilash va xabar yuborish
               </button>
@@ -1394,30 +1424,43 @@ export const ModalContainer: React.FC = () => {
 
           {/* 6. REPORT / BLOCK USER MODAL */}
           {activeModal === 'report-block' && modalPayload && (
-            <div className="py-3.5 space-y-2.5">
-              <p className="text-xs text-muted">
-                Grow Mate xavfsizlik qoidalariga muvofiq <b>{modalPayload.name}</b> bo'yicha amal tanlang:
+            <div className="pt-1 pb-1 space-y-5">
+              <p className="text-[16px] text-muted leading-snug">
+                {t(
+                  `${modalPayload.name} haqida nima bo'ldi? Shikoyatni Grow Mate jamoasi ko'rib chiqadi.`,
+                  `Что случилось с ${modalPayload.name}? Жалобу рассмотрит команда Grow Mate.`,
+                  `What happened with ${modalPayload.name}? The Grow Mate team will review your report.`
+                )}
               </p>
-              {[
-                'Spam yoki reklama tarqatish',
-                "Nojo'ya xatti-harakat yoki haqorat",
-                "Soxta profil ma'lumotlari",
-              ].map((reason, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => reportUser(modalPayload.id, reason)}
-                  className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-xs font-bold flex items-center justify-between"
-                >
-                  <span>⚠️ Shikoyat: {reason}</span>
-                  <ShieldAlert size={16} className="text-amber" />
-                </button>
-              ))}
+              <div>
+                <span className="gm-label">{t('Sabab', 'Причина', 'Reason')}</span>
+                <div className="gm-group">
+                  {(
+                    [
+                      ['Spam yoki reklama', 'Спам или реклама', 'Spam or advertising'],
+                      ["Haqorat yoki nojo'ya xatti-harakat", 'Оскорбления или неуместное поведение', 'Harassment or inappropriate behaviour'],
+                      ["Soxta profil", 'Фейковый профиль', 'Fake profile'],
+                      ["Boshqa", 'Другое', 'Other'],
+                    ] as const
+                  ).map(([uz, ru, en]) => (
+                    <button
+                      key={uz}
+                      type="button"
+                      onClick={() => reportUser(modalPayload.id, uz)}
+                      className="gm-row"
+                    >
+                      <span className="flex-1">{t(uz, ru, en)}</span>
+                      <ChevronRight size={18} className="text-muted" />
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
+                type="button"
                 onClick={() => blockUser(modalPayload.id)}
-                className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center justify-between"
+                className="w-full h-14 rounded-full bg-coral-soft text-coral text-[16px] font-bold"
               >
-                <span>🚫 Foydalanuvchini bloklash (Block User)</span>
-                <Trash2 size={16} />
+                {t('Bloklash', 'Заблокировать', 'Block')}
               </button>
             </div>
           )}
@@ -1426,7 +1469,7 @@ export const ModalContainer: React.FC = () => {
           {(activeModal === 'quick-add' || activeModal === 'task-detail') && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   {t('Vazifa nomi', 'Название задачи', 'Task Title')}
                 </label>
                 <input
@@ -1530,7 +1573,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
+              <label className="flex items-center gap-2 text-[15px] font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
                 <input
                   type="checkbox"
                   checked={taskShared}
@@ -1583,7 +1626,7 @@ export const ModalContainer: React.FC = () => {
                       setCustomTaskDuration('');
                     }
                   }}
-                  className="flex-1 h-12 rounded-2xl gm-btn-primary text-xs font-bold"
+                  className="flex-1 h-12 rounded-2xl gm-btn-primary text-[15px] font-bold"
                 >
                   {activeModal === 'task-detail'
                     ? t("O'zgarishlarni saqlash", 'Сохранить изменения', 'Save Changes')
@@ -1596,7 +1639,7 @@ export const ModalContainer: React.FC = () => {
                           deleteTask(modalPayload.id);
                           closeModal();
                         }}
-                        className="px-3.5 h-12 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
+                        className="px-3.5 h-12 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
                       >
                         <Trash2 size={15} />
                       </button>
@@ -1669,7 +1712,7 @@ export const ModalContainer: React.FC = () => {
                         </div>
                         <div className="min-w-0">
                           <p
-                            className={`text-xs font-bold truncate ${
+                            className={`text-[15px] font-bold truncate ${
                               t.completed ? 'line-through text-muted' : 'text-ink'
                             }`}
                           >
@@ -1700,7 +1743,7 @@ export const ModalContainer: React.FC = () => {
 
               <button
                 onClick={() => openModal('quick-add')}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold flex items-center justify-center gap-1.5"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold flex items-center justify-center gap-1.5"
               >
                 <Plus size={15} />
                 <span>Yangi vazifa qo'shish</span>
@@ -1712,7 +1755,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'add-event' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Tadbir nomi
                 </label>
                 <input
@@ -1806,7 +1849,7 @@ export const ModalContainer: React.FC = () => {
                   setEventTitle('');
                   setCustomEventDuration('');
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 Kalendarga qo'shish
               </button>
@@ -1817,7 +1860,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'add-project' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Loyiha nomi
                 </label>
                 <input
@@ -1829,7 +1872,7 @@ export const ModalContainer: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Jami vazifalar soni: {projTotalTasks} ta
                 </label>
                 <input
@@ -1841,7 +1884,7 @@ export const ModalContainer: React.FC = () => {
                   className="w-full gm-input"
                 />
               </div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
+              <label className="flex items-center gap-2 text-[15px] font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
                 <input
                   type="checkbox"
                   checked={projShared}
@@ -1865,7 +1908,7 @@ export const ModalContainer: React.FC = () => {
                   });
                   setProjTitle('');
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 Loyihani yaratish
               </button>
@@ -1876,7 +1919,7 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-3">
               <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-ink">{liveProject.title}</p>
+                  <p className="text-[15px] font-bold text-ink">{liveProject.title}</p>
                   <p className="text-[11px] text-muted">
                     {liveProject.completedTasks}/{liveProject.totalTasks} vazifa bajarildi
                   </p>
@@ -1913,7 +1956,7 @@ export const ModalContainer: React.FC = () => {
                       progress: nextProgress,
                     });
                   }}
-                  className="p-3 rounded-2xl bg-accent-soft text-accent text-xs font-bold"
+                  className="p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold"
                 >
                   +1 Vazifa bajarildi
                 </button>
@@ -1921,7 +1964,7 @@ export const ModalContainer: React.FC = () => {
                   onClick={() =>
                     updateProject(liveProject.id, { isShared: !liveProject.isShared })
                   }
-                  className="p-3 rounded-2xl bg-accent-soft text-accent text-xs font-bold"
+                  className="p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold"
                 >
                   {liveProject.isShared ? 'Shaxsiy qilish' : 'Shared qilish'}
                 </button>
@@ -1935,13 +1978,13 @@ export const ModalContainer: React.FC = () => {
                     }
                     closeModal();
                   }}
-                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
                 >
                   Saqlash
                 </button>
                 <button
                   onClick={() => deleteProject(liveProject.id)}
-                  className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
+                  className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
                 >
                   O'chirish
                 </button>
@@ -1953,7 +1996,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'add-goal' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Maqsad nomi
                 </label>
                 <input
@@ -2079,7 +2122,7 @@ export const ModalContainer: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Maqsad hajmi (sessiyalar soni): {goalTotalSessions}
                 </label>
                 <input
@@ -2127,7 +2170,7 @@ export const ModalContainer: React.FC = () => {
                   setCustomGoalSubcategory('');
                   setCustomGoalLocation('');
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 Maqsadni yaratish
               </button>
@@ -2138,7 +2181,7 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-3">
               <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-ink">{liveGoal.title}</p>
+                  <p className="text-[15px] font-bold text-ink">{liveGoal.title}</p>
                   <p className="text-[11px] text-muted">
                     {liveGoal.completedSessions}/{liveGoal.totalSessions} sessiya
                   </p>
@@ -2149,7 +2192,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-xs font-bold text-ink">
+                <span className="text-[15px] font-bold text-ink">
                   Bosqichlar (Milestones)
                 </span>
                 {(liveGoal.milestones || []).map(
@@ -2170,7 +2213,7 @@ export const ModalContainer: React.FC = () => {
                           <Check size={11} />
                         </div>
                         <span
-                          className={`text-xs font-semibold ${
+                          className={`text-[15px] font-semibold ${
                             ms.completed ? 'line-through text-muted' : 'text-ink'
                           }`}
                         >
@@ -2197,7 +2240,7 @@ export const ModalContainer: React.FC = () => {
                   value={milestoneTitle}
                   onChange={(e) => setMilestoneTitle(e.target.value)}
                   placeholder="Yangi bosqich qo'shish..."
-                  className="flex-1 h-10 px-3 rounded-xl bg-surface-2 border border-line text-xs"
+                  className="flex-1 h-12 px-3 rounded-xl bg-surface-2 border border-line text-[15px]"
                 />
                 <button
                   onClick={() => {
@@ -2205,7 +2248,7 @@ export const ModalContainer: React.FC = () => {
                     addGoalMilestone(liveGoal.id, milestoneTitle);
                     setMilestoneTitle('');
                   }}
-                  className="px-3 h-10 rounded-xl gm-btn-primary text-xs font-bold"
+                  className="px-3 h-12 rounded-xl gm-btn-primary text-[15px] font-bold"
                 >
                   + Qo'shish
                 </button>
@@ -2214,19 +2257,19 @@ export const ModalContainer: React.FC = () => {
               <div className="flex items-center gap-2 pt-1">
                 <button
                   onClick={() => updateGoalProgress(liveGoal.id, 1)}
-                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
                 >
                   +1 Sessiya bajarish
                 </button>
                 <button
                   onClick={() => togglePauseGoal(liveGoal.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-surface-2 border border-line text-xs font-bold text-ink"
+                  className="px-3.5 h-11 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink"
                 >
                   {liveGoal.paused ? 'Davom ettirish' : 'Pauza'}
                 </button>
                 <button
                   onClick={() => deleteGoal(liveGoal.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold"
+                  className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -2238,7 +2281,7 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'edit-routine' && (
             <div className="py-3.5 space-y-3">
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Odat / Vazifa nomi
                 </label>
                 <input
@@ -2323,7 +2366,7 @@ export const ModalContainer: React.FC = () => {
                     }
                     closeModal();
                   }}
-                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
                 >
                   Saqlash
                 </button>
@@ -2335,7 +2378,7 @@ export const ModalContainer: React.FC = () => {
                       closeModal();
                     }}
                     aria-label="O'chirish"
-                    className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-xs font-bold flex items-center gap-1"
+                    className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold flex items-center gap-1"
                   >
                     <Trash2 size={14} />
                     <span>O'chirish</span>
@@ -2365,12 +2408,12 @@ export const ModalContainer: React.FC = () => {
                           className="w-10 h-10 rounded-full object-cover"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-xs">
+                        <div className="w-10 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-[13px]">
                           {person.name.charAt(0)}
                         </div>
                       )}
                       <div>
-                        <p className="text-xs font-bold text-ink">{person.name}</p>
+                        <p className="text-[15px] font-bold text-ink">{person.name}</p>
                         <p className="text-[10px] text-muted">
                           {person.location} • 🔥 {person.streak}d
                         </p>
@@ -2386,7 +2429,7 @@ export const ModalContainer: React.FC = () => {
                           sendConnectionRequest(person.id);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-accent-soft text-accent text-xs font-bold flex items-center gap-1"
+                      className="px-3 py-1.5 rounded-xl bg-accent-soft text-accent text-[15px] font-bold flex items-center gap-1"
                     >
                       <MessageCircle size={13} />
                       <span>
@@ -2401,84 +2444,103 @@ export const ModalContainer: React.FC = () => {
 
           {/* 8. NOTIFICATIONS MODAL */}
           {activeModal === 'notifications' && (
-            <div className="py-3 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-muted">
-                  So'nggi xabarlar ({notifications.filter((n) => !n.read).length} yangi)
-                </span>
-                <button
-                  onClick={markAllNotificationsRead}
-                  className="text-xs font-semibold text-accent"
-                >
-                  Hammasini o'qilgan qilish
-                </button>
-              </div>
-
-              <div className="space-y-2 max-h-60 overflow-y-auto no-scrollbar">
-                {notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    onClick={() => openNotification(n)}
-                    className={`p-3 rounded-2xl border text-xs cursor-pointer flex items-start justify-between gap-2 ${
-                      n.read
-                        ? 'bg-surface-2 border-line text-muted'
-                        : 'bg-accent-soft/60 border-accent-soft text-ink font-medium'
-                    }`}
-                  >
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-ink">{n.title}</span>
-                        <span className="text-[10px] text-muted">{n.time}</span>
-                      </div>
-                      <p className="text-[11px] leading-relaxed">{n.message}</p>
-                    </div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteNotification(n.id);
-                      }}
-                      aria-label="O'chirish"
-                      className="p-1 text-muted hover:text-coral"
-                    >
-                      <Trash2 size={13} />
+            <div className="pt-1 pb-1 space-y-5">
+              {notifications.length > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[14px] font-bold text-muted">
+                    {t(
+                      `${notifications.filter((n) => !n.read).length} ta yangi`,
+                      `Новых: ${notifications.filter((n) => !n.read).length}`,
+                      `${notifications.filter((n) => !n.read).length} new`
+                    )}
+                  </span>
+                  {notifications.some((n) => !n.read) && (
+                    <button type="button" onClick={markAllNotificationsRead} className="text-[14px] font-bold text-accent">
+                      {t("Hammasini o'qildi", 'Прочитать все', 'Mark all read')}
                     </button>
-                  </div>
-                ))}
-                {notifications.length === 0 && (
-                  <p className="text-xs text-center text-muted py-4">
-                    Bildirishnomalar yo'q
-                  </p>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
-              {/* Notification Settings toggles */}
-              <div className="p-3 rounded-2xl bg-surface-2 border border-line space-y-2">
-                <span className="text-[11px] font-bold text-ink block">
-                  Bildirishnoma sozlamalari
-                </span>
-                {(
-                  [
-                    { key: 'partnerActivity', label: "Hamroh faolligi va so'rovlar" },
-                    { key: 'dailyReminder', label: 'Kunlik vazifa eslatmalari' },
-                    { key: 'teamUpdates', label: 'Jamoa xabarlari' },
-                    { key: 'chatMessages', label: 'Chat xabarlari' },
-                  ] as const
-                ).map((item) => (
-                  <label
-                    key={item.key}
-                    className="flex items-center justify-between text-xs text-ink cursor-pointer"
-                  >
-                    <span>{item.label}</span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(notificationSettings[item.key])}
-                      onChange={(e) =>
-                        updateNotificationSettings({ [item.key]: e.target.checked })
-                      }
-                      className="accent-accent"
-                    />
-                  </label>
-                ))}
+              {notifications.length === 0 ? (
+                <div className="py-10 text-center space-y-2">
+                  <div className="w-14 h-14 rounded-full bg-surface-2 flex items-center justify-center mx-auto text-[26px]">
+                    🔔
+                  </div>
+                  <p className="text-[17px] font-bold text-ink">
+                    {t("Hozircha bildirishnoma yo'q", 'Пока нет уведомлений', 'No notifications yet')}
+                  </p>
+                  <p className="text-[15px] text-muted max-w-[260px] mx-auto">
+                    {t(
+                      "Hamkorlik so'rovlari va javoblar shu yerda chiqadi.",
+                      'Здесь появятся запросы и ответы партнёров.',
+                      'Partner requests and replies will show up here.'
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[52vh] overflow-y-auto no-scrollbar">
+                  {notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => openNotification(n)}
+                      onKeyDown={(e) => e.key === 'Enter' && openNotification(n)}
+                      className={`relative p-4 pr-12 rounded-[20px] cursor-pointer transition-colors ${
+                        n.read ? 'bg-surface-2' : 'bg-accent-soft'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        {!n.read && <span className="mt-[7px] w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden />}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[16px] font-bold text-ink leading-snug">{n.title}</p>
+                          <p className="text-[15px] text-ink/80 leading-snug mt-0.5">{n.message}</p>
+                          <p className="text-[13px] font-semibold text-muted mt-1.5">
+                            {n.createdAt ? timeAgo(n.createdAt, language) : n.time}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteNotification(n.id);
+                        }}
+                        aria-label={t("O'chirish", 'Удалить', 'Delete')}
+                        className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center text-muted active:bg-surface-3"
+                      >
+                        <X size={17} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <span className="gm-label">{t('Bildirishnoma sozlamalari', 'Настройки уведомлений', 'Notification settings')}</span>
+                <div className="gm-group">
+                  {(
+                    [
+                      { key: 'partnerActivity', label: t("Hamkor so'rovlari va faolligi", 'Запросы и активность партнёра', 'Partner requests & activity') },
+                      { key: 'dailyReminder', label: t('Kunlik eslatmalar', 'Ежедневные напоминания', 'Daily reminders') },
+                      { key: 'teamUpdates', label: t('Jamoa xabarlari', 'Новости команды', 'Team updates') },
+                      { key: 'chatMessages', label: t('Chat xabarlari', 'Сообщения чата', 'Chat messages') },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(notificationSettings[item.key])}
+                      onClick={() => updateNotificationSettings({ [item.key]: !notificationSettings[item.key] })}
+                      className="gm-row"
+                    >
+                      <span className="flex-1 min-w-0">{item.label}</span>
+                      <span className="gm-switch" aria-checked={Boolean(notificationSettings[item.key])} />
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -2606,7 +2668,7 @@ export const ModalContainer: React.FC = () => {
           {/* 9B. SUPPORT & HELP CENTER MODAL */}
           {activeModal === 'support' && (
             <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-accent-soft text-xs text-accent space-y-1">
+              <div className="p-3 rounded-2xl bg-accent-soft text-[15px] text-accent space-y-1">
                 <p className="font-bold flex items-center gap-1.5">
                   <HelpCircle size={15} />
                   <span>Grow Mate Qo'llab-quvvatlash Markazi</span>
@@ -2616,7 +2678,7 @@ export const ModalContainer: React.FC = () => {
                 </p>
               </div>
 
-              <div className="space-y-1.5 text-xs">
+              <div className="space-y-1.5 text-[15px]">
                 <p className="font-bold text-ink">Ko'p beriladigan savollar (FAQ):</p>
                 <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
                   <p className="font-bold text-ink">1. AI Match qanday ishlaydi?</p>
@@ -2633,7 +2695,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-ink mb-1">
+                <label className="block text-[15px] font-bold text-ink mb-1">
                   Murojaat yoki fikr-mulohaza yuborish
                 </label>
                 <textarea
@@ -2641,7 +2703,7 @@ export const ModalContainer: React.FC = () => {
                   onChange={(e) => setSupportMsg(e.target.value)}
                   rows={3}
                   placeholder="Xabaringizni yozing..."
-                  className="w-full rounded-2xl border border-line p-3 text-xs text-ink resize-none"
+                  className="w-full rounded-2xl border border-line p-3 text-[15px] text-ink resize-none"
                 />
               </div>
 
@@ -2655,7 +2717,7 @@ export const ModalContainer: React.FC = () => {
                   setSupportMsg('');
                   closeModal();
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 Xabarni yuborish
               </button>
@@ -2669,7 +2731,7 @@ export const ModalContainer: React.FC = () => {
                 <img src="/logo.png" alt="Grow Mate" className="w-12 h-12 rounded-2xl object-cover shrink-0" />
                 <div>
                   <h4 className="text-base font-extrabold text-[var(--ink)]">Grow Mate v2.0</h4>
-                  <p className="text-xs font-medium text-[var(--muted)]">
+                  <p className="text-[15px] font-medium text-[var(--muted)]">
                     {t(
                       'Shaxsiy o‘sish, odatlar va maqsaddoshlar platformasi',
                       'Платформа личного роста, привычек и единомышленников',
@@ -2695,7 +2757,7 @@ export const ModalContainer: React.FC = () => {
                   },
                 ].map((item) => (
                   <div key={item.title} className="p-3 rounded-2xl gm-bento-card space-y-0.5">
-                    <p className="text-xs font-extrabold text-[var(--ink)]">{item.title}</p>
+                    <p className="text-[15px] font-extrabold text-[var(--ink)]">{item.title}</p>
                     <p className="text-[11px] text-[var(--muted)]">{item.desc}</p>
                   </div>
                 ))}
@@ -2877,7 +2939,7 @@ export const ModalContainer: React.FC = () => {
                 <h3 className="text-base font-extrabold text-ink">
                   {t('Grow Mate PRO Imkoniyatlari', 'Преимущества Grow Mate PRO', 'Grow Mate PRO Benefits')}
                 </h3>
-                <p className="text-xs font-medium text-muted max-w-[260px] mx-auto leading-relaxed">
+                <p className="text-[15px] font-medium text-muted max-w-[260px] mx-auto leading-relaxed">
                   {t(
                     '2 barobar tezroq XP yig‘ing, e’lonlaringizni TOPda chiqaring va jiddiy maqsaddoshlarni toping.',
                     'Получайте 2x XP, поднимайте цели в ТОП и растите без ограничений.',
@@ -2896,7 +2958,7 @@ export const ModalContainer: React.FC = () => {
                 ].map((feature) => (
                   <div
                     key={feature}
-                    className="p-2.5 rounded-2xl bg-surface-2 border border-line/80 flex items-center gap-2.5 text-xs font-bold text-ink"
+                    className="p-2.5 rounded-2xl bg-surface-2 border border-line/80 flex items-center gap-2.5 text-[15px] font-bold text-ink"
                   >
                     <Check size={15} className="text-accent stroke-[2.8] shrink-0" />
                     <span>{feature}</span>
@@ -2988,7 +3050,7 @@ export const ModalContainer: React.FC = () => {
                       )
                     );
                   }}
-                  className="w-full h-12 gm-btn-primary text-xs font-bold"
+                  className="w-full h-12 gm-btn-primary text-[15px] font-bold"
                 >
                   {t(
                     `👑 PRO ni Faollashtirish (${paymentMethod.toUpperCase()})`,
@@ -3003,7 +3065,7 @@ export const ModalContainer: React.FC = () => {
                     closeModal();
                     openModal('xp-shop');
                   }}
-                  className="w-full h-10 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-900 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full h-12 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-900 text-[15px] font-extrabold flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <span>⚡</span>
                   <span>
@@ -3037,7 +3099,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
-              <p className="text-xs text-muted">
+              <p className="text-[15px] text-muted">
                 {t(
                   "Kunlik vazifalar va Check-in orqali yig'gan XP laringizga quyidagi imkoniyatlarni xarid qiling:",
                   'Обменивайте заработанные за выполнение задач XP на бонусы и PRO-функции:',
@@ -3115,7 +3177,7 @@ export const ModalContainer: React.FC = () => {
                           {item.icon}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-extrabold text-ink truncate">
+                          <p className="text-[15px] font-extrabold text-ink truncate">
                             {item.title}
                           </p>
                           <p className="text-[11px] text-muted leading-snug mt-0.5">
@@ -3127,7 +3189,7 @@ export const ModalContainer: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => buyXpShopItem(item.id)}
-                        className={`px-3 py-2 rounded-xl text-xs font-extrabold shrink-0 transition-all ${
+                        className={`px-3 py-2 rounded-xl text-[15px] font-extrabold shrink-0 transition-all ${
                           canAfford
                             ? 'bg-invert text-invert-ink shadow-xs active:scale-95'
                             : 'bg-surface border border-line text-muted'
@@ -3149,13 +3211,13 @@ export const ModalContainer: React.FC = () => {
                 <Trophy size={30} />
               </div>
               <h3 className="text-base font-bold text-ink">{modalPayload.title}</h3>
-              <p className="text-xs text-muted">{modalPayload.description}</p>
+              <p className="text-[15px] text-muted">{modalPayload.description}</p>
               <button
                 onClick={() => {
                   claimBadgeReward(modalPayload.id);
                   closeModal();
                 }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-xs font-bold"
+                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
                 {modalPayload.isClaimed
                   ? 'Mukofot olingan ✓ (Yopish)'
@@ -3171,7 +3233,7 @@ export const ModalContainer: React.FC = () => {
             <div className="py-3.5 space-y-3">
               <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-ink">
+                  <p className="text-[15px] font-bold text-ink">
                     {t('Grow Mate Onlayn Reyting', 'Онлайн-рейтинг Grow Mate', 'Grow Mate Live Leaderboard')}
                   </p>
                   <p className="text-[11px] text-muted">
@@ -3196,7 +3258,7 @@ export const ModalContainer: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 text-center font-extrabold text-xs text-ink">
+                      <span className="w-6 text-center font-extrabold text-[13px] text-ink">
                         {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
                       </span>
                       <img
@@ -3205,7 +3267,7 @@ export const ModalContainer: React.FC = () => {
                         className="w-9 h-9 rounded-full object-cover shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-ink truncate">{lu.name}</p>
+                        <p className="text-[15px] font-bold text-ink truncate">{lu.name}</p>
                         <p className="text-[10px] text-muted truncate">
                           📍 {lu.location} • 🔥 {lu.streak}d streak
                         </p>

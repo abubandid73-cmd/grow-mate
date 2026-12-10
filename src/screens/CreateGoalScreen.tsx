@@ -169,7 +169,7 @@ export const CreateGoalScreen: React.FC = () => {
       className="pb-28 px-4 pt-3 space-y-4 max-w-md mx-auto"
     >
       {editingGoalPost && (
-        <div className="p-3 rounded-2xl bg-accent-soft border border-accent-soft flex items-center justify-between text-xs">
+        <div className="p-3 rounded-2xl bg-accent-soft border border-accent-soft flex items-center justify-between text-[15px]">
           <span className="font-bold text-accent">
             ✏️ Maqsad tahrirlanmoqda: {editingGoalPost.title}
           </span>
@@ -190,7 +190,7 @@ export const CreateGoalScreen: React.FC = () => {
       {errorMsg && (
         <div
           role="alert"
-          className="p-3 rounded-2xl bg-coral-soft border border-coral text-xs font-semibold text-coral"
+          className="p-3 rounded-2xl bg-coral-soft border border-coral text-[15px] font-semibold text-coral"
         >
           {errorMsg}
         </div>

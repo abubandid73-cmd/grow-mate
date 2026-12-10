@@ -242,7 +242,7 @@ export const DiscoverScreen: React.FC = () => {
       {myIncomingGoalRequests.length > 0 && (
         <div className="rounded-[24px] bg-surface p-4 shadow-[0_6px_22px_rgba(17,19,21,0.06)] border border-amber-400/40 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-ink">
+            <span className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-ink">
               <Bell size={14} className="text-amber-500" />
               <span>
                 {t(
@@ -261,7 +261,7 @@ export const DiscoverScreen: React.FC = () => {
                 className="p-2.5 rounded-2xl bg-surface-2 flex items-center justify-between gap-2"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-xs shrink-0 overflow-hidden">
+                  <div className="w-9 h-9 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-[13px] shrink-0 overflow-hidden">
                     {req.userAvatar ? (
                       <img
                         src={req.userAvatar}
@@ -273,7 +273,7 @@ export const DiscoverScreen: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-ink truncate">
+                    <p className="text-[15px] font-bold text-ink truncate">
                       {req.userName}
                       {req.userAge ? `, ${req.userAge}` : ''} • {req.userLocation || 'Toshkent'}
                     </p>
@@ -394,7 +394,7 @@ export const DiscoverScreen: React.FC = () => {
                     'No goal posts yet (0)'
                   )}
             </p>
-            <p className="text-xs font-medium text-muted max-w-[250px] mx-auto leading-relaxed">
+            <p className="text-[15px] font-medium text-muted max-w-[250px] mx-auto leading-relaxed">
               {hasActiveFilters
                 ? t(
                     `Tanlangan mezon: ${activeCategoryLabel}. Filtrlarni kengaytirib ko'ring yoki o'z maqsadingizni e'lon qiling.`,
@@ -413,7 +413,7 @@ export const DiscoverScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="px-4 py-2.5 rounded-full bg-surface-2 text-ink text-xs font-bold active:scale-95 transition-transform"
+                className="px-4 py-2.5 rounded-full bg-surface-2 text-ink text-[15px] font-bold active:scale-95 transition-transform"
               >
                 {t('Filtrlarni tozalash', 'Сбросить фильтры', 'Broaden Preferences')}
               </button>
@@ -421,7 +421,7 @@ export const DiscoverScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => setCurrentScreen('create')}
-              className="px-5 py-2.5 rounded-full bg-invert text-invert-ink text-xs font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform"
+              className="px-5 py-2.5 rounded-full bg-invert text-invert-ink text-[15px] font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform"
             >
               <Plus size={15} />
               <span>

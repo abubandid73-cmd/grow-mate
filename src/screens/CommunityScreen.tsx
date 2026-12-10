@@ -15,7 +15,7 @@ export const CommunityScreen: React.FC = () => {
 
         <div className="space-y-1">
           <h2 className="text-xl font-extrabold text-ink tracking-tight">Grow Together</h2>
-          <p className="text-xs text-muted max-w-[260px] mx-auto leading-relaxed">
+          <p className="text-[15px] text-muted max-w-[260px] mx-auto leading-relaxed">
             Join a community of ambitious learners and flow achievers.
           </p>
         </div>
@@ -30,7 +30,7 @@ export const CommunityScreen: React.FC = () => {
               showToast("You've joined all trending communities! 🔥");
             }
           }}
-          className="w-full bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 active:scale-95 text-white font-bold text-xs py-3 rounded-2xl shadow-md shadow-emerald-500/25 transition-all flex items-center justify-center gap-1.5"
+          className="w-full bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 active:scale-95 text-white font-bold text-[15px] py-3 rounded-2xl shadow-md shadow-emerald-500/25 transition-all flex items-center justify-center gap-1.5"
         >
           <span>Join Community</span>
           <span>&rarr;</span>
@@ -43,7 +43,7 @@ export const CommunityScreen: React.FC = () => {
           <h3 className="font-bold text-ink text-sm tracking-tight">Popular Communities</h3>
           <button
             onClick={() => showToast('Displaying top ranked global communities!')}
-            className="text-xs font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
+            className="text-[15px] font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
             <span>&rarr;</span>
@@ -71,7 +71,7 @@ export const CommunityScreen: React.FC = () => {
                 </div>
 
                 <div>
-                  <h4 className="font-bold text-ink text-xs">{comm.name}</h4>
+                  <h4 className="font-bold text-ink text-[15px]">{comm.name}</h4>
                   <p className="text-[11px] text-muted font-medium">{comm.members}</p>
                 </div>
               </div>
@@ -80,7 +80,7 @@ export const CommunityScreen: React.FC = () => {
               <motion.button
                 whileTap={{ scale: 0.92 }}
                 onClick={() => toggleJoinCommunity(comm.id)}
-                className={`text-xs font-bold px-3.5 py-1.5 rounded-full transition-all flex items-center gap-1 ${
+                className={`text-[15px] font-bold px-3.5 py-1.5 rounded-full transition-all flex items-center gap-1 ${
                   comm.isJoined
                     ? 'ios-glass-subtle text-ink hover:bg-surface'
                     : 'bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
@@ -100,7 +100,7 @@ export const CommunityScreen: React.FC = () => {
           <h3 className="font-bold text-ink text-sm tracking-tight">Your Friends</h3>
           <button
             onClick={() => openModal('friends-list')}
-            className="text-xs font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
+            className="text-[15px] font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
             <span>&rarr;</span>
@@ -120,7 +120,7 @@ export const CommunityScreen: React.FC = () => {
               ))}
             </div>
 
-            <span className="text-xs font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 rounded-full">
+            <span className="text-[15px] font-bold text-emerald-700 bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 rounded-full">
               +12
             </span>
           </div>
@@ -128,7 +128,7 @@ export const CommunityScreen: React.FC = () => {
           <motion.button
             whileTap={{ scale: 0.92 }}
             onClick={() => openModal('friends-list')}
-            className="text-xs font-bold text-ink ios-glass-subtle px-3 py-1.5 rounded-full hover:bg-surface transition-all"
+            className="text-[15px] font-bold text-ink ios-glass-subtle px-3 py-1.5 rounded-full hover:bg-surface transition-all"
           >
             See Friends &rarr;
           </motion.button>

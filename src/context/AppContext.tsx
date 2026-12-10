@@ -909,10 +909,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     targetScreen: ScreenType = 'home'
   ) => {
     const newItem: NotificationItem = {
-      id: `n-${Date.now()}`,
+      id: `n-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title,
       message,
       time: 'Hozir',
+      createdAt: new Date().toISOString(),
       read: false,
       type,
       targetScreen,
@@ -1157,9 +1158,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // --- PARTNERS & MATCHING ---
+  // A connected partner always wins over a remembered id that is no longer connected.
+  const isConnectedPerson = (p: Person) => connectionStates[p.id] === 'connected' && !blockedUserIds.includes(p.id);
   const activePartner =
+    people.find((p) => p.id === activePartnerId && isConnectedPerson(p)) ||
+    people.find(isConnectedPerson) ||
     people.find((p) => p.id === activePartnerId && !blockedUserIds.includes(p.id)) ||
-    people.find((p) => connectionStates[p.id] === 'connected' && !blockedUserIds.includes(p.id)) ||
     people[0];
 
   // --- CHECK-INS, TRUST & SHARED STREAK ---
@@ -1317,10 +1321,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     track(AnalyticsEvent.ConnectionRequestSent, { personId });
     pushNotification(
-      '📤 Hamkorlik so‘rovi yuborildi',
-      `${person?.name || 'Hamroh'}ga bog'lanish so'rovi yuborildi.`,
+      t('📤 So‘rov yuborildi', '📤 Запрос отправлен', '📤 Request sent'),
+      t(
+        `${person?.name || 'Hamroh'}ga hamkorlik so'rovi yubordingiz. Javobini shu yerda ko'rasiz.`,
+        `Вы отправили запрос ${person?.name || 'партнёру'}. Ответ появится здесь.`,
+        `You sent a partner request to ${person?.name || 'a partner'}. Their answer will show up here.`
+      ),
       'match',
-      'discover'
+      'matches'
     );
     showToast(`So'rov yuborildi: ${person?.name || 'Hamroh'} 🤝`);
   };
@@ -1536,9 +1544,90 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setRawPeople(peers);
     });
 
+    // Request events already turned into notifications, kept per account so a restart
+    // does not repeat them. On the very first load only incoming requests are announced.
+    const seenKey = `${STORAGE_KEY}_seenRequestEvents_${myUid}`;
+    let seenEvents: Set<string> | null = null;
+    try {
+      const raw = localStorage.getItem(seenKey);
+      if (raw) seenEvents = new Set(JSON.parse(raw));
+    } catch {}
+    let isFirstLoad = seenEvents === null;
+    const seen = seenEvents || new Set<string>();
+
+    const announceRequestEvents = (reqs: { id: string; fromUid: string; fromName: string; toUid: string; toName: string; status: string; updatedAt: string }[]) => {
+      let changed = isFirstLoad;
+      for (const r of reqs) {
+        const key = `${r.id}:${r.status}:${r.updatedAt}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        changed = true;
+        const incoming = r.toUid === myUid;
+        const fromName = r.fromName || 'Grow Mate';
+        const toName = r.toName || 'Grow Mate';
+        if (r.status === 'pending' && incoming) {
+          pushNotification(
+            t('📩 Yangi hamkorlik so‘rovi', '📩 Новый запрос', '📩 New partner request'),
+            t(
+              `${fromName} sizga hamkorlik so'rovi yubordi.`,
+              `${fromName} отправил(а) вам запрос на партнёрство.`,
+              `${fromName} sent you a partner request.`
+            ),
+            'match',
+            'matches'
+          );
+          showToast(t(`📩 ${fromName} sizga so'rov yubordi`, `📩 Запрос от ${fromName}`, `📩 Request from ${fromName}`));
+          continue;
+        }
+        if (isFirstLoad) continue;
+        if (r.status === 'accepted' && !incoming) {
+          pushNotification(
+            t('🤝 So‘rov qabul qilindi', '🤝 Запрос принят', '🤝 Request accepted'),
+            t(
+              `${toName} so'rovingizni qabul qildi. Endi siz hamkorsiz!`,
+              `${toName} принял(а) ваш запрос. Теперь вы партнёры!`,
+              `${toName} accepted your request. You're partners now!`
+            ),
+            'match',
+            'chat'
+          );
+          showToast(t(`🤝 ${toName} so'rovingizni qabul qildi`, `🤝 ${toName} принял(а) запрос`, `🤝 ${toName} accepted`));
+        } else if (r.status === 'rejected' && !incoming) {
+          pushNotification(
+            t('So‘rov rad etildi', 'Запрос отклонён', 'Request declined'),
+            t(
+              `${toName} so'rovingizni rad etdi. Boshqa sherik topishingiz mumkin.`,
+              `${toName} отклонил(а) запрос. Можно найти другого партнёра.`,
+              `${toName} declined your request. You can find another partner.`
+            ),
+            'match',
+            'matches'
+          );
+        } else if (r.status === 'ended' && r.fromUid !== myUid) {
+          pushNotification(
+            t('Hamkorlik tugatildi', 'Партнёрство завершено', 'Partnership ended'),
+            t(
+              `${fromName} siz bilan hamkorlikni tugatdi.`,
+              `${fromName} завершил(а) партнёрство.`,
+              `${fromName} ended the partnership.`
+            ),
+            'match',
+            'matches'
+          );
+        }
+      }
+      isFirstLoad = false;
+      if (changed) {
+        try {
+          localStorage.setItem(seenKey, JSON.stringify([...seen].slice(-500)));
+        } catch {}
+      }
+    };
+
     const unsubRequests = myUid
       ? subscribeToConnectionRequests(myUid, (reqs) => {
           setIsCloudConnected(true);
+          announceRequestEvents(reqs);
           const nextStates: Record<string, 'none' | 'pending' | 'connected'> = {};
           const nextIncoming: string[] = [];
           for (const r of reqs) {
