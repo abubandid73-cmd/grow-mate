@@ -79,6 +79,17 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // Push notification tokens (FCM), one document per device. Private to the owner; the
+      // server reads them with the Admin SDK.
+      match /devices/{token} {
+        allow read, delete: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && request.resource.data.token == token
+          && request.resource.data.platform in ['android', 'ios', 'web']
+          && request.resource.data.updatedAt is string;
+      }
+
       // Check-in proof (photo / screenshot / voice) as a data URL, one per day.
       match /proofs/{date} {
         allow read: if isSelf(userId) || isPartnerOf(userId);

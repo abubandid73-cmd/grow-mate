@@ -1,0 +1,141 @@
+import { Express, Response } from 'express';
+import { Firestore, getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
+import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
+import { rateLimit } from './rateLimit';
+
+/**
+ * Push notifications (FCM). The app calls POST /api/notify right after it writes something
+ * the partner should hear about. The server never trusts the request body: it re-reads the
+ * event from Firestore and only then pushes to the other person's devices
+ * (`users/{uid}/devices/{token}`). Each event is pushed at most once (`push_log`).
+ */
+
+const notifyLimiter = rateLimit({ name: 'notify', windowMs: 10 * 60 * 1000, max: 120 });
+
+export type NotifyKind = 'request' | 'accepted' | 'checkin' | 'message';
+
+export function pairRequestId(a: string, b: string): string {
+  const [x, y] = [a, b].sort();
+  return `req__${x}__${y}`;
+}
+
+export function dmRoomId(a: string, b: string): string {
+  const [x, y] = [a, b].sort();
+  return `dm__${x}__${y}`;
+}
+
+interface PushContent {
+  title: string;
+  body: string;
+  /** App screen to open when the notification is tapped. */
+  screen: 'matches' | 'chat' | 'home';
+}
+
+/** Checks the event in Firestore and returns what to push, or a reason it is refused. */
+export async function resolveEvent(
+  db: Firestore,
+  me: string,
+  kind: NotifyKind,
+  otherUid: string,
+  extra: { date?: string; messageId?: string }
+): Promise<{ content: PushContent; dedupeKey: string } | { error: string }> {
+  if (!otherUid || otherUid === me) return { error: 'BAD_TARGET' };
+  const myProfile = await db.doc(`users/${me}`).get();
+  const myName = String(myProfile.get('name') || 'Grow Mate').split(' ')[0];
+  const reqId = pairRequestId(me, otherUid);
+  const req = await db.doc(`connection_requests/${reqId}`).get();
+  const r = req.data() || {};
+
+  if (kind === 'request') {
+    if (r.status !== 'pending' || r.fromUid !== me || r.toUid !== otherUid) return { error: 'NO_SUCH_REQUEST' };
+    return {
+      content: { title: '📩 Yangi hamkorlik so‘rovi', body: `${myName} sizga hamkorlik so‘rovi yubordi.`, screen: 'matches' },
+      dedupeKey: `request:${reqId}:${r.updatedAt || r.createdAt || ''}`,
+    };
+  }
+
+  // Everything else happens between accepted partners only.
+  if (r.status !== 'accepted') return { error: 'NOT_PARTNERS' };
+
+  if (kind === 'accepted') {
+    if (r.toUid !== me || r.fromUid !== otherUid) return { error: 'NOT_ACCEPTED_BY_YOU' };
+    return {
+      content: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz hamkorsiz!`, screen: 'chat' },
+      dedupeKey: `accepted:${reqId}:${r.updatedAt || ''}`,
+    };
+  }
+
+  if (kind === 'checkin') {
+    const date = String(extra.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'BAD_DATE' };
+    const checkIn = await db.doc(`users/${me}/checkins/${date}`).get();
+    if (!checkIn.exists) return { error: 'NO_SUCH_CHECKIN' };
+    return {
+      content: { title: '✅ Hamkoringiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!`, screen: 'chat' },
+      dedupeKey: `checkin:${me}:${date}`,
+    };
+  }
+
+  if (kind === 'message') {
+    const messageId = String(extra.messageId || '');
+    if (!messageId || messageId.includes('/')) return { error: 'BAD_MESSAGE' };
+    const room = dmRoomId(me, otherUid);
+    const msg = await db.doc(`chat_rooms/${room}/messages/${messageId}`).get();
+    if (!msg.exists || msg.get('authorId') !== me) return { error: 'NO_SUCH_MESSAGE' };
+    const text = String(msg.get('text') || '');
+    return {
+      content: { title: myName, body: text.length > 120 ? `${text.slice(0, 117)}…` : text, screen: 'chat' },
+      dedupeKey: `message:${room}:${messageId}`,
+    };
+  }
+
+  return { error: 'BAD_KIND' };
+}
+
+/** Sends to every registered device of `uid`; forgets tokens FCM says are dead. */
+export async function pushToUser(db: Firestore, uid: string, content: PushContent): Promise<number> {
+  const devices = await db.collection(`users/${uid}/devices`).get();
+  const tokens = devices.docs.map((d) => String(d.get('token') || d.id)).filter(Boolean);
+  if (!tokens.length) return 0;
+  const result = await getMessaging(getAdminApp()!).sendEachForMulticast({
+    tokens,
+    notification: { title: content.title, body: content.body },
+    data: { screen: content.screen },
+    android: { priority: 'high', notification: { channelId: 'default', sound: 'default' } },
+  });
+  await Promise.all(
+    result.responses.map((resp, i) => {
+      const code = resp.error?.code || '';
+      if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') {
+        return devices.docs[i].ref.delete();
+      }
+      return null;
+    })
+  );
+  return result.successCount;
+}
+
+export function registerPushRoutes(app: Express) {
+  app.post('/api/notify', notifyLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
+    const me = req.firebaseUser!.uid;
+    const { kind, otherUid, date, messageId } = req.body || {};
+    const db = getFirestore(getAdminApp()!);
+    try {
+      const event = await resolveEvent(db, me, kind, String(otherUid || ''), { date, messageId });
+      if ('error' in event) return res.status(400).json({ error: event.error });
+      // Firestore ids cannot hold '/', and create() fails if this event was already pushed.
+      const logRef = db.doc(`push_log/${event.dedupeKey.replace(/\//g, '_').slice(0, 1400)}`);
+      try {
+        await logRef.create({ sentAt: new Date().toISOString(), by: me, to: otherUid, kind });
+      } catch {
+        return res.json({ sent: 0, duplicate: true });
+      }
+      const sent = await pushToUser(db, String(otherUid), event.content);
+      return res.json({ sent });
+    } catch (err) {
+      console.error('[push] notify failed:', err);
+      return res.status(500).json({ error: 'PUSH_FAILED' });
+    }
+  });
+}

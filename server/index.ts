@@ -4,6 +4,7 @@ import { registerTelegramAuthRoutes } from './telegramBot';
 import { requireAuth } from './firebaseAdmin';
 import { registerAccountRoutes } from './account';
 import { registerLegalPages } from './legalPages';
+import { registerPushRoutes } from './push';
 import fs from 'fs';
 
 // Load .env (FIREBASE_SERVICE_ACCOUNT, TELEGRAM_BOT_TOKEN, ...) when present.
@@ -181,6 +182,7 @@ app.post('/api/ai/plan', requireAuth, (req: Request, res: Response) => {
 registerTelegramAuthRoutes(app);
 registerAccountRoutes(app);
 registerLegalPages(app);
+registerPushRoutes(app);
 
 app.listen(PORT, () => {
   console.log(`Grow Mate backend API running on http://localhost:${PORT}`);

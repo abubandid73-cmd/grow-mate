@@ -712,6 +712,20 @@ export async function openExternalPage(url: string): Promise<void> {
  * Deletes the signed-in user's account and data on the server, then signs out locally.
  * Throws with a user-facing message when the server refuses.
  */
+/** Authenticated JSON POST to the Grow Mate API. */
+export async function callApi(path: string, body: unknown): Promise<any> {
+  const headers = await getAuthHeaders();
+  if (!headers.Authorization) throw new Error('NOT_SIGNED_IN');
+  const { res } = await fetchAuthBackend(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `HTTP_${res.status}`);
+  return data;
+}
+
 export async function deleteAccountOnServer(): Promise<void> {
   const headers = await getAuthHeaders();
   if (!headers.Authorization) throw new Error("Avval hisobingizga kiring.");
