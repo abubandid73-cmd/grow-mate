@@ -19,3 +19,18 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- Grow Mate release (R8) ---
+# Capacitor finds plugins and their methods by reflection; keep them intact.
+-keep class com.getcapacitor.** { *; }
+-keep public class * extends com.getcapacitor.Plugin { *; }
+-keep @com.getcapacitor.annotation.CapacitorPlugin public class * { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.PluginMethod public <methods>;
+    @android.webkit.JavascriptInterface <methods>;
+}
+# Capacitor Firebase Authentication plugin and the Firebase/Google sign-in SDKs it calls.
+-keep class io.capawesome.capacitorjs.plugins.firebase.authentication.** { *; }
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+# The auth plugin references providers this app does not enable (only Google is configured).
+-dontwarn com.facebook.**
