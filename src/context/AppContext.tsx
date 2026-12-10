@@ -66,6 +66,7 @@ import {
   realFirebaseSignOut,
   subscribeToAuthChanges,
   getAuthHeaders,
+  deleteAccountOnServer,
   syncUserProfileToFirestore,
   fetchFirestoreCommunityUsers,
   syncGoalPostToFirestore,
@@ -89,6 +90,7 @@ import {
   subscribeToUsers,
   upsertUserProfileLive,
   subscribeToConnectionRequests,
+  submitReportLive,
   upsertConnectionRequestLive,
   subscribeToChatRoom,
   sendChatMessageLive,
@@ -133,7 +135,8 @@ interface AppContextType {
   ) => Promise<{ status: string; telegramName?: string; completed?: boolean }>;
   confirmTelegramOtp: (sessionId: string, code: string) => Promise<void>;
   logout: () => void;
-  deleteAccount: () => void;
+  /** Deletes the account on the server; rejects (after a toast) if that failed. */
+  deleteAccount: () => Promise<void>;
 
   user: UserProfile;
   updateUser: (updates: Partial<UserProfile>) => void;
@@ -154,7 +157,11 @@ interface AppContextType {
   blockedUserIds: string[];
   blockUser: (personId: string) => void;
   unblockUser: (personId: string) => void;
-  reportUser: (personId: string, reason?: string) => void;
+  reportUser: (
+    personId: string,
+    reason?: string,
+    target?: { type: 'user' | 'goal_post' | 'message'; id: string }
+  ) => void;
 
   matchPreferences: MatchPreferences;
   updateMatchPreferences: (updates: Partial<MatchPreferences>) => void;
@@ -1128,13 +1135,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Logged out successfully.');
   };
 
-  const deleteAccount = () => {
-    realFirebaseSignOut().catch(() => {});
+  const deleteAccount = async () => {
+    try {
+      await deleteAccountOnServer();
+    } catch (err) {
+      showToast((err as Error)?.message || "Hisobni o'chirib bo'lmadi.");
+      throw err;
+    }
+    // Nothing of this account may stay on the phone either.
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(STORAGE_KEY)) localStorage.removeItem(key);
+      }
+    } catch {}
     setUser(initialUser);
     setIsAuthenticated(false);
+    setNeedsGoalSetup(false);
     closeModal();
     setCurrentScreen('onboarding');
-    showToast("Hisobingiz o'chirildi.");
+    showToast(t("Hisobingiz o'chirildi.", 'Аккаунт удалён.', 'Your account was deleted.'));
   };
 
   // --- PARTNERS & MATCHING ---
@@ -1666,10 +1685,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Foydalanuvchi blokdan chiqarildi.');
   };
 
-  const reportUser = (personId: string, reason = 'Spam yoki nojo‘ya kontent') => {
+  const reportUser: AppContextType['reportUser'] = (
+    personId,
+    reason = 'Spam yoki nojo‘ya kontent',
+    target = { type: 'user', id: personId }
+  ) => {
     const person = people.find((p) => p.id === personId);
-    showToast(`${person?.name || 'Foydalanuvchi'} bo'yicha shikoyat qabul qilindi (${reason}).`);
+    const reporterId = user.uid || user.id;
     closeModal();
+    if (!reporterId || !personId) return;
+    submitReportLive({ reporterId, targetUid: personId, targetType: target.type, targetId: target.id, reason })
+      .then(() => {
+        showToast(`${person?.name || 'Foydalanuvchi'} bo'yicha shikoyat yuborildi. Ko'rib chiqamiz.`);
+      })
+      .catch(() => {
+        showToast("Shikoyatni yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+      });
   };
 
   const updateMatchPreferences = (updates: Partial<MatchPreferences>) => {

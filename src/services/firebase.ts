@@ -694,6 +694,35 @@ export async function realFirebaseSignOut(): Promise<void> {
   notifyAuthListeners(null);
 }
 
+/** Public pages on the API host (Google Play needs these as URLs). */
+export function apiPageUrl(path: '/privacy' | '/delete-account'): string {
+  const base = ((import.meta as any).env?.VITE_API_URL || '').trim().replace(/\/$/, '');
+  return `${base}${path}`;
+}
+
+export async function openExternalPage(url: string): Promise<void> {
+  if (Capacitor.isNativePlatform()) {
+    await Browser.open({ url });
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+/**
+ * Deletes the signed-in user's account and data on the server, then signs out locally.
+ * Throws with a user-facing message when the server refuses.
+ */
+export async function deleteAccountOnServer(): Promise<void> {
+  const headers = await getAuthHeaders();
+  if (!headers.Authorization) throw new Error("Avval hisobingizga kiring.");
+  const { res } = await fetchAuthBackend('/api/account', { method: 'DELETE', headers });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body?.message || "Hisobni o'chirib bo'lmadi. Qayta urinib ko'ring.");
+  }
+  await realFirebaseSignOut();
+}
+
 /**
  * --- REAL-TIME CLOUD FIRESTORE SYNC FOR MATCHING POOL, GOAL POSTS, CLUBS, CHAT & LEADERBOARD ---
  */

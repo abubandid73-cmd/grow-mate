@@ -25,10 +25,13 @@ import {
   Monitor,
   Sun,
   Moon,
+  FileText,
+  ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { goalCategories, uzbekRegions } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
+import { apiPageUrl, openExternalPage } from '../../services/firebase';
 import { WallpaperType, TaskPriority, AIPlanRoutineItem, MatchPreferences } from '../../types';
 
 export const ModalContainer: React.FC = () => {
@@ -215,6 +218,13 @@ export const ModalContainer: React.FC = () => {
 
   // Check-in Proof state
   const [paymentMethod, setPaymentMethod] = useState<'click' | 'payme' | 'uzum' | 'visa'>('click');
+
+  // Account deletion is two-step: first tap asks, second tap deletes.
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    if (activeModal !== 'settings') setConfirmDelete(false);
+  }, [activeModal]);
 
   // Sync modal payload into local form state when modal opens
   useEffect(() => {
@@ -835,7 +845,10 @@ export const ModalContainer: React.FC = () => {
               ) : (
                 <button
                   onClick={() => {
-                    reportUser(liveGoalPost.authorId, "Maqsad e'loni bo'yicha shikoyat");
+                    reportUser(liveGoalPost.authorId, "Maqsad e'loni bo'yicha shikoyat", {
+                      type: 'goal_post',
+                      id: liveGoalPost.id,
+                    });
                   }}
                   className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-xs font-bold flex items-center justify-between"
                 >
@@ -2786,13 +2799,71 @@ export const ModalContainer: React.FC = () => {
                 </div>
               )}
 
-              <button
-                onClick={deleteAccount}
-                className="w-full h-14 rounded-full text-coral text-[15px] font-bold flex items-center justify-center gap-2 active:bg-coral-soft transition-colors"
-              >
-                <Trash2 size={18} />
-                <span>{t("Hisobni o'chirish", 'Удалить аккаунт', 'Delete account')}</span>
-              </button>
+              <div className="gm-group">
+                <button
+                  type="button"
+                  onClick={() => void openExternalPage(apiPageUrl('/privacy'))}
+                  className="gm-row"
+                >
+                  <span className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                    <FileText size={19} />
+                  </span>
+                  <span className="flex-1 min-w-0 text-left">
+                    {t('Maxfiylik siyosati', 'Политика конфиденциальности', 'Privacy policy')}
+                  </span>
+                  <ChevronRight size={18} className="text-muted" />
+                </button>
+              </div>
+
+              {confirmDelete ? (
+                <div className="rounded-3xl bg-coral-soft p-4 space-y-3">
+                  <p className="text-[14px] font-semibold text-ink leading-snug">
+                    {t(
+                      "Profil, check-in'lar, isbotlar, chatlar va e'lonlaringiz butunlay o'chiriladi. Buni qaytarib bo'lmaydi.",
+                      'Профиль, чек-ины, доказательства, чаты и объявления будут удалены навсегда. Это нельзя отменить.',
+                      'Your profile, check-ins, proofs, chats and posts will be deleted for good. This cannot be undone.'
+                    )}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setConfirmDelete(false)}
+                      className="flex-1 h-12 rounded-full bg-surface text-ink text-[15px] font-bold"
+                    >
+                      {t('Bekor qilish', 'Отмена', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={async () => {
+                        setDeleting(true);
+                        try {
+                          await deleteAccount();
+                        } catch {
+                          // deleteAccount already showed why
+                        } finally {
+                          setDeleting(false);
+                        }
+                      }}
+                      className="flex-1 h-12 rounded-full bg-coral text-white text-[15px] font-bold disabled:opacity-60"
+                    >
+                      {deleting
+                        ? t("O'chirilmoqda…", 'Удаление…', 'Deleting…')
+                        : t("Ha, o'chirish", 'Да, удалить', 'Yes, delete')}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="w-full h-14 rounded-full text-coral text-[15px] font-bold flex items-center justify-center gap-2 active:bg-coral-soft transition-colors"
+                >
+                  <Trash2 size={18} />
+                  <span>{t("Hisobni o'chirish", 'Удалить аккаунт', 'Delete account')}</span>
+                </button>
+              )}
             </div>
           )}
 
