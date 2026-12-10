@@ -33,6 +33,13 @@ service cloud.firestore {
     }
 
     // Request ids are `req__<uidA>__<uidB>` with the two uids sorted.
+    function isPairId(reqId, a, b) {
+      return a != b && (
+        (a < b && reqId == 'req__' + a + '__' + b)
+        || (b < a && reqId == 'req__' + b + '__' + a)
+      );
+    }
+
     function isPartnerOf(uid) {
       return isSignedIn() && request.auth.uid != uid && (
         isAcceptedRequest('req__' + uid + '__' + request.auth.uid)
@@ -50,7 +57,7 @@ service cloud.firestore {
       // One check-in per day. Trust is computed from these, so they can't be backdated
       // (server timestamp), deleted, or self-verified; only an accepted partner verifies.
       match /checkins/{date} {
-        allow read: if isSignedIn();
+        allow read: if isSelf(userId) || isPartnerOf(userId);
         allow create: if isSelf(userId)
           && request.resource.data.uid == userId
           && request.resource.data.date == date
@@ -74,7 +81,7 @@ service cloud.firestore {
 
       // Check-in proof (photo / screenshot / voice) as a data URL, one per day.
       match /proofs/{date} {
-        allow read: if isSignedIn();
+        allow read: if isSelf(userId) || isPartnerOf(userId);
         allow create, update: if isSelf(userId)
           && request.resource.data.uid == userId
           && request.resource.data.date == date
@@ -91,7 +98,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Goal posts: the author owns the post; other members may join (update) but not take it over.
+    // Goal posts: the author edits anything; others may only join, leave, like and comment.
+    // The app reads every field outside this list from the document itself (not from `payload`),
+    // so a non-author rewriting `payload` cannot change the title, author or description.
+    function isPostAuthor() {
+      return resource.data.get('authorId', '') == request.auth.uid;
+    }
+
     match /goal_posts/{postId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
@@ -100,11 +113,22 @@ service cloud.firestore {
         && request.resource.data.authorId == request.auth.uid;
       allow update: if isSignedIn()
         && request.resource.data.id == postId
-        && request.resource.data.authorId == resource.data.get('authorId', request.resource.data.authorId);
-      allow delete: if isSignedIn() && resource.data.get('authorId', '') == request.auth.uid;
+        && request.resource.data.get('authorId', '') == resource.data.get('authorId', '')
+        && (
+          isPostAuthor()
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'memberIds', 'members', 'pendingRequests', 'likedByIds', 'comments',
+            'groupThreadId', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isPostAuthor();
     }
 
-    // Accountability teams / clubs: the owner owns the team; members may join (update).
+    // Accountability teams / clubs: the owner edits anything; others may only join or leave.
+    function isTeamOwner() {
+      return resource.data.get('ownerId', '') == request.auth.uid;
+    }
+
     match /teams/{teamId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
@@ -113,28 +137,63 @@ service cloud.firestore {
         && request.resource.data.ownerId == request.auth.uid;
       allow update: if isSignedIn()
         && request.resource.data.id == teamId
-        && request.resource.data.get('ownerId', '') == resource.data.get('ownerId', request.resource.data.get('ownerId', ''));
-      allow delete: if isSignedIn() && resource.data.get('ownerId', '') == request.auth.uid;
+        && request.resource.data.get('ownerId', '') == resource.data.get('ownerId', '')
+        && (
+          isTeamOwner()
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'memberIds', 'invitedUserIds', 'payload', 'updatedAt'
+          ])
+        );
+      allow delete: if isSignedIn() && isTeamOwner();
     }
 
-    // 1:1 partner requests: only the two people involved may write them.
+    // 1:1 partner requests, one document per pair (`req__<uidA>__<uidB>`, uids sorted).
+    // A partnership grants access to check-ins and proofs, so only the recipient of a
+    // pending request may accept it:
+    //   pending   - sent by the writer (new request, or re-sent after it ended / was declined)
+    //   accepted  - only the recipient, only from pending
+    //   rejected  - only the recipient
+    //   cancelled - only the sender
+    //   ended     - either of the two
     match /connection_requests/{reqId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn()
+        && request.auth.uid in [resource.data.fromUid, resource.data.toUid];
       allow create: if isSignedIn()
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
-        && request.resource.data.status in ['pending', 'accepted', 'rejected', 'cancelled', 'ended'];
+        && isPairId(reqId, request.resource.data.fromUid, request.resource.data.toUid)
+        && request.resource.data.status == 'pending';
       allow update: if isSignedIn()
         && request.auth.uid in [resource.data.fromUid, resource.data.toUid]
-        && request.resource.data.fromUid in [resource.data.fromUid, resource.data.toUid]
-        && request.resource.data.toUid in [resource.data.fromUid, resource.data.toUid]
-        && request.resource.data.status in ['pending', 'accepted', 'rejected', 'cancelled', 'ended'];
+        && isPairId(reqId, request.resource.data.fromUid, request.resource.data.toUid)
+        && (
+          (request.resource.data.status == 'pending'
+            && request.resource.data.fromUid == request.auth.uid
+            && resource.data.status != 'accepted')
+          || (request.resource.data.status == 'accepted'
+            && request.resource.data.fromUid == resource.data.fromUid
+            && request.resource.data.toUid == resource.data.toUid
+            && (resource.data.status == 'accepted'
+              || (resource.data.status == 'pending' && resource.data.toUid == request.auth.uid)))
+          || (request.resource.data.status == 'rejected'
+            && resource.data.toUid == request.auth.uid
+            && request.resource.data.toUid == request.auth.uid)
+          || (request.resource.data.status == 'cancelled'
+            && resource.data.fromUid == request.auth.uid
+            && request.resource.data.fromUid == request.auth.uid)
+          || request.resource.data.status == 'ended'
+        );
       allow delete: if false;
     }
 
     // Chat rooms and messages.
     match /chat_rooms/{roomId} {
-      allow read, write: if canAccessRoom(roomId);
+      allow read: if canAccessRoom(roomId);
+      // Room metadata for inbox sorting only.
+      allow create, update: if canAccessRoom(roomId)
+        && request.resource.data.keys().hasOnly(['roomId', 'lastMessage', 'lastAuthorId', 'updatedAt'])
+        && request.resource.data.get('lastAuthorId', request.auth.uid) in [request.auth.uid, 'system'];
+      allow delete: if false;
 
       match /messages/{msgId} {
         allow read: if canAccessRoom(roomId);
@@ -142,7 +201,13 @@ service cloud.firestore {
           && request.resource.data.id == msgId
           && (
             request.resource.data.authorId == request.auth.uid
-            || (request.resource.data.authorId == 'system' && request.resource.data.get('isSystem', false) == true)
+            // Group notices ("X joined"): never in 1:1 rooms, short, and signed by the sender.
+            || (request.resource.data.authorId == 'system'
+              && request.resource.data.get('isSystem', false) == true
+              && request.resource.data.get('systemBy', '') == request.auth.uid
+              && msgId.matches('sys-.*')
+              && !roomId.matches('dm__.*')
+              && request.resource.data.text.size() <= 300)
           )
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0

@@ -783,6 +783,21 @@ export async function fetchFirestoreCommunityUsers(): Promise<any[]> {
   }
 }
 
+// Non-owners may rewrite `payload` (to join), so identity fields come from the owner-only
+// document fields instead. See parseDocPayload in firestoreSync.ts.
+const POST_OWNER_FIELDS = ['title', 'authorId', 'authorName', 'description'];
+const TEAM_OWNER_FIELDS = ['name', 'ownerId', 'goal', 'description'];
+
+function withOwnerFields(parsed: any, fields: any, keys: string[]): any {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const out = { ...parsed };
+  for (const key of keys) {
+    const value = fields?.[key]?.stringValue;
+    if (typeof value === 'string') out[key] = value;
+  }
+  return out;
+}
+
 export async function syncGoalPostToFirestore(post: any): Promise<void> {
   if (!post?.id) return;
   try {
@@ -824,7 +839,7 @@ export async function fetchFirestoreGoalPosts(): Promise<any[]> {
     return (data.documents || [])
       .map((d: any) => {
         try {
-          return JSON.parse(d.fields?.payload?.stringValue || '');
+          return withOwnerFields(JSON.parse(d.fields?.payload?.stringValue || ''), d.fields, POST_OWNER_FIELDS);
         } catch {
           return null;
         }
@@ -876,7 +891,7 @@ export async function fetchFirestoreTeams(): Promise<any[]> {
     return (data.documents || [])
       .map((d: any) => {
         try {
-          return JSON.parse(d.fields?.payload?.stringValue || '');
+          return withOwnerFields(JSON.parse(d.fields?.payload?.stringValue || ''), d.fields, TEAM_OWNER_FIELDS);
         } catch {
           return null;
         }

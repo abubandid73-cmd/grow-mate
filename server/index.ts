@@ -10,6 +10,8 @@ if (fs.existsSync('.env')) {
 }
 
 const app = express();
+// Render (and most hosts) put one proxy in front; trust it so req.ip is the client, for rate limits.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 4000;
 
 // Comma-separated list, e.g. ALLOWED_ORIGINS=https://growmate.app,capacitor://localhost

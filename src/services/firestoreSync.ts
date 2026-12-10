@@ -14,7 +14,7 @@ import {
   Timestamp,
   Unsubscribe,
 } from 'firebase/firestore';
-import { firestoreDb } from './firebase';
+import { firebaseAuth, firestoreDb } from './firebase';
 import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
 
 export function getGoalGroupThreadId(postId: string): string {
@@ -75,18 +75,43 @@ function stripUndefined<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj));
 }
 
-function parseDocPayload<T>(data: Record<string, any>, fallbackId: string): T | null {
+/**
+ * `payload` mirrors the whole object, but rules let non-owners rewrite it (they need to, to join).
+ * So every field outside `sharedKeys` (the ones non-owners may change) is taken from the
+ * document's own fields, which only the owner can write.
+ */
+function parseDocPayload<T>(
+  data: Record<string, any>,
+  fallbackId: string,
+  sharedKeys: readonly string[]
+): T | null {
   if (!data) return null;
+  let parsed: Record<string, any> = {};
   if (typeof data.payload === 'string') {
     try {
-      const parsed = JSON.parse(data.payload);
-      return { id: fallbackId, ...parsed } as T;
+      parsed = JSON.parse(data.payload);
     } catch {
       return null;
     }
   }
-  return { id: fallbackId, ...data } as T;
+  const ownerFields: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key === 'payload' || key === 'updatedAt' || sharedKeys.includes(key)) continue;
+    ownerFields[key] = value;
+  }
+  return { ...parsed, ...ownerFields, id: fallbackId } as T;
 }
+
+/** Fields non-owners may change; must match `firestore.rules`. */
+export const GOAL_POST_SHARED_KEYS = [
+  'memberIds',
+  'members',
+  'pendingRequests',
+  'likedByIds',
+  'comments',
+  'groupThreadId',
+] as const;
+export const TEAM_SHARED_KEYS = ['memberIds', 'invitedUserIds'] as const;
 
 /**
  * Subscribe in real time to all Goal Posts (`goal_posts` collection).
@@ -102,7 +127,7 @@ export function subscribeToGoalPosts(
     (snap) => {
       const posts: GoalPost[] = [];
       snap.forEach((docSnap) => {
-        const parsed = parseDocPayload<GoalPost>(docSnap.data(), docSnap.id);
+        const parsed = parseDocPayload<GoalPost>(docSnap.data(), docSnap.id, GOAL_POST_SHARED_KEYS);
         if (parsed && parsed.title) {
           posts.push(parsed);
         }
@@ -128,12 +153,27 @@ export async function upsertGoalPostLive(post: GoalPost): Promise<void> {
   await setDoc(
     doc(firestoreDb, 'goal_posts', post.id),
     {
-      ...clean,
+      ...ownerOrSharedFields(clean, post.authorId, GOAL_POST_SHARED_KEYS),
       payload: JSON.stringify(clean),
       updatedAt: new Date().toISOString(),
     },
     { merge: true }
   );
+}
+
+/** The owner writes every field; anyone else only the fields the rules let them change. */
+function ownerOrSharedFields(
+  clean: Record<string, any>,
+  ownerId: string | undefined,
+  sharedKeys: readonly string[]
+): Record<string, any> {
+  const me = firebaseAuth.currentUser?.uid;
+  if (me && ownerId === me) return clean;
+  const out: Record<string, any> = { id: clean.id };
+  for (const key of sharedKeys) {
+    if (key in clean) out[key] = clean[key];
+  }
+  return out;
 }
 
 export async function removeGoalPostLive(postId: string): Promise<void> {
@@ -155,7 +195,7 @@ export function subscribeToTeams(
     (snap) => {
       const teams: Team[] = [];
       snap.forEach((docSnap) => {
-        const parsed = parseDocPayload<Team>(docSnap.data(), docSnap.id);
+        const parsed = parseDocPayload<Team>(docSnap.data(), docSnap.id, TEAM_SHARED_KEYS);
         if (parsed && parsed.name) {
           teams.push(parsed);
         }
@@ -174,7 +214,7 @@ export async function upsertTeamLive(team: Team): Promise<void> {
   await setDoc(
     doc(firestoreDb, 'teams', team.id),
     {
-      ...clean,
+      ...ownerOrSharedFields(clean, team.ownerId, TEAM_SHARED_KEYS),
       payload: JSON.stringify(clean),
       updatedAt: new Date().toISOString(),
     },
@@ -304,24 +344,37 @@ export function subscribeToConnectionRequests(
   onUpdate: (requests: LivePartnerRequest[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
+  // Rules only let the two people involved read a request, so query each side separately.
   const colRef = collection(firestoreDb, 'connection_requests');
-  const q = query(colRef, limit(100));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const relevant: LivePartnerRequest[] = [];
-      snap.forEach((docSnap) => {
-        const d = docSnap.data() as LivePartnerRequest;
-        if (d.fromUid === currentUid || d.toUid === currentUid) {
-          relevant.push({ ...d, id: docSnap.id });
-        }
-      });
-      onUpdate(relevant);
-    },
-    (err) => {
-      onError?.(err);
-    }
-  );
+  const sides: Record<'from' | 'to', Map<string, LivePartnerRequest>> = {
+    from: new Map(),
+    to: new Map(),
+  };
+  const emit = () => {
+    const merged = new Map([...sides.from, ...sides.to]);
+    onUpdate([...merged.values()]);
+  };
+  const listen = (side: 'from' | 'to') =>
+    onSnapshot(
+      query(colRef, where(side === 'from' ? 'fromUid' : 'toUid', '==', currentUid), limit(100)),
+      (snap) => {
+        const next = new Map<string, LivePartnerRequest>();
+        snap.forEach((docSnap) => {
+          next.set(docSnap.id, { ...(docSnap.data() as LivePartnerRequest), id: docSnap.id });
+        });
+        sides[side] = next;
+        emit();
+      },
+      (err) => {
+        onError?.(err);
+      }
+    );
+  const unsubFrom = listen('from');
+  const unsubTo = listen('to');
+  return () => {
+    unsubFrom();
+    unsubTo();
+  };
 }
 
 /**
