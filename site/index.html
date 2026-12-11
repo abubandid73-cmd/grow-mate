@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grow Mate: maqsadingga sherik bilan yet</title>
+<meta name="description" content="Grow Mate sizga bir xil maqsadli sherik topadi. Har kuni isbot bilan check-in qilasiz, sherigingiz ko‘radi, va siz to‘xtab qolmaysiz.">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="icon" href="/logo.png">
+<link rel="apple-touch-icon" href="/logo.png">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://growmate.website/">
+<meta property="og:title" content="Grow Mate: maqsadingga sherik bilan yet">
+<meta property="og:description" content="Bir xil maqsadli sherik, kunlik check-in va AI murabbiy. Android uchun bepul.">
+<meta property="og:image" content="https://growmate.website/og.jpg">
+<link rel="preload" href="/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Manrope;font-style:normal;font-display:swap;font-weight:200 800;src:url(/fonts/manrope-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Manrope;font-style:normal;font-display:swap;font-weight:200 800;src:url(/fonts/manrope-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Manrope;font-style:normal;font-display:swap;font-weight:200 800;src:url(/fonts/manrope-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --bg:#f3f5f4; --surface:#fff; --surface-2:#eef1ef; --line:rgba(10,25,18,.08);
+  --ink:#0a0f0d; --muted:#5b6660; --dim:#8b958f;
+  --accent:#10b981; --accent-strong:#059669; --accent-soft:rgba(16,185,129,.12); --accent-ink:#04281b;
+  --dark:#0a0f0d; --dark-2:#141b18; --dark-line:rgba(255,255,255,.08); --dark-muted:rgba(255,255,255,.62);
+  --amber:#d97706; --amber-soft:rgba(217,119,6,.12); --blue:#2563eb; --blue-soft:rgba(37,99,235,.1);
+  --radius:24px; --wrap:1120px;
+  --shadow:0 1px 2px rgba(10,25,18,.04),0 10px 28px -16px rgba(10,25,18,.18);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:Manrope,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;font-size:17px;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 20px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:8px}
+
+/* header */
+.top{position:absolute;inset:0 0 auto;z-index:10}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:72px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.brand img{width:36px;height:36px;border-radius:10px}
+.langs{display:flex;gap:2px;background:rgba(255,255,255,.08);border:1px solid var(--dark-line);border-radius:999px;padding:3px}
+.langs button{font:inherit;font-size:13px;font-weight:700;color:var(--dark-muted);background:none;border:0;border-radius:999px;padding:6px 11px;cursor:pointer;min-width:40px}
+.langs button[aria-pressed=true]{background:#fff;color:var(--ink)}
+
+/* hero */
+.hero{background:radial-gradient(900px 520px at 78% 30%,rgba(16,185,129,.22),transparent 60%),radial-gradient(600px 400px at 10% 100%,rgba(16,185,129,.08),transparent 70%),var(--dark);color:#fff;padding:128px 0 88px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.02em;color:#86efc0;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.25);border-radius:999px;padding:6px 12px 6px 10px}
+.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(16,185,129,.2)}
+h1{font-size:clamp(40px,6vw,64px);line-height:1.04;letter-spacing:-.035em;font-weight:800;margin:20px 0 20px;text-wrap:balance}
+h1 em{font-style:normal;background:linear-gradient(90deg,#86efc0,#4fdca5 45%,#22b47e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:19px;color:var(--dark-muted);max-width:34em}
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin-top:32px}
+.btn{display:inline-flex;align-items:center;gap:10px;font:inherit;font-weight:800;font-size:17px;text-decoration:none;border-radius:16px;padding:16px 24px;transition:transform .15s,box-shadow .15s}
+.btn-main{background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 30px -10px rgba(16,185,129,.7)}
+.btn-main:hover{transform:translateY(-1px);box-shadow:0 14px 34px -10px rgba(16,185,129,.8)}
+.btn svg{width:22px;height:22px;flex:none}
+.cta-note{font-size:14px;color:var(--dark-muted);line-height:1.4}
+.cta-note b{color:#fff;font-weight:700}
+
+/* phone */
+.phone{justify-self:center;width:300px;border-radius:44px;padding:10px;background:#1c2420;border:1px solid rgba(255,255,255,.12);box-shadow:0 40px 80px -30px rgba(0,0,0,.8),0 0 120px -30px rgba(16,185,129,.45);transform:rotate(2deg)}
+.screen{background:var(--bg);color:var(--ink);border-radius:35px;padding:22px 16px 18px;min-height:560px;font-size:13px;position:relative;overflow:hidden}
+.screen .notch{width:90px;height:24px;background:#1c2420;border-radius:0 0 14px 14px;position:absolute;top:0;left:50%;transform:translateX(-50%)}
+.s-head{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 14px}
+.s-head b{font-size:18px;letter-spacing:-.02em}
+.s-head span{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#86efc0,#22b47e)}
+.card{background:var(--surface);border-radius:20px;padding:14px;box-shadow:var(--shadow);margin-bottom:10px}
+.streak{background:linear-gradient(150deg,#c6efdb,#e2f7ec 55%,#cdeedd);color:#052419}
+.streak .big{font-size:30px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.streak .sub{color:rgba(5,36,25,.62);font-weight:600;margin-top:4px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pair div{background:rgba(255,255,255,.62);border:1px solid rgba(16,185,129,.18);border-radius:14px;padding:9px 10px;font-weight:700;font-size:12px}
+.pair i{display:block;font-style:normal;font-weight:600;color:rgba(5,36,25,.62);font-size:11px}
+.ok{color:var(--accent-strong)}
+.wait{color:var(--amber)}
+.week{display:flex;justify-content:space-between;margin-top:10px}
+.week span{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:10px;font-weight:800;background:var(--surface-2);color:var(--dim)}
+.week span.d{background:var(--accent);color:#fff}
+.week span.t{outline:2px solid var(--accent);outline-offset:-2px;color:var(--accent-strong);background:var(--accent-soft)}
+.lbl{font-size:11px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.plan li{list-style:none;display:flex;gap:8px;align-items:center;padding:6px 0;font-weight:600}
+.plan li::before{content:"";width:16px;height:16px;border-radius:6px;border:2px solid var(--line);flex:none}
+.plan li.x::before{background:var(--accent);border-color:var(--accent)}
+.plan li.x{color:var(--muted);text-decoration:line-through}
+.s-btn{background:var(--ink);color:#fff;text-align:center;font-weight:800;border-radius:14px;padding:12px;margin-top:4px}
+
+/* sections */
+section{padding:96px 0}
+.kicker{font-size:14px;font-weight:800;color:var(--accent-strong);letter-spacing:.04em;text-transform:uppercase}
+h2{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-.03em;font-weight:800;margin:10px 0 14px;text-wrap:balance}
+.intro{color:var(--muted);font-size:18px;max-width:40em}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px;counter-reset:s}
+.step{background:var(--surface);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--ink);color:#fff;font-weight:800;margin-bottom:20px}
+h3{font-size:20px;letter-spacing:-.015em;line-height:1.25;margin-bottom:8px}
+.step p,.feat p{color:var(--muted);font-size:16px}
+
+.feats{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:48px}
+.feat{background:var(--surface);border-radius:var(--radius);padding:28px;border:1px solid var(--line);display:flex;gap:18px;align-items:flex-start}
+.ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none}
+.ico svg{width:24px;height:24px}
+.g{background:var(--accent-soft);color:var(--accent-strong)}
+.a{background:var(--amber-soft);color:var(--amber)}
+.b{background:var(--blue-soft);color:var(--blue)}
+.k{background:var(--surface-2);color:var(--ink)}
+
+/* install */
+.install{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.install .wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:56px;align-items:start}
+.ol{list-style:none;counter-reset:i;display:grid;gap:14px}
+.ol li{counter-increment:i;display:grid;grid-template-columns:36px 1fr;gap:14px;align-items:start;background:var(--bg);border-radius:18px;padding:18px 20px}
+.ol li::before{content:counter(i);display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:800}
+.ol b{display:block;margin-bottom:2px}
+.ol span{color:var(--muted);font-size:16px}
+.install .btn-main{margin-top:28px}
+.small{font-size:14px;color:var(--dim);margin-top:14px}
+
+/* trust */
+.trust{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.trust div{border-left:3px solid var(--accent);padding:4px 0 4px 18px}
+.trust p{color:var(--muted);font-size:16px}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+.chip{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-size:15px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:10px 16px}
+.chip:hover{border-color:var(--accent)}
+
+footer{background:var(--dark);color:var(--dark-muted);padding:48px 0;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:center}
+footer .brand{font-size:17px}
+footer nav{display:flex;flex-wrap:wrap;gap:20px}
+footer a{text-decoration:none}
+footer a:hover{color:#fff}
+
+@media (max-width:900px){
+  .hero{padding:108px 0 64px}
+  .hero .wrap,.install .wrap{grid-template-columns:1fr;gap:48px}
+  .phone{transform:none;width:280px}
+  .steps,.trust{grid-template-columns:1fr}
+  .feats{grid-template-columns:1fr}
+  section{padding:72px 0}
+}
+@media (max-width:480px){
+  body{font-size:16px}
+  .lead{font-size:17px}
+  .btn{width:100%;justify-content:center}
+  .feat{flex-direction:column;gap:14px}
+  .brand span{display:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo.png" alt="" width="36" height="36"><span>Grow Mate</span></a>
+    <div class="langs" role="group" aria-label="Til / Язык / Language">
+      <button type="button" data-lang="uz" aria-pressed="true">UZ</button>
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow" data-i="eyebrow">Android uchun bepul</span>
+      <h1 data-i="h1" data-html>Maqsadingga <em>sherik bilan</em> yet</h1>
+      <p class="lead" data-i="lead">Grow Mate sizga bir xil maqsadli sherik topadi. Har kuni nima qilganingizni isbot bilan belgilaysiz, sherigingiz ko‘radi. Yolg‘iz tashlab qo‘yish oson, sherik bilan esa yo‘q.</p>
+      <div class="cta">
+        <a class="btn btn-main" href="/GrowMate.apk" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
+          <span data-i="download">Android uchun yuklab olish</span>
+        </a>
+        <p class="cta-note"><b data-i="version">Versiya 1.10 · 3,6 MB</b><br><span data-i="noplay">Google Play’da tez orada. iPhone versiyasi hozircha yo‘q.</span></p>
+      </div>
+    </div>
+
+    <div class="phone" aria-hidden="true">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="s-head"><b>Grow Mate</b><span></span></div>
+        <div class="card streak">
+          <div class="big">🔥 12 <span data-i="m-days">kun ketma-ket</span></div>
+          <div class="sub" data-i="m-goal">Ingliz tili · B1 → B2</div>
+          <div class="pair">
+            <div><i data-i="m-you">Siz bugun</i><span class="ok" data-i="m-done">✓ Bajarildi</span></div>
+            <div><i data-i="m-partner">Sherik bugun</i><span class="wait" data-i="m-wait">Kutilmoqda</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="lbl" data-i="m-week">Bu hafta</div>
+          <div class="week" data-i="m-wk" data-html><span class="d">D</span><span class="d">S</span><span class="d">C</span><span class="d">P</span><span class="t">J</span><span>S</span><span>Y</span></div>
+        </div>
+        <div class="card">
+          <div class="lbl" data-i="m-plan">AI reja · bugun</div>
+          <ul class="plan">
+            <li class="x" data-i="m-t1">20 ta yangi so‘z</li>
+            <li class="x" data-i="m-t2">Podkast, 15 daqiqa</li>
+            <li data-i="m-t3">Sherik bilan gaplashish</li>
+          </ul>
+        </div>
+        <div class="s-btn" data-i="m-btn">Bugun nima qildingiz?</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <p class="kicker" data-i="how-k">Qanday ishlaydi</p>
+    <h2 data-i="how-h">Uch qadam, va siz endi yolg‘iz emassiz</h2>
+    <div class="steps">
+      <div class="step">
+        <h3 data-i="s1-h">Maqsadingizni tanlang</h3>
+        <p data-i="s1-p">Soha, hozirgi va maqsad darajangiz, kuniga qancha vaqt ajrata olishingiz. Bir daqiqalik savollar.</p>
+      </div>
+      <div class="step">
+        <h3 data-i="s2-h">Sherik toping</h3>
+        <p data-i="s2-p">Ilova maqsad, daraja, vaqt va temp bo‘yicha mos odamlarni ko‘rsatadi. So‘rov 24 soatda qabul qilinmasa, keyingi nomzodni taklif qilamiz.</p>
+      </div>
+      <div class="step">
+        <h3 data-i="s3-h">Har kuni check-in qiling</h3>
+        <p data-i="s3-p">Bugun nima qilganingizni yozing va foto, skrinshot yoki ovoz bilan isbotlang. Sherigingiz ko‘radi, streak o‘sadi.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="padding-top:0">
+  <div class="wrap">
+    <p class="kicker" data-i="f-k">Ichida nima bor</p>
+    <h2 data-i="f-h">To‘xtab qolmaslik uchun kerak bo‘lgan hamma narsa</h2>
+    <div class="feats">
+      <div class="feat">
+        <div class="ico g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+        <div><h3 data-i="f1-h">Sherik va ishonch darajasi</h3><p data-i="f1-p">Sherigingiz check-in’laringizni ko‘radi va tasdiqlaydi. Har bir foydalanuvchining ishonch darajasi bor, shuning uchun jiddiy odamlarni topish osonroq.</p></div>
+      </div>
+      <div class="feat">
+        <div class="ico a"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div>
+        <div><h3 data-i="f2-h">Streak va kunlik check-in</h3><p data-i="f2-p">Ketma-ket kunlar hisobi har kuni qaytib kelishga undaydi. Isbot ixtiyoriy: foto, skrinshot, ovoz yoki shunchaki matn.</p></div>
+      </div>
+      <div class="feat">
+        <div class="ico b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 10l-5 3.6L16.5 20 12 16.6 7.5 20 9 13.6 4 10l6.1-1.2z"/></svg></div>
+        <div><h3 data-i="f3-h">AI murabbiy</h3><p data-i="f3-p">Maqsadingizga qarab haftalik reja tuzadi, og‘ir bo‘lsa yengillashtiradi va savollaringizga javob beradi.</p></div>
+      </div>
+      <div class="feat">
+        <div class="ico k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <div><h3 data-i="f4-h">Jamoalar va chat</h3><p data-i="f4-p">Maqsad e’lon qiling, hamfikrlar jamoasiga qo‘shiling, sherigingiz va guruh bilan yozishing. Yangi xabar va so‘rovlar haqida bildirishnoma keladi.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap">
+    <div>
+      <p class="kicker" data-i="i-k">O‘rnatish</p>
+      <h2 data-i="i-h">Telefonga bir daqiqada o‘rnating</h2>
+      <p class="intro" data-i="i-p">Grow Mate hozircha Google Play’da emas, shuning uchun ilova fayl (APK) sifatida shu saytdan yuklanadi.</p>
+      <a class="btn btn-main" href="/GrowMate.apk" download>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
+        <span data-i="download2">APK’ni yuklab olish</span>
+      </a>
+      <p class="small" data-i="i-req">Android 6.0 yoki undan yangi kerak.</p>
+    </div>
+    <ol class="ol">
+      <li><div><b data-i="i1-h">Faylni yuklab oling</b><span data-i="i1-p">Telefoningizda tugmani bosing. Yuklab olish tugagach, faylni oching.</span></div></li>
+      <li><div><b data-i="i2-h">O‘rnatishga ruxsat bering</b><span data-i="i2-p">Telefon «noma’lum ilovalarni o‘rnatish»ga ruxsat so‘rasa, brauzeringiz uchun ruxsatni yoqing va orqaga qayting.</span></div></li>
+      <li><div><b data-i="i3-h">«O‘rnatish»ni bosing</b><span data-i="i3-p">Play Protect ogohlantirsa, «Batafsil» va «Baribir o‘rnatish»ni tanlang. Bu ilova Play’da hali yo‘qligi uchun chiqadi.</span></div></li>
+      <li><div><b data-i="i4-h">Google yoki Telegram orqali kiring</b><span data-i="i4-p">Maqsadingizni tanlang va birinchi sherigingizni toping.</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <p class="kicker" data-i="p-k">Ma’lumotlaringiz</p>
+    <h2 data-i="p-h">Sizniki bo‘lib qoladi</h2>
+    <div class="trust">
+      <div><h3 data-i="p1-h">Sotmaymiz</h3><p data-i="p1-p">Ma’lumotlaringizni sotmaymiz va reklama uchun hech kimga bermaymiz. Reklama identifikatori, joylashuv va kontaktlarni yig‘maymiz.</p></div>
+      <div><h3 data-i="p2-h">Isbotlarni faqat sherik ko‘radi</h3><p data-i="p2-p">Check-in va isbotlaringizni faqat tasdiqlangan sherigingiz ko‘radi. Shaxsiy chat faqat ikki tomon uchun.</p></div>
+      <div><h3 data-i="p3-h">Bir bosishda o‘chirish</h3><p data-i="p3-p">Hisobingizni ilova sozlamalaridan o‘chirsangiz, ma’lumotlaringiz darhol o‘chiriladi.</p></div>
+    </div>
+    <div class="links">
+      <a class="chip" href="/privacy" data-i="l-privacy">Maxfiylik siyosati →</a>
+      <a class="chip" href="/delete-account" data-i="l-delete">Hisobni o‘chirish →</a>
+      <a class="chip" href="mailto:growmate.support@gmail.com">growmate.support@gmail.com</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/logo.png" alt="" width="28" height="28" style="width:28px;height:28px;border-radius:8px">Grow Mate</a>
+    <nav aria-label="Footer">
+      <a href="/privacy" data-i="l-privacy2">Maxfiylik siyosati</a>
+      <a href="/delete-account" data-i="l-delete2">Hisobni o‘chirish</a>
+      <a href="mailto:growmate.support@gmail.com" data-i="l-contact">Bog‘lanish</a>
+    </nav>
+    <span>© 2026 Grow Mate</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var T = {
+    ru: {
+      _title: 'Grow Mate: достигай цели вместе с партнёром',
+      _desc: 'Grow Mate найдёт вам партнёра с такой же целью. Каждый день вы отмечаете прогресс с доказательством, партнёр видит, и вы не бросаете.',
+      eyebrow: 'Бесплатно для Android',
+      h1: 'Достигай цели <em>вместе с партнёром</em>',
+      lead: 'Grow Mate найдёт вам партнёра с такой же целью. Каждый день вы отмечаете, что сделали, с доказательством, и партнёр это видит. Бросить в одиночку легко, а с партнёром нет.',
+      download: 'Скачать для Android',
+      version: 'Версия 1.10 · 3,6 МБ',
+      noplay: 'Скоро в Google Play. Версии для iPhone пока нет.',
+      'm-days': 'дней подряд', 'm-goal': 'Английский · B1 → B2', 'm-you': 'Вы сегодня', 'm-done': '✓ Готово',
+      'm-partner': 'Партнёр сегодня', 'm-wait': 'Ждём', 'm-week': 'Эта неделя', 'm-plan': 'AI-план · сегодня',
+      'm-wk': '<span class="d">П</span><span class="d">В</span><span class="d">С</span><span class="d">Ч</span><span class="t">П</span><span>С</span><span>В</span>', 'm-t1': '20 новых слов', 'm-t2': 'Подкаст, 15 минут', 'm-t3': 'Разговор с партнёром', 'm-btn': 'Что вы сделали сегодня?',
+      'how-k': 'Как это работает', 'how-h': 'Три шага, и вы больше не один',
+      's1-h': 'Выберите цель', 's1-p': 'Сфера, текущий и желаемый уровень, сколько времени в день вы готовы уделять. Вопросы на одну минуту.',
+      's2-h': 'Найдите партнёра', 's2-p': 'Приложение покажет подходящих людей по цели, уровню, времени и темпу. Если запрос не приняли за 24 часа, мы предложим следующего кандидата.',
+      's3-h': 'Отмечайтесь каждый день', 's3-p': 'Напишите, что сделали сегодня, и подтвердите фото, скриншотом или голосом. Партнёр видит, серия растёт.',
+      'f-k': 'Что внутри', 'f-h': 'Всё, чтобы не остановиться на полпути',
+      'f1-h': 'Партнёр и уровень доверия', 'f1-p': 'Партнёр видит и подтверждает ваши отметки. У каждого пользователя есть уровень доверия, поэтому серьёзных людей найти проще.',
+      'f2-h': 'Серия и ежедневные отметки', 'f2-p': 'Счётчик дней подряд мотивирует возвращаться каждый день. Доказательство по желанию: фото, скриншот, голос или просто текст.',
+      'f3-h': 'AI-коуч', 'f3-p': 'Составляет недельный план под вашу цель, облегчает его, если тяжело, и отвечает на вопросы.',
+      'f4-h': 'Команды и чат', 'f4-p': 'Публикуйте цели, вступайте в команды единомышленников, переписывайтесь с партнёром и группой. О новых сообщениях и запросах приходят уведомления.',
+      'i-k': 'Установка', 'i-h': 'Установите за минуту',
+      'i-p': 'Grow Mate пока нет в Google Play, поэтому приложение скачивается файлом (APK) с этого сайта.',
+      download2: 'Скачать APK', 'i-req': 'Нужен Android 6.0 или новее.',
+      'i1-h': 'Скачайте файл', 'i1-p': 'Нажмите кнопку на телефоне. Когда загрузка закончится, откройте файл.',
+      'i2-h': 'Разрешите установку', 'i2-p': 'Если телефон попросит разрешение на «установку неизвестных приложений», включите его для браузера и вернитесь назад.',
+      'i3-h': 'Нажмите «Установить»', 'i3-p': 'Если Play Защита предупредит, выберите «Подробнее» и «Всё равно установить». Это потому, что приложения ещё нет в Play.',
+      'i4-h': 'Войдите через Google или Telegram', 'i4-p': 'Выберите цель и найдите первого партнёра.',
+      'p-k': 'Ваши данные', 'p-h': 'Остаются вашими',
+      'p1-h': 'Не продаём', 'p1-p': 'Мы не продаём ваши данные и не передаём их для рекламы. Не собираем рекламный идентификатор, геолокацию и контакты.',
+      'p2-h': 'Доказательства видит только партнёр', 'p2-p': 'Ваши отметки и доказательства видит только подтверждённый партнёр. Личный чат только для двоих.',
+      'p3-h': 'Удаление в одно нажатие', 'p3-p': 'Если удалить аккаунт в настройках приложения, ваши данные удаляются сразу.',
+      'l-privacy': 'Политика конфиденциальности →', 'l-delete': 'Удаление аккаунта →',
+      'l-privacy2': 'Политика конфиденциальности', 'l-delete2': 'Удаление аккаунта', 'l-contact': 'Связаться'
+    },
+    en: {
+      _title: 'Grow Mate: reach your goal with a partner',
+      _desc: 'Grow Mate finds you a partner with the same goal. Check in every day with proof, your partner sees it, and you keep going.',
+      eyebrow: 'Free for Android',
+      h1: 'Reach your goal <em>with a partner</em>',
+      lead: 'Grow Mate finds you a partner with the same goal. Every day you check in with proof of what you did, and your partner sees it. Quitting alone is easy. Quitting on a partner is not.',
+      download: 'Download for Android',
+      version: 'Version 1.10 · 3.6 MB',
+      noplay: 'Coming to Google Play soon. No iPhone version yet.',
+      'm-days': 'day streak', 'm-goal': 'English · B1 → B2', 'm-you': 'You today', 'm-done': '✓ Done',
+      'm-partner': 'Partner today', 'm-wait': 'Waiting', 'm-week': 'This week', 'm-plan': 'AI plan · today',
+      'm-wk': '<span class="d">M</span><span class="d">T</span><span class="d">W</span><span class="d">T</span><span class="t">F</span><span>S</span><span>S</span>', 'm-t1': '20 new words', 'm-t2': 'Podcast, 15 minutes', 'm-t3': 'Talk with partner', 'm-btn': 'What did you do today?',
+      'how-k': 'How it works', 'how-h': 'Three steps, and you are not alone any more',
+      's1-h': 'Pick your goal', 's1-p': 'Field, current and target level, how much time a day you can give. A one-minute quiz.',
+      's2-h': 'Find a partner', 's2-p': 'The app shows people who match on goal, level, time and pace. If a request is not accepted within 24 hours, we suggest the next candidate.',
+      's3-h': 'Check in every day', 's3-p': 'Write what you did today and prove it with a photo, screenshot or voice note. Your partner sees it, your streak grows.',
+      'f-k': 'What is inside', 'f-h': 'Everything you need to keep going',
+      'f1-h': 'Partner and trust level', 'f1-p': 'Your partner sees and confirms your check-ins. Every user has a trust level, so serious people are easier to find.',
+      'f2-h': 'Streaks and daily check-ins', 'f2-p': 'A count of days in a row pulls you back every day. Proof is optional: a photo, screenshot, voice note or just text.',
+      'f3-h': 'AI coach', 'f3-p': 'Builds a weekly plan for your goal, makes it lighter when it is too much, and answers your questions.',
+      'f4-h': 'Teams and chat', 'f4-p': 'Post a goal, join teams of like-minded people, chat with your partner and group. Notifications tell you about new messages and requests.',
+      'i-k': 'Install', 'i-h': 'Install it in a minute',
+      'i-p': 'Grow Mate is not on Google Play yet, so the app downloads from this site as a file (APK).',
+      download2: 'Download the APK', 'i-req': 'Needs Android 6.0 or newer.',
+      'i1-h': 'Download the file', 'i1-p': 'Tap the button on your phone. When the download finishes, open the file.',
+      'i2-h': 'Allow the install', 'i2-p': 'If your phone asks to allow “install unknown apps”, turn it on for your browser and go back.',
+      'i3-h': 'Tap “Install”', 'i3-p': 'If Play Protect warns you, choose “More details” and “Install anyway”. It shows because the app is not on Play yet.',
+      'i4-h': 'Sign in with Google or Telegram', 'i4-p': 'Pick your goal and find your first partner.',
+      'p-k': 'Your data', 'p-h': 'Stays yours',
+      'p1-h': 'We do not sell it', 'p1-p': 'We do not sell your data or hand it to anyone for advertising. We do not collect your advertising ID, location or contacts.',
+      'p2-h': 'Only your partner sees proofs', 'p2-p': 'Only your confirmed partner sees your check-ins and proofs. Private chats are between the two of you.',
+      'p3-h': 'Delete in one tap', 'p3-p': 'Delete your account in the app settings and your data is removed right away.',
+      'l-privacy': 'Privacy Policy →', 'l-delete': 'Delete account →',
+      'l-privacy2': 'Privacy Policy', 'l-delete2': 'Delete account', 'l-contact': 'Contact'
+    }
+  };
+
+  var nodes = document.querySelectorAll('[data-i]');
+  var uz = { _title: document.title, _desc: document.querySelector('meta[name=description]').content };
+  nodes.forEach(function (n) { uz[n.getAttribute('data-i')] = n.hasAttribute('data-html') ? n.innerHTML : n.textContent; });
+  T.uz = uz;
+
+  function apply(lang) {
+    var d = T[lang] || uz;
+    nodes.forEach(function (n) {
+      var v = d[n.getAttribute('data-i')];
+      if (v == null) return;
+      if (n.hasAttribute('data-html')) n.innerHTML = v; else n.textContent = v;
+    });
+    document.documentElement.lang = lang;
+    document.title = d._title;
+    document.querySelector('meta[name=description]').content = d._desc;
+    document.querySelectorAll('.langs button').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang));
+    });
+  }
+
+  function pick() {
+    var q = new URLSearchParams(location.search).get('lang');
+    if (T[q]) return q;
+    try { var s = localStorage.getItem('gm-lang'); if (T[s]) return s; } catch (e) {}
+    var nav = (navigator.language || '').slice(0, 2).toLowerCase();
+    return nav === 'ru' ? 'ru' : nav === 'en' ? 'en' : 'uz';
+  }
+
+  document.querySelectorAll('.langs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var l = b.getAttribute('data-lang');
+      try { localStorage.setItem('gm-lang', l); } catch (e) {}
+      apply(l);
+    });
+  });
+
+  var start = pick();
+  if (start !== 'uz') apply(start);
+})();
+</script>
+</body>
+</html>
