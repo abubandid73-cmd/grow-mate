@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 
 const STORAGE_KEY = 'aiBubblePosition';
@@ -33,29 +33,39 @@ function loadSpot(): Spot {
 export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> = ({ onOpen, label }) => {
   const ref = useRef<HTMLButtonElement>(null);
   const [spot, setSpot] = useState<Spot>(loadSpot);
-  const [area, setArea] = useState({ w: 0, h: 0 });
-  const drag = useRef<{ id: number; startX: number; startY: number; left: number; top: number; moved: boolean } | null>(null);
+  const drag = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    left: number;
+    top: number;
+    freeW: number;
+    freeH: number;
+    moved: boolean;
+  } | null>(null);
   const [live, setLive] = useState<{ left: number; top: number } | null>(null);
 
-  // The free space is the parent box minus the button and a small margin on every side.
-  const measure = useCallback(() => {
-    const parent = ref.current?.offsetParent as HTMLElement | null;
-    if (parent) setArea({ w: parent.clientWidth, h: parent.clientHeight });
-  }, []);
-  useLayoutEffect(measure, [measure]);
-  useEffect(() => {
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [measure]);
-
-  const freeW = Math.max(0, area.w - SIZE - MARGIN * 2);
-  const freeH = Math.max(0, area.h - SIZE - MARGIN * 2);
-  const left = live?.left ?? MARGIN + spot.x * freeW;
-  const top = live?.top ?? MARGIN + spot.y * freeH;
+  // The resting spot is plain CSS (a share of the parent's free space), so the very first
+  // frame is already in place on any phone. Measuring the screen first and then moving the
+  // button made it come down from the top-left corner on some Android WebViews.
+  const restLeft = `calc(${MARGIN}px + ${spot.x} * (100% - ${SIZE + MARGIN * 2}px))`;
+  const restTop = `calc(${MARGIN}px + ${spot.y} * (100% - ${SIZE + MARGIN * 2}px))`;
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, left, top, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const parent = ref.current?.offsetParent as HTMLElement | null;
+    const freeW = Math.max(0, (parent?.clientWidth || 0) - SIZE - MARGIN * 2);
+    const freeH = Math.max(0, (parent?.clientHeight || 0) - SIZE - MARGIN * 2);
+    drag.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      left: ref.current?.offsetLeft ?? MARGIN + spot.x * freeW,
+      top: ref.current?.offsetTop ?? MARGIN + spot.y * freeH,
+      freeW,
+      freeH,
+      moved: false,
+    };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -66,8 +76,8 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
     if (!d.moved && Math.hypot(dx, dy) < TAP_SLOP) return;
     d.moved = true;
     setLive({
-      left: Math.min(MARGIN + freeW, Math.max(MARGIN, d.left + dx)),
-      top: Math.min(MARGIN + freeH, Math.max(MARGIN, d.top + dy)),
+      left: Math.min(MARGIN + d.freeW, Math.max(MARGIN, d.left + dx)),
+      top: Math.min(MARGIN + d.freeH, Math.max(MARGIN, d.top + dy)),
     });
   };
 
@@ -81,11 +91,15 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
     }
     if (live) {
       const next = {
-        x: freeW ? (live.left - MARGIN) / freeW : 1,
-        y: freeH ? (live.top - MARGIN) / freeH : 0.78,
+        x: d.freeW ? (live.left - MARGIN) / d.freeW : 1,
+        y: d.freeH ? (live.top - MARGIN) / d.freeH : 0.78,
       };
       setSpot(next);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // the spot is only a convenience
+      }
     }
     setLive(null);
   };
@@ -95,8 +109,7 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
     setLive(null);
   };
 
-  // Only the press effect animates. Animating left/top made the button fly in from the
-  // top-left corner each time Home mounted (it starts at 0,0 before the screen is measured).
+  // Only the press effect animates, never left/top.
   return (
     <button
       ref={ref}
@@ -109,10 +122,10 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
       className={`absolute z-40 rounded-full flex items-center justify-center text-white select-none touch-none ${
         live ? 'scale-110' : 'transition-transform duration-200 active:scale-95'
-      } ${area.w ? '' : 'invisible'}`}
+      }`}
       style={{
-        left,
-        top,
+        left: live ? live.left : restLeft,
+        top: live ? live.top : restTop,
         width: SIZE,
         height: SIZE,
         background: 'linear-gradient(135deg, var(--blue), var(--accent))',
