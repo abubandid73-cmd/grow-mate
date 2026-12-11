@@ -83,8 +83,8 @@ function privacyHtml(): string {
 <h2>Qayerda saqlanadi</h2>
 <p>Ma’lumotlar Google Firebase (Authentication, Cloud Firestore) xizmatida saqlanadi. Serverimiz Webdock’da (Daniya) ishlaydi va u yerda ma’lumotlarning kunlik zaxira nusxasi 14 kun saqlanadi. Bu xizmatlar ma’lumotlarni O‘zbekistondan tashqarida, jumladan AQSh va Yevropa Ittifoqida qayta ishlashi mumkin. Ulanish HTTPS orqali shifrlangan.</p>
 
-<h2>AI reja</h2>
-<p>Haftalik rejangizni tuzish uchun faqat maqsad profilingiz (soha, hozirgi va maqsad daraja, temp, kunlar soni, zaif tomon, til) Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, xabarlaringiz, check-in va isbotlaringiz yuborilmaydi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin.</p>
+<h2>AI murabbiy</h2>
+<p>AI murabbiy bilan suhbatda yozganlaringiz va maqsad profilingiz (soha, hozirgi va maqsad daraja, kunlik vaqt, kunlar soni, zaif tomon) javob va reja tuzish uchun Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, sherik bilan chatlaringiz, check-in va isbotlaringiz yuborilmaydi. Suhbat faqat telefoningizda saqlanadi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin, shuning uchun suhbatda shaxsiy ma’lumot yozmang.</p>
 
 <h2>Qancha saqlanadi va o‘chirish</h2>
 <p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
@@ -124,8 +124,8 @@ function privacyHtml(): string {
 <h2>Where it is stored</h2>
 <p>Data is stored in Google Firebase (Authentication, Cloud Firestore). Our server runs at Webdock (Denmark), which also keeps a daily backup copy of the data for 14 days. These services may process data outside Uzbekistan, including in the US and EU. Connections are encrypted with HTTPS.</p>
 
-<h2>AI plan</h2>
-<p>To write your weekly plan, only your goal profile (area, current and target level, pace, number of days, weak spot, language) is sent to Google Gemini. Your name, ID, messages, check-ins and proofs are not sent. Google may use these requests to improve its services.</p>
+<h2>AI coach</h2>
+<p>What you write in the AI coach chat and your goal profile (area, current and target level, minutes a day, number of days, weak spot) are sent to Google Gemini to answer you and write your plan. Your name, ID, partner chats, check-ins and proofs are not sent. The chat is kept only on your phone. Google may use these requests to improve its services, so do not write personal details in the chat.</p>
 
 <h2>Retention and deletion</h2>
 <p>We keep your data while your account exists. Deleting your account immediately removes your profile, check-ins, proofs, partner requests, posts, teams, private chats and your messages in group chats. Reports filed by or about you may be kept for up to 12 months for safety. How to delete: <a href="/delete-account">/delete-account</a>.</p>

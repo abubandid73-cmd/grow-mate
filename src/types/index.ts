@@ -7,6 +7,7 @@ export type ScreenType =
   | 'home'
   | 'discover'
   | 'ai'
+  | 'aicoach'
   | 'analytics'
   | 'profile'
   | 'create'

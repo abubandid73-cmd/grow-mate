@@ -5,9 +5,11 @@ import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 import { BottomNavigation } from '../navigation/BottomNavigation';
 import { BackButton } from '../ui';
+import { FloatingAiButton } from '../ui/FloatingAiButton';
 import { HomeScreen } from '../../screens/HomeScreen';
 import { CreateGoalScreen } from '../../screens/CreateGoalScreen';
 import { AiAssistantScreen } from '../../screens/AiAssistantScreen';
+import { AiCoachScreen } from '../../screens/AiCoachScreen';
 import { ChatScreen } from '../../screens/ChatScreen';
 import { AnalyticsScreen } from '../../screens/AnalyticsScreen';
 import { ProfileScreen } from '../../screens/ProfileScreen';
@@ -36,6 +38,7 @@ const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
   analytics: AnalyticsScreen,
   profile: ProfileScreen,
   ai: AiAssistantScreen,
+  aicoach: AiCoachScreen,
   checkin: CheckInScreen,
   premium: PremiumScreen,
   matches: MatchesScreen,
@@ -45,7 +48,7 @@ const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
 };
 
 export const DeviceWrapper: React.FC = () => {
-  const { isAuthenticated, needsGoalSetup, currentScreen, navigateBack } = useApp();
+  const { isAuthenticated, needsGoalSetup, currentScreen, navigateBack, setCurrentScreen, t } = useApp();
 
   // Android hardware back: close the open sheet, else go back a screen, else leave the app.
   const { activeModal, closeModal } = useApp();
@@ -91,6 +94,9 @@ export const DeviceWrapper: React.FC = () => {
           {content}
         </main>
         <BottomNavigation />
+        {isAuthenticated && !needsGoalSetup && currentScreen === 'home' && (
+          <FloatingAiButton onOpen={() => setCurrentScreen('aicoach')} label={t('AI murabbiy', 'AI-коуч', 'AI coach')} />
+        )}
       </div>
     </div>
   );

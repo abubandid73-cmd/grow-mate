@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, Camera, Check, ChevronRight, Flame, ListChecks, MessageSquare, Sparkles, UserPlus } from 'lucide-react';
+import { Bell, Camera, Check, ChevronRight, Flame, ListChecks, MessageSquare, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PROOF_POINTS, weekDays } from '../services/growth';
 import { longDate, shortWeekdays } from '../services/format';
@@ -179,7 +179,7 @@ export const HomeScreen: React.FC = () => {
             onClick={() => setCurrentScreen('ai')}
             className="flex items-center gap-1 text-[16px] font-bold text-accent"
           >
-            <Sparkles size={17} /> {t('AI reja', 'AI план', 'AI plan')} <ChevronRight size={18} />
+            <ListChecks size={17} /> {t('Rejam', 'Мой план', 'My plan')} <ChevronRight size={18} />
           </button>
         )}
       </div>
