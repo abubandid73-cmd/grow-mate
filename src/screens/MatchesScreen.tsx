@@ -119,9 +119,9 @@ export const MatchesScreen: React.FC = () => {
       </h1>
       <p className="mt-2 text-[17px] text-muted">
         {t(
-          "AI maqsad, daraja, vaqt va temp bo'yicha tanladi",
-          'AI подобрал по цели, уровню, времени и темпу',
-          'AI matched on goal, level, time and pace'
+          "Maqsad, daraja, vaqt va temp bo'yicha tanlandi",
+          'Подобраны по цели, уровню, времени и темпу',
+          'Matched on goal, level, time and pace'
         )}
       </p>
 
@@ -152,9 +152,9 @@ export const MatchesScreen: React.FC = () => {
 
       <p className="mt-8 text-center text-[15px] leading-relaxed text-muted">
         {t(
-          "So'rov 24 soatda qabul qilinmasa, AI keyingi nomzodni taklif qiladi",
-          'Если запрос не примут за 24 часа, AI предложит следующего кандидата',
-          'If a request is not accepted within 24 hours, AI suggests the next candidate'
+          "So'rov 24 soatda qabul qilinmasa, keyingi nomzod taklif qilinadi",
+          'Если запрос не примут за 24 часа, предложим следующего кандидата',
+          'If a request is not accepted within 24 hours, we suggest the next candidate'
         )}
       </p>
 

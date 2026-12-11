@@ -269,7 +269,7 @@ export const ChatScreen: React.FC = () => {
                 <div className="rounded-[24px] p-4 bg-blue-soft border border-line text-[16px] leading-relaxed flex gap-2.5">
                   <Sparkles size={18} className="text-blue shrink-0 mt-1" />
                   <p>
-                    <b>{t('AI yordamchi', 'AI помощник', 'AI assistant')}:</b> {m.text}
+                    <b>Grow Mate:</b> {m.text}
                   </p>
                 </div>
               ) : (

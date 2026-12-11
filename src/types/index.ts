@@ -329,6 +329,10 @@ export interface AIGeneratedPlan {
   levelTo?: string;
   startedOn?: string;
   weeks?: AIPlanWeek[];
+  /** 'ai': weeks written by the AI for this profile; 'template': the built-in plan. */
+  source?: 'ai' | 'template';
+  /** The goal profile (and language) the weeks were made for; a change rebuilds the plan. */
+  profileKey?: string;
 }
 
 export interface AIPlanWeek {

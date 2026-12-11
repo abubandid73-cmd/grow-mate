@@ -227,7 +227,7 @@ export const OnboardingScreen: React.FC = () => {
                 <div>
                   <p className="text-[20px] font-extrabold">{t('moslik', 'совпадение', 'match')}</p>
                   <p className="text-[15px] text-hero-muted leading-snug">
-                    {t('AI topgan sherigingiz bilan', 'с партнёром от AI', 'with your AI-found partner')}
+                    {t('mos sherigingiz bilan', 'с подходящим партнёром', 'with a partner who fits')}
                   </p>
                 </div>
               </div>
@@ -243,9 +243,9 @@ export const OnboardingScreen: React.FC = () => {
             </h1>
             <p className="mt-4 text-[18px] leading-relaxed text-muted">
               {t(
-                "IELTS, dasturlash, sport yoki kitob: qaysi maqsad bo'lmasin, AI senga mos sherik topadi. Har kuni isbot bilan bir-biringni oldinga itaring.",
-                'IELTS, программирование, спорт или книги: AI найдёт подходящего партнёра. Каждый день подталкивайте друг друга с доказательствами.',
-                'IELTS, coding, sport or reading: AI finds a partner who fits. Push each other forward every day, with proof.'
+                "IELTS, dasturlash, sport yoki kitob: qaysi maqsad bo'lmasin, senga mos sherik topamiz. Har kuni isbot bilan bir-biringni oldinga itaring.",
+                'IELTS, программирование, спорт или книги: мы найдём подходящего партнёра. Каждый день подталкивайте друг друга с доказательствами.',
+                'IELTS, coding, sport or reading: we find a partner who fits. Push each other forward every day, with proof.'
               )}
             </p>
 

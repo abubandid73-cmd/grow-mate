@@ -4,7 +4,7 @@ import { Express, Request, Response } from 'express';
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
-const UPDATED = '2026-12-10';
+const UPDATED = '2026-12-11';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -81,7 +81,10 @@ function privacyHtml(): string {
 </ul>
 
 <h2>Qayerda saqlanadi</h2>
-<p>Ma’lumotlar Google Firebase (Authentication, Cloud Firestore) xizmatida saqlanadi. Kirish serverimiz Render.com’da ishlaydi. Bu xizmatlar ma’lumotlarni O‘zbekistondan tashqarida, jumladan AQSh va Yevropa Ittifoqida qayta ishlashi mumkin. Ulanish HTTPS orqali shifrlangan.</p>
+<p>Ma’lumotlar Google Firebase (Authentication, Cloud Firestore) xizmatida saqlanadi. Serverimiz Webdock’da (Daniya) ishlaydi va u yerda ma’lumotlarning kunlik zaxira nusxasi 14 kun saqlanadi. Bu xizmatlar ma’lumotlarni O‘zbekistondan tashqarida, jumladan AQSh va Yevropa Ittifoqida qayta ishlashi mumkin. Ulanish HTTPS orqali shifrlangan.</p>
+
+<h2>AI reja</h2>
+<p>Haftalik rejangizni tuzish uchun faqat maqsad profilingiz (soha, hozirgi va maqsad daraja, temp, kunlar soni, zaif tomon, til) Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, xabarlaringiz, check-in va isbotlaringiz yuborilmaydi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin.</p>
 
 <h2>Qancha saqlanadi va o‘chirish</h2>
 <p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
@@ -119,7 +122,10 @@ function privacyHtml(): string {
 </ul>
 
 <h2>Where it is stored</h2>
-<p>Data is stored in Google Firebase (Authentication, Cloud Firestore); our sign-in server runs on Render.com. These services may process data outside Uzbekistan, including in the US and EU. Connections are encrypted with HTTPS.</p>
+<p>Data is stored in Google Firebase (Authentication, Cloud Firestore). Our server runs at Webdock (Denmark), which also keeps a daily backup copy of the data for 14 days. These services may process data outside Uzbekistan, including in the US and EU. Connections are encrypted with HTTPS.</p>
+
+<h2>AI plan</h2>
+<p>To write your weekly plan, only your goal profile (area, current and target level, pace, number of days, weak spot, language) is sent to Google Gemini. Your name, ID, messages, check-ins and proofs are not sent. Google may use these requests to improve its services.</p>
 
 <h2>Retention and deletion</h2>
 <p>We keep your data while your account exists. Deleting your account immediately removes your profile, check-ins, proofs, partner requests, posts, teams, private chats and your messages in group chats. Reports filed by or about you may be kept for up to 12 months for safety. How to delete: <a href="/delete-account">/delete-account</a>.</p>
