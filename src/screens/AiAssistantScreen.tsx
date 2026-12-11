@@ -7,7 +7,7 @@ import { buildWeeklyPlan, pickPartnerTopic } from '../services/weeklyPlan';
 import { areaById, pick } from '../services/areas';
 import { BackButton, PrimaryButton, Screen } from '../components/ui';
 import { dayMonth } from '../services/format';
-import { planProfileKey } from '../services/aiPlan';
+import { askCoachLater, planProfileKey } from '../services/aiPlan';
 
 const LIGHTER: Record<Pace, Pace | null> = { intense: 'medium', medium: 'light', light: null };
 
@@ -83,6 +83,12 @@ export const AiAssistantScreen: React.FC = () => {
   const lighter = LIGHTER[growth.pace];
 
   const makeLighter = () => {
+    // A plan from the coach is changed by the coach; changing the pace here would replace it with the template.
+    if (plan.source === 'ai') {
+      askCoachLater(t('Rejani yengillashtiring: kuniga kamroq vaqt ketsin.', 'Сделайте план легче: меньше времени в день.', 'Please make the plan lighter: less time a day.'));
+      setCurrentScreen('aicoach');
+      return;
+    }
     if (!lighter) {
       showToast(t('Reja allaqachon eng yengil tempda', 'План уже в самом лёгком темпе', 'Already at the lightest pace'));
       return;

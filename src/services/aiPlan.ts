@@ -69,6 +69,20 @@ export async function askCoach(
   }
 }
 
+const COACH_DRAFT_KEY = 'aiCoachDraft';
+
+/** Leaves a message for the coach screen to send as soon as it opens. */
+export function askCoachLater(text: string): void {
+  sessionStorage.setItem(COACH_DRAFT_KEY, text);
+}
+
+/** The message left by askCoachLater, if any; it is handed out once. */
+export function takeCoachDraft(): string {
+  const text = sessionStorage.getItem(COACH_DRAFT_KEY) || '';
+  sessionStorage.removeItem(COACH_DRAFT_KEY);
+  return text;
+}
+
 /** Turns a plan the user accepted in the chat into the app's plan, starting today. */
 export function planFromCoach(plan: CoachPlan, growth: GrowthProfile, today: string): AIGeneratedPlan {
   const days = Math.max(1, growth.plannedWeekdays.length);
