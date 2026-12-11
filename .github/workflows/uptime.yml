@@ -1,0 +1,25 @@
+# Uptime check for the Grow Mate API on the Webdock server.
+# A failed run makes GitHub email whoever last changed this schedule.
+# GitHub pauses scheduled workflows after 60 days without commits: re-enable it under Actions if that happens.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: API answers /api/health
+        env:
+          API_URL: https://193-182-134-124.sslip.io
+        run: |
+          # Several tries a few seconds apart, so one dropped packet is not an alarm.
+          body=$(curl -fsS --retry 4 --retry-delay 10 --retry-all-errors -m 15 "$API_URL/api/health")
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"'
