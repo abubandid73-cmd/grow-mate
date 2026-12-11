@@ -30,6 +30,12 @@ interface PushContent {
   body: string;
   /** App screen to open when the notification is tapped. */
   screen: 'matches' | 'chat' | 'home';
+  /** Chat to open on tap: the sender's uid for a 1:1 chat, or a group room id. */
+  thread?: string;
+}
+
+function preview(text: string): string {
+  return text.length > 120 ? `${text.slice(0, 117)}…` : text;
 }
 
 /** Checks the event in Firestore and returns what to push, or a reason it is refused. */
@@ -61,7 +67,7 @@ export async function resolveEvent(
   if (kind === 'accepted') {
     if (r.toUid !== me || r.fromUid !== otherUid) return { error: 'NOT_ACCEPTED_BY_YOU' };
     return {
-      content: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!`, screen: 'chat' },
+      content: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!`, screen: 'chat', thread: me },
       dedupeKey: `accepted:${reqId}:${r.updatedAt || ''}`,
     };
   }
@@ -72,7 +78,7 @@ export async function resolveEvent(
     const checkIn = await db.doc(`users/${me}/checkins/${date}`).get();
     if (!checkIn.exists) return { error: 'NO_SUCH_CHECKIN' };
     return {
-      content: { title: '✅ Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!`, screen: 'chat' },
+      content: { title: '✅ Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!`, screen: 'chat', thread: me },
       dedupeKey: `checkin:${me}:${date}`,
     };
   }
@@ -85,12 +91,39 @@ export async function resolveEvent(
     if (!msg.exists || msg.get('authorId') !== me) return { error: 'NO_SUCH_MESSAGE' };
     const text = String(msg.get('text') || '');
     return {
-      content: { title: myName, body: text.length > 120 ? `${text.slice(0, 117)}…` : text, screen: 'chat' },
+      content: { title: myName, body: preview(text), screen: 'chat', thread: me },
       dedupeKey: `message:${room}:${messageId}`,
     };
   }
 
   return { error: 'BAD_KIND' };
+}
+
+/**
+ * A message in a partner group (`grp__*`): checked like a 1:1 message, then pushed to every
+ * other member of the room.
+ */
+export async function resolveGroupMessage(
+  db: Firestore,
+  me: string,
+  roomId: string,
+  messageId: string
+): Promise<{ content: PushContent; dedupeKey: string; to: string[] } | { error: string }> {
+  if (!/^grp__[A-Za-z0-9]+$/.test(roomId)) return { error: 'BAD_ROOM' };
+  if (!messageId || messageId.includes('/')) return { error: 'BAD_MESSAGE' };
+  const room = await db.doc(`chat_rooms/${roomId}`).get();
+  const memberIds: string[] = Array.isArray(room.get('memberIds')) ? room.get('memberIds') : [];
+  if (!room.exists || !memberIds.includes(me)) return { error: 'NOT_A_MEMBER' };
+  const msg = await db.doc(`chat_rooms/${roomId}/messages/${messageId}`).get();
+  if (!msg.exists || msg.get('authorId') !== me) return { error: 'NO_SUCH_MESSAGE' };
+  const myProfile = await db.doc(`users/${me}`).get();
+  const myName = String(myProfile.get('name') || 'Grow Mate').split(' ')[0];
+  const groupName = String(room.get('name') || 'Guruh');
+  return {
+    content: { title: groupName, body: preview(`${myName}: ${String(msg.get('text') || '')}`), screen: 'chat', thread: roomId },
+    dedupeKey: `group:${roomId}:${messageId}`,
+    to: memberIds.filter((id) => id !== me),
+  };
 }
 
 /** Sends to every registered device of `uid`; forgets tokens FCM says are dead. */
@@ -101,7 +134,7 @@ export async function pushToUser(db: Firestore, uid: string, content: PushConten
   const result = await getMessaging(getAdminApp()!).sendEachForMulticast({
     tokens,
     notification: { title: content.title, body: content.body },
-    data: { screen: content.screen },
+    data: content.thread ? { screen: content.screen, thread: content.thread } : { screen: content.screen },
     android: { priority: 'high', notification: { channelId: 'default', sound: 'default' } },
   });
   await Promise.all(
@@ -119,9 +152,20 @@ export async function pushToUser(db: Firestore, uid: string, content: PushConten
 export function registerPushRoutes(app: Express) {
   app.post('/api/notify', notifyLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
     const me = req.firebaseUser!.uid;
-    const { kind, otherUid, date, messageId } = req.body || {};
+    const { kind, otherUid, date, messageId, roomId } = req.body || {};
     const db = getFirestore(getAdminApp()!);
     try {
+      if (kind === 'group') {
+        const event = await resolveGroupMessage(db, me, String(roomId || ''), String(messageId || ''));
+        if ('error' in event) return res.status(400).json({ error: event.error });
+        try {
+          await db.doc(`push_log/${event.dedupeKey}`).create({ sentAt: new Date().toISOString(), by: me, to: roomId, kind });
+        } catch {
+          return res.json({ sent: 0, duplicate: true });
+        }
+        const counts = await Promise.all(event.to.map((uid) => pushToUser(db, uid, event.content)));
+        return res.json({ sent: counts.reduce((a, b) => a + b, 0) });
+      }
       const event = await resolveEvent(db, me, kind, String(otherUid || ''), { date, messageId });
       if ('error' in event) return res.status(400).json({ error: event.error });
       // Firestore ids cannot hold '/', and create() fails if this event was already pushed.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pairRequestId, resolveEvent } from './push';
+import { pairRequestId, resolveEvent, resolveGroupMessage } from './push';
 
 /** Minimal stand-in for the Admin Firestore: only `doc(path).get()`. */
 function fakeDb(docs: Record<string, Record<string, unknown>>) {
@@ -57,5 +57,44 @@ describe('resolveEvent', () => {
 
   it('rejects pushing to yourself', async () => {
     expect(await resolveEvent(fakeDb(users), A, 'request', A, {})).toEqual({ error: 'BAD_TARGET' });
+  });
+});
+
+describe('push targets', () => {
+  it('opens the sender\'s chat when a message or check-in push is tapped', async () => {
+    const db = fakeDb({
+      ...users,
+      [req]: { status: 'accepted', fromUid: A, toUid: B },
+      [`users/${A}/checkins/2026-12-10`]: { uid: A },
+      [`chat_rooms/dm__${A}__${B}/messages/m1`]: { authorId: A, text: 'salom' },
+    });
+    const msg = await resolveEvent(db, A, 'message', B, { messageId: 'm1' });
+    expect('content' in msg && msg.content.thread).toBe(A);
+    const checkin = await resolveEvent(db, A, 'checkin', B, { date: '2026-12-10' });
+    expect('content' in checkin && checkin.content.thread).toBe(A);
+  });
+});
+
+describe('resolveGroupMessage', () => {
+  const C = 'ccc';
+  const room = 'grp__abc123';
+  const db = fakeDb({
+    ...users,
+    [`chat_rooms/${room}`]: { name: 'Ingliz', memberIds: [A, B, C] },
+    [`chat_rooms/${room}/messages/m1`]: { authorId: A, text: 'salom hammaga' },
+    [`chat_rooms/${room}/messages/m2`]: { authorId: B, text: 'hey' },
+  });
+
+  it('pushes a member\'s own message to every other member', async () => {
+    const ev = await resolveGroupMessage(db, A, room, 'm1');
+    expect('to' in ev && ev.to).toEqual([B, C]);
+    expect('content' in ev && ev.content).toMatchObject({ title: 'Ingliz', body: 'Aziz: salom hammaga', thread: room });
+  });
+
+  it('refuses outsiders, other people\'s messages and bad room ids', async () => {
+    expect(await resolveGroupMessage(db, 'zzz', room, 'm1')).toEqual({ error: 'NOT_A_MEMBER' });
+    expect(await resolveGroupMessage(db, A, room, 'm2')).toEqual({ error: 'NO_SUCH_MESSAGE' });
+    expect(await resolveGroupMessage(db, A, 'dm__aaa__bbb', 'm1')).toEqual({ error: 'BAD_ROOM' });
+    expect(await resolveGroupMessage(db, A, 'grp__x/../y', 'm1')).toEqual({ error: 'BAD_ROOM' });
   });
 });

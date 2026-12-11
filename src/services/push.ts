@@ -15,7 +15,8 @@ let listenersAdded = false;
 
 export type PushScreen = 'matches' | 'chat' | 'home';
 
-export async function enablePush(uid: string, onOpen: (screen: PushScreen) => void): Promise<void> {
+/** `thread` is the chat to open: the sender's uid (1:1) or a group room id. */
+export async function enablePush(uid: string, onOpen: (screen: PushScreen, thread?: string) => void): Promise<void> {
   if (!Capacitor.isNativePlatform() || !uid) return;
   currentUid = uid;
 
@@ -35,7 +36,8 @@ export async function enablePush(uid: string, onOpen: (screen: PushScreen) => vo
     });
     await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
       const screen = notification.data?.screen;
-      if (screen === 'matches' || screen === 'chat' || screen === 'home') onOpen(screen);
+      const thread = typeof notification.data?.thread === 'string' ? notification.data.thread : undefined;
+      if (screen === 'matches' || screen === 'chat' || screen === 'home') onOpen(screen, thread);
     });
   }
 
@@ -75,4 +77,10 @@ export function notifyPartner(
 ): void {
   if (!otherUid) return;
   callApi('/api/notify', { kind, otherUid, ...extra }).catch(() => {});
+}
+
+/** Ask the server to push a partner-group message to the other members. Best effort. */
+export function notifyGroup(roomId: string, messageId: string): void {
+  if (!roomId.startsWith('grp__') || !messageId) return;
+  callApi('/api/notify', { kind: 'group', roomId, messageId }).catch(() => {});
 }

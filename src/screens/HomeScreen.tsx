@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bell, Camera, Check, ChevronRight, Flame, ListChecks, MessageSquare, UserPlus } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, MAX_PARTNERS } from '../context/AppContext';
 import { PROOF_POINTS, weekDays } from '../services/growth';
 import { longDate, shortWeekdays } from '../services/format';
 import { Avatar, Screen, StatTile } from '../components/ui';
@@ -36,6 +36,8 @@ export const HomeScreen: React.FC = () => {
     today,
     tasks,
     activePartner,
+    partners,
+    chatList,
     isPartnerConnected,
     partnerCheckIns,
     todayCheckIn,
@@ -63,6 +65,9 @@ export const HomeScreen: React.FC = () => {
 
   const partnerThread = isPartnerConnected ? threadMessages[activePartner.id] || [] : [];
   const lastPartnerMessage = [...partnerThread].reverse().find((m) => m.authorId === activePartner?.id && m.kind !== 'checkin');
+  // With several partners the tile shows the newest 1:1 message and opens the chat list.
+  const latestPartnerChat = chatList.find((c) => c.kind === 'dm' && c.lastMessage);
+  const otherPartners = partners.filter((p) => p.id !== activePartner?.id);
   const checkInPoints = PROOF_POINTS.audio;
 
   return (
@@ -103,14 +108,18 @@ export const HomeScreen: React.FC = () => {
             </p>
             <p className="text-[15px] text-hero-muted truncate">
               {isPartnerConnected
-                ? t(`${partnerName} bilan`, `с ${partnerName}`, `with ${partnerName}`)
+                ? t(`${partnerName} bilan`, `с ${partnerName}`, `with ${partnerName}`) +
+                  (otherPartners.length ? ` · +${otherPartners.length}` : '')
                 : t('yolg‘iz', 'в одиночку', 'solo')}
             </p>
           </div>
           {isPartnerConnected ? (
-            <div className="flex -space-x-2.5 shrink-0">
-              <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={44} className="ring-2 ring-[var(--hero-tile-line)]" />
-              <Avatar name={activePartner.name} seed={activePartner.id} size={44} className="ring-2 ring-[var(--hero-tile-line)]" />
+            <div className={`flex shrink-0 ${otherPartners.length ? '-space-x-3' : '-space-x-2.5'}`}>
+              {/* Smaller faces with more partners, so the row never covers the streak label. */}
+              <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={otherPartners.length ? 34 : 44} className="ring-2 ring-[var(--hero-tile-line)]" />
+              {[activePartner, ...otherPartners].map((p) => (
+                <Avatar key={p.id} name={p.name} seed={p.id} size={otherPartners.length ? 34 : 44} className="ring-2 ring-[var(--hero-tile-line)]" />
+              ))}
             </div>
           ) : (
             <button
@@ -209,10 +218,25 @@ export const HomeScreen: React.FC = () => {
           </p>
         </Tile>
 
-        {isPartnerConnected ? (
+        {partners.length > 1 ? (
           <Tile
             onClick={() => {
               setActiveThreadId('');
+              setCurrentScreen('chat');
+            }}
+            icon={<MessageSquare size={18} />}
+            label={`${t('Sheriklar', 'Партнёры', 'Partners')} ${partners.length}/${MAX_PARTNERS}`}
+          >
+            <p className="text-[17px] leading-snug font-bold line-clamp-2">
+              {latestPartnerChat
+                ? `${latestPartnerChat.title.split(' ')[0]}: ${latestPartnerChat.lastMessage}`
+                : t('Salom yozing', 'Напишите привет', 'Say hello')}
+            </p>
+          </Tile>
+        ) : isPartnerConnected ? (
+          <Tile
+            onClick={() => {
+              setActiveThreadId(activePartner.id);
               setCurrentScreen('chat');
             }}
             icon={<MessageSquare size={18} />}

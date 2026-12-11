@@ -1,6 +1,6 @@
 import React from 'react';
 import { ShieldCheck, SlidersHorizontal } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, MAX_PARTNERS } from '../context/AppContext';
 import { Person } from '../types';
 import { PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
 import { TRUST_START } from '../services/growth';
@@ -17,6 +17,7 @@ export const MatchesScreen: React.FC = () => {
     connectionStates,
     incomingRequests,
     isPartnerConnected,
+    partners,
     sendConnectionRequest,
     acceptConnectionRequest,
     setCurrentScreen,
@@ -31,6 +32,11 @@ export const MatchesScreen: React.FC = () => {
     .filter((p) => !incomingRequests.includes(p.id) && (p.matchScore || 0) > 0)
     .slice(0, MAX_SUGGESTIONS);
   const anyPending = suggestions.some((p) => connectionStates[p.id] === 'pending');
+  const outgoingPending = Object.entries(connectionStates).filter(
+    ([id, st]) => st === 'pending' && !incomingRequests.includes(id)
+  ).length;
+  const full = partners.length >= MAX_PARTNERS;
+  const noMoreRequests = partners.length + outgoingPending >= MAX_PARTNERS;
 
   const subtitle = (p: Person) => {
     const g = p.growth;
@@ -85,11 +91,11 @@ export const MatchesScreen: React.FC = () => {
             {t('Ishonch', 'Доверие', 'Trust')} <span className="tabular">{p.trust ?? TRUST_START}</span>
           </span>
           {isIncoming ? (
-            <InvertButton onClick={() => acceptConnectionRequest(p.id)}>
+            <InvertButton disabled={full} onClick={() => acceptConnectionRequest(p.id)}>
               {t('Qabul qilish', 'Принять', 'Accept')}
             </InvertButton>
           ) : (
-            <InvertButton disabled={state === 'pending'} onClick={() => sendConnectionRequest(p.id)}>
+            <InvertButton disabled={state === 'pending' || noMoreRequests} onClick={() => sendConnectionRequest(p.id)}>
               {state === 'pending' ? t('Yuborildi', 'Отправлено', 'Sent') : t("So'rov yuborish", 'Отправить запрос', 'Send request')}
             </InvertButton>
           )}
@@ -102,7 +108,9 @@ export const MatchesScreen: React.FC = () => {
     <Screen withNav={false} className="min-h-[100dvh] flex flex-col">
       <div className="flex items-center justify-between">
         <BackButton onClick={() => (isPartnerConnected ? navigateBack() : setCurrentScreen('home'))} />
-        {!isPartnerConnected && <span className="text-[16px] font-bold text-muted tabular">3/3</span>}
+        <span className="text-[16px] font-bold text-muted tabular">
+          {t('Sheriklar', 'Партнёры', 'Partners')} {partners.length}/{MAX_PARTNERS}
+        </span>
         {user.isPro ? (
           <IconButton label={t('Filtrlar', 'Фильтры', 'Filters')} onClick={() => openModal('match-preferences')}>
             <SlidersHorizontal size={22} />
@@ -124,6 +132,22 @@ export const MatchesScreen: React.FC = () => {
           'Matched on goal, level, time and pace'
         )}
       </p>
+
+      {(full || noMoreRequests) && (
+        <div className="mt-6 gm-card p-5 text-[16px] leading-relaxed">
+          {full
+            ? t(
+                `Sizda ${MAX_PARTNERS} ta sherik bor, bu eng ko‘p. Yangi sherik qo‘shish uchun birortasi bilan sheriklikni tugating.`,
+                `У вас ${MAX_PARTNERS} партнёра, это максимум. Чтобы добавить нового, завершите одно из партнёрств.`,
+                `You have ${MAX_PARTNERS} partners, the most allowed. End one partnership to add someone new.`
+              )
+            : t(
+                'Javob kutilayotgan so‘rovlar bilan birga sheriklar soni chegaraga yetdi. Javobni kuting.',
+                'Вместе с ожидающими запросами достигнут лимит партнёров. Дождитесь ответа.',
+                'With the requests still waiting, you are at the partner limit. Wait for an answer.'
+              )}
+        </div>
+      )}
 
       {incoming.length > 0 && (
         <div className="mt-7 space-y-4">

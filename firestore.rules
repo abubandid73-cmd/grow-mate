@@ -18,12 +18,25 @@ service cloud.firestore {
     }
 
     // `dm__<uidA>__<uidB>` rooms are private to their two members.
-    // Group rooms (`post_group__*`, `team-*`) are open to signed-in users.
+    // `grp__*` rooms (groups people make from their partners) are private to the members
+    // listed in the room document.
+    // Other group rooms (`post_group__*`, `team-*`) are open to signed-in users.
+    function isPartnerGroup(roomId) {
+      return roomId.matches('grp__.*');
+    }
+
+    function isGroupMember(roomId) {
+      let path = /databases/$(database)/documents/chat_rooms/$(roomId);
+      return exists(path) && request.auth.uid in get(path).data.memberIds;
+    }
+
     function canAccessRoom(roomId) {
       return isSignedIn() && (
-        !roomId.matches('dm__.*')
-        || roomId.split('__')[1] == request.auth.uid
-        || roomId.split('__')[2] == request.auth.uid
+        (isPartnerGroup(roomId) && isGroupMember(roomId))
+        || (roomId.matches('dm__.*') && (
+          roomId.split('__')[1] == request.auth.uid
+          || roomId.split('__')[2] == request.auth.uid))
+        || (!isPartnerGroup(roomId) && !roomId.matches('dm__.*'))
       );
     }
 
@@ -221,11 +234,49 @@ service cloud.firestore {
 
     // Chat rooms and messages.
     match /chat_rooms/{roomId} {
-      allow read: if canAccessRoom(roomId);
+      allow get: if isSignedIn() && (
+        (isPartnerGroup(roomId) && request.auth.uid in resource.data.memberIds)
+        || (!isPartnerGroup(roomId) && canAccessRoom(roomId))
+      );
+      // The only list the app makes: `where('memberIds', 'array-contains', me)`, i.e. the
+      // partner groups you are in (no other room has `memberIds`).
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberIds;
+
       // Room metadata for inbox sorting only.
-      allow create, update: if canAccessRoom(roomId)
+      allow create, update: if !isPartnerGroup(roomId) && canAccessRoom(roomId)
         && request.resource.data.keys().hasOnly(['roomId', 'lastMessage', 'lastAuthorId', 'updatedAt'])
         && request.resource.data.get('lastAuthorId', request.auth.uid) in [request.auth.uid, 'system'];
+
+      // A partner group is made by its owner, who is one of its 2..10 members.
+      allow create: if isPartnerGroup(roomId) && isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'roomId', 'kind', 'name', 'ownerId', 'memberIds', 'memberNames',
+          'createdAt', 'lastMessage', 'lastAuthorId', 'updatedAt'
+        ])
+        && request.resource.data.roomId == roomId
+        && request.resource.data.kind == 'group'
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.memberIds is list
+        && request.resource.data.memberIds.size() >= 2
+        && request.resource.data.memberIds.size() <= 10
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.memberNames is map
+        && request.resource.data.lastAuthorId == 'system';
+
+      // Members update the last message; anyone may leave (remove only themselves).
+      allow update: if isPartnerGroup(roomId) && isSignedIn()
+        && request.auth.uid in resource.data.memberIds
+        && (
+          (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['roomId', 'lastMessage', 'lastAuthorId', 'updatedAt'])
+            && request.resource.data.roomId == roomId
+            && request.resource.data.lastAuthorId in [request.auth.uid, 'system'])
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+            && request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid]))
+        );
       allow delete: if false;
 
       match /messages/{msgId} {

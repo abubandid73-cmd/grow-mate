@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
-import { disablePush, enablePush, notifyPartner } from '../services/push';
+import { disablePush, enablePush, notifyGroup, notifyPartner } from '../services/push';
 import {
   ScreenType,
   WallpaperType,
@@ -26,6 +26,7 @@ import {
   GoalFormat,
   Team,
   ThreadMessage,
+  ChatListItem,
   AIGeneratedPlan,
   AIPlanRoutineItem,
   ThemePreference,
@@ -89,6 +90,15 @@ import {
   subscribeToTeams,
   upsertTeamLive,
   subscribeToUsers,
+  subscribeToUserProfiles,
+  subscribeToRoomMetas,
+  subscribeToPartnerGroups,
+  createPartnerGroupLive,
+  leavePartnerGroupLive,
+  newPartnerGroupId,
+  LiveFirestoreUser,
+  PartnerGroup,
+  RoomMeta,
   upsertUserProfileLive,
   subscribeToConnectionRequests,
   submitReportLive,
@@ -144,6 +154,8 @@ interface AppContextType {
 
   // Social Matching, Partners, Goal Posts & Teams
   people: Person[];
+  /** Connected partners (at most MAX_PARTNERS). */
+  partners: Person[];
   activePartner: Person;
   setActivePartnerId: (id: string) => void;
   connectionStates: Record<string, 'none' | 'pending' | 'connected'>;
@@ -226,6 +238,13 @@ interface AppContextType {
   markThreadRead: (threadId: string) => void;
   mutedThreadIds: string[];
   toggleMuteThread: (threadId: string) => void;
+  chatList: ChatListItem[];
+  unreadChatCount: number;
+  markRoomRead: (roomId: string) => void;
+  partnerGroups: PartnerGroup[];
+  /** Makes a group of the user and 2+ partners and opens it; resolves to its room id. */
+  createPartnerGroup: (name: string, memberIds: string[]) => Promise<string>;
+  leavePartnerGroup: (roomId: string) => Promise<void>;
 
   interests: string[];
   toggleInterest: (interestId: string) => void;
@@ -233,6 +252,9 @@ interface AppContextType {
   today: string;
   myCheckIns: CheckIn[];
   partnerCheckIns: CheckIn[];
+  partnerCheckInsOf: (uid: string) => CheckIn[];
+  partnerTrustOf: (uid: string) => TrustSummary | null;
+  sharedStreakWith: (uid: string) => number;
   todayCheckIn: CheckIn | undefined;
   checkedInToday: boolean;
   isPartnerConnected: boolean;
@@ -248,7 +270,8 @@ interface AppContextType {
     proofExt?: string;
     mood: Mood;
   }) => Promise<void>;
-  verifyPartnerCheckIn: (date: string) => Promise<void>;
+  /** Confirms a partner's check-in; `ownerUid` defaults to the active partner. */
+  verifyPartnerCheckIn: (date: string, ownerUid?: string) => Promise<void>;
   saveGrowthProfile: (growth: GrowthProfile, goalTitle: string, location?: string) => void;
   challenges: Challenge[];
 
@@ -403,6 +426,32 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'growmate_clean_zero_v2';
+
+/** How many partners someone may have at once. */
+export const MAX_PARTNERS = 3;
+const EMPTY_CHECKINS: CheckIn[] = [];
+const AVATAR_PALETTE = ['#F59E0B', '#EC4899', '#3B82F6', '#10B981', '#8B5CF6', '#111315'];
+
+function personFromLiveUser(u: LiveFirestoreUser, idx: number): Person {
+  return {
+    id: u.id,
+    name: u.name,
+    age: u.age,
+    location: u.location,
+    language: u.language,
+    availability: u.availability,
+    commitmentLevel: u.commitmentLevel,
+    bio: u.bio,
+    goals: u.goals,
+    streak: u.streak,
+    avatar: u.avatar,
+    avatarColor: AVATAR_PALETTE[idx % AVATAR_PALETTE.length],
+    verified: u.verified,
+    growth: u.growth,
+    trust: u.trust,
+    online: u.online,
+  };
+}
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -1173,11 +1222,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   // --- PARTNERS & MATCHING ---
-  // A connected partner always wins over a remembered id that is no longer connected.
+  // Up to MAX_PARTNERS partners at once, each with their own chat, check-ins and streak.
+  // `activePartner` is the one the home screen and analytics show; a remembered id that is
+  // no longer connected loses to any connected partner.
   const isConnectedPerson = (p: Person) => connectionStates[p.id] === 'connected' && !blockedUserIds.includes(p.id);
+  const partners = useMemo(() => people.filter(isConnectedPerson), [people, connectionStates, blockedUserIds]);
+  const outgoingPendingCount = Object.entries(connectionStates).filter(
+    ([id, s]) => s === 'pending' && !incomingRequests.includes(id)
+  ).length;
   const activePartner =
-    people.find((p) => p.id === activePartnerId && isConnectedPerson(p)) ||
-    people.find(isConnectedPerson) ||
+    partners.find((p) => p.id === activePartnerId) ||
+    partners[0] ||
     people.find((p) => p.id === activePartnerId && !blockedUserIds.includes(p.id)) ||
     people[0];
 
@@ -1189,20 +1244,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, []);
 
   const myUidForGrowth = user.uid || user.id;
-  const isPartnerConnected = Boolean(
-    activePartner && connectionStates[activePartner.id] === 'connected'
-  );
+  const isPartnerConnected = partners.length > 0;
   const partnerUid = isPartnerConnected ? activePartner.id : '';
+  const partnerIdsKey = partners.map((p) => p.id).sort().join(',');
 
   const [myCheckIns, setMyCheckIns] = useState<CheckIn[]>([]);
-  const [partnerCheckIns, setPartnerCheckIns] = useState<CheckIn[]>([]);
+  const [partnerCheckInsByUid, setPartnerCheckInsByUid] = useState<Record<string, CheckIn[]>>({});
+  const partnerCheckIns = (partnerUid && partnerCheckInsByUid[partnerUid]) || EMPTY_CHECKINS;
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const checkInWindowStart = addDays(today, -400);
 
   // Push notifications: ask permission and register this phone once signed in.
   useEffect(() => {
     if (!isAuthenticated || !myUidForGrowth) return;
-    enablePush(myUidForGrowth, (screen) => setCurrentScreen(screen)).catch((err) =>
+    enablePush(myUidForGrowth, (screen, thread) => {
+      // A message or check-in push opens that person's (or group's) chat, not just the chat tab.
+      if (screen === 'chat') setActiveThreadId(thread || '');
+      setCurrentScreen(screen);
+    }).catch((err) =>
       console.warn('[push] enable failed', err)
     );
   }, [isAuthenticated, myUidForGrowth]);
@@ -1213,12 +1272,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [isAuthenticated, isOffline, myUidForGrowth, checkInWindowStart]);
 
   useEffect(() => {
-    if (!isAuthenticated || isOffline || !partnerUid) {
-      setPartnerCheckIns([]);
-      return;
-    }
-    return subscribeToCheckIns(partnerUid, checkInWindowStart, setPartnerCheckIns);
-  }, [isAuthenticated, isOffline, partnerUid, checkInWindowStart]);
+    const ids = partnerIdsKey ? partnerIdsKey.split(',') : [];
+    setPartnerCheckInsByUid((prev) => Object.fromEntries(ids.filter((id) => prev[id]).map((id) => [id, prev[id]])));
+    if (!isAuthenticated || isOffline || !ids.length) return;
+    const unsubs = ids.map((id) =>
+      subscribeToCheckIns(id, checkInWindowStart, (list) =>
+        setPartnerCheckInsByUid((prev) => ({ ...prev, [id]: list }))
+      )
+    );
+    return () => unsubs.forEach((u) => u());
+  }, [isAuthenticated, isOffline, partnerIdsKey, checkInWindowStart]);
 
   useEffect(() => {
     if (!isAuthenticated || isOffline) return;
@@ -1237,17 +1300,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     () => computeTrust(myCheckIns, user.growth || defaultGrowth, today),
     [myCheckIns, user.growth, today]
   );
+  const myDates = useMemo(() => onTimeDates(myCheckIns), [myCheckIns]);
+  const personalStreak = streak(today, myDates);
+
+  const partnerCheckInsOf = (uid: string): CheckIn[] => partnerCheckInsByUid[uid] || EMPTY_CHECKINS;
+  const partnerTrustOf = (uid: string): TrustSummary | null => {
+    const p = partners.find((x) => x.id === uid);
+    return p?.growth ? computeTrust(partnerCheckInsOf(uid), p.growth, today) : null;
+  };
+  const sharedStreakWith = (uid: string): number =>
+    partners.some((p) => p.id === uid) ? streak(today, myDates, onTimeDates(partnerCheckInsOf(uid))) : personalStreak;
+
   const partnerTrust = useMemo(
-    () =>
-      partnerUid && activePartner.growth
-        ? computeTrust(partnerCheckIns, activePartner.growth, today)
-        : null,
+    () => (partnerUid ? partnerTrustOf(partnerUid) : null),
     [partnerUid, partnerCheckIns, activePartner?.growth, today]
   );
-  const myDates = useMemo(() => onTimeDates(myCheckIns), [myCheckIns]);
-  const partnerDates = useMemo(() => onTimeDates(partnerCheckIns), [partnerCheckIns]);
-  const personalStreak = streak(today, myDates);
-  const sharedStreak = partnerUid ? streak(today, myDates, partnerDates) : personalStreak;
+  const sharedStreak = useMemo(
+    () => (partnerUid ? sharedStreakWith(partnerUid) : personalStreak),
+    [partnerUid, partnerCheckIns, myDates, today, personalStreak]
+  );
   const todayCheckIn = myCheckIns.find((c) => c.date === today);
   const checkedInToday = Boolean(todayCheckIn);
 
@@ -1305,10 +1376,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     const points = PROOF_POINTS[input.proofType];
     setUser((u) => applyXpDelta(u, points));
-    if (partnerUid) {
-      notifyPartner('checkin', partnerUid, { date: today });
-      const summary = input.items.map((it) => it.title).join(', ');
-      sendThreadMessage(partnerUid, `Check-in: ${summary}`, undefined, {
+    // Every partner gets the check-in in their own chat.
+    const summary = input.items.map((it) => it.title).join(', ');
+    for (const p of partners) {
+      notifyPartner('checkin', p.id, { date: today });
+      sendThreadMessage(p.id, `Check-in: ${summary}`, undefined, {
         kind: 'checkin',
         checkInDate: today,
       });
@@ -1317,15 +1389,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast(t(`Check-in yuborildi! +${points} ball`, `Check-in отправлен! +${points}`, `Check-in sent! +${points} points`));
   };
 
-  const verifyPartnerCheckIn = async (date: string) => {
-    if (!partnerUid || !myUidForGrowth) return;
-    await verifyCheckInLive(partnerUid, date, myUidForGrowth);
+  const verifyPartnerCheckIn = async (date: string, ownerUid: string = partnerUid) => {
+    if (!ownerUid || !myUidForGrowth || !partners.some((p) => p.id === ownerUid)) return;
+    await verifyCheckInLive(ownerUid, date, myUidForGrowth);
     showToast(t('Isbot tasdiqlandi', 'Подтверждено', 'Proof verified'));
   };
+
+  const partnerLimitToast = () =>
+    showToast(
+      t(
+        `Bir vaqtda ${MAX_PARTNERS} tagacha sherik bo'lishi mumkin`,
+        `Можно иметь до ${MAX_PARTNERS} партнёров одновременно`,
+        `You can have up to ${MAX_PARTNERS} partners at a time`
+      )
+    );
 
   const sendConnectionRequest = (personId: string) => {
     if (connectionStates[personId] === 'pending' || connectionStates[personId] === 'connected') {
       showToast("So'rov allaqachon yuborilgan");
+      return;
+    }
+    if (partners.length + outgoingPendingCount >= MAX_PARTNERS) {
+      partnerLimitToast();
       return;
     }
     const person = people.find((p) => p.id === personId);
@@ -1360,6 +1445,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const acceptConnectionRequest = (personId: string) => {
+    if (partners.length >= MAX_PARTNERS) {
+      partnerLimitToast();
+      return;
+    }
     const person = people.find((p) => p.id === personId);
     const myUid = user.uid || user.id;
     setConnectionStates((prev) => ({ ...prev, [personId]: 'connected' }));
@@ -1495,6 +1584,49 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const seenGoalJoinRequestsRef = useRef<Set<string>>(new Set());
   const initialPostsLoadedRef = useRef<boolean>(false);
 
+  // Partner suggestions: people with the same goal area (a page of 100), so a match is found
+  // however many users there are in total.
+  const myGoalArea = user.growth?.area || '';
+  useEffect(() => {
+    if (!isAuthenticated || isOffline) return;
+    const myUid = user.uid || user.id;
+    return subscribeToUsers((liveUsers) => {
+      setIsCloudConnected(true);
+      setRemoteUsers(liveUsers);
+      const peers: Person[] = liveUsers.filter((u) => u.id && u.id !== myUid).map(personFromLiveUser);
+      // This is only a page of users: keep partners and requests that are not on it
+      // (their profiles are loaded on their own, see relationIdsKey below).
+      setRawPeople((prev) => {
+        const onPage = new Set(peers.map((p) => p.id));
+        const keep = prev.filter((p) => relationIdsRef.current.has(p.id) && !onPage.has(p.id));
+        return [...peers, ...keep];
+      });
+    }, undefined, myGoalArea);
+  }, [isAuthenticated, isOffline, user.uid, user.id, myGoalArea]);
+
+  // Partners and people with an open request are loaded by id, so they never drop out of
+  // `people` just because the suggestions page above does not include them.
+  const relationIds = Object.entries(connectionStates)
+    .filter(([id, state]) => state !== 'none' && id && id !== (user.uid || user.id))
+    .map(([id]) => id)
+    .sort();
+  const relationIdsKey = relationIds.join(',');
+  const relationIdsRef = useRef<Set<string>>(new Set());
+  relationIdsRef.current = new Set(relationIds);
+  useEffect(() => {
+    if (!isAuthenticated || isOffline || !relationIdsKey) return;
+    return subscribeToUserProfiles(relationIdsKey.split(','), (users) => {
+      setRawPeople((prev) => {
+        const byId = new Map(prev.map((p) => [p.id, p]));
+        users.forEach((u, idx) => {
+          const old = byId.get(u.id);
+          byId.set(u.id, { ...personFromLiveUser(u, idx), avatarColor: old?.avatarColor || AVATAR_PALETTE[idx % AVATAR_PALETTE.length] });
+        });
+        return [...byId.values()];
+      });
+    });
+  }, [isAuthenticated, isOffline, relationIdsKey]);
+
   // Live onSnapshot subscriptions for Goal Posts, Teams, Real Users, and Partner Requests
   useEffect(() => {
     if (!isAuthenticated || isOffline) return;
@@ -1541,35 +1673,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const unsubTeams = subscribeToTeams((liveTeams) => {
       setIsCloudConnected(true);
       setTeams(liveTeams);
-    });
-
-    const unsubUsers = subscribeToUsers((liveUsers) => {
-      setIsCloudConnected(true);
-      setRemoteUsers(liveUsers);
-      const peers: Person[] = liveUsers
-        .filter((u) => u.id && u.id !== myUid)
-        .map((u, idx) => {
-          const palette = ['#F59E0B', '#EC4899', '#3B82F6', '#10B981', '#8B5CF6', '#111315'];
-          return {
-            id: u.id,
-            name: u.name,
-            age: u.age,
-            location: u.location,
-            language: u.language,
-            availability: u.availability,
-            commitmentLevel: u.commitmentLevel,
-            bio: u.bio,
-            goals: u.goals,
-            streak: u.streak,
-            avatar: u.avatar,
-            avatarColor: palette[idx % palette.length],
-            verified: u.verified,
-            growth: u.growth,
-            trust: u.trust,
-            online: u.online,
-          };
-        });
-      setRawPeople(peers);
     });
 
     // Request events already turned into notifications, kept per account so a restart
@@ -1688,30 +1791,63 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => {
       unsubPosts();
       unsubTeams();
-      unsubUsers();
       unsubRequests();
     };
   }, [isAuthenticated, isOffline, user.uid, user.id]);
 
-  // Live onSnapshot subscription for the active 1:1 or Team chat room
+  // Live messages for every partner's 1:1 chat (so each one is current, not just the first
+  // partner's) and for whatever chat is open.
+  const liveThreadKey = [...new Set([...(partnerIdsKey ? partnerIdsKey.split(',') : []), activeThreadId].filter(Boolean))]
+    .sort()
+    .join(',');
   useEffect(() => {
-    if (!isAuthenticated || isOffline) return;
+    if (!isAuthenticated || isOffline || !liveThreadKey) return;
     const myUid = user.uid || user.id;
-    const targetId = activeThreadId || activePartner?.id || '';
-    if (!targetId) return;
-
-    const canonicalRoomId = getDirectThreadId(myUid, targetId);
-    const unsubChat = subscribeToChatRoom(canonicalRoomId, (liveMsgs) => {
-      setIsCloudConnected(true);
-      setThreadMessages((prev) => ({
-        ...prev,
-        [targetId]: liveMsgs,
-        [canonicalRoomId]: liveMsgs,
-      }));
+    const unsubs = liveThreadKey.split(',').map((targetId) => {
+      const canonicalRoomId = getDirectThreadId(myUid, targetId);
+      return subscribeToChatRoom(canonicalRoomId, (liveMsgs) => {
+        setIsCloudConnected(true);
+        setThreadMessages((prev) => ({
+          ...prev,
+          [targetId]: liveMsgs,
+          [canonicalRoomId]: liveMsgs,
+        }));
+      });
     });
+    return () => unsubs.forEach((u) => u());
+  }, [isAuthenticated, isOffline, user.uid, user.id, liveThreadKey]);
 
-    return () => unsubChat();
-  }, [isAuthenticated, isOffline, user.uid, user.id, activeThreadId, activePartner?.id]);
+  // Group chats made from partners.
+  const [partnerGroups, setPartnerGroups] = useState<PartnerGroup[]>([]);
+  useEffect(() => {
+    const myUid = user.uid || user.id;
+    if (!isAuthenticated || isOffline || !myUid) {
+      setPartnerGroups([]);
+      return;
+    }
+    return subscribeToPartnerGroups(myUid, setPartnerGroups);
+  }, [isAuthenticated, isOffline, user.uid, user.id]);
+
+  // When each chat was last opened on this phone, for the unread marks in the chat list.
+  const lastReadKey = `${STORAGE_KEY}_lastRead_${user.uid || user.id}`;
+  const [lastReadAt, setLastReadAt] = useState<Record<string, string>>({});
+  useEffect(() => {
+    try {
+      setLastReadAt(JSON.parse(localStorage.getItem(lastReadKey) || '{}'));
+    } catch {
+      setLastReadAt({});
+    }
+  }, [lastReadKey]);
+  const markRoomRead = (roomId: string) => {
+    if (!roomId) return;
+    setLastReadAt((prev) => {
+      const next = { ...prev, [roomId]: new Date().toISOString() };
+      try {
+        localStorage.setItem(lastReadKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!isAuthenticated || (!user.uid && !user.id)) return;
@@ -2551,10 +2687,128 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     sendChatMessageLive(canonicalRoomId, msg)
       .then(() => {
         if (dmPartner) notifyPartner('message', dmPartner, { messageId: msg.id });
+        else if (canonicalRoomId.startsWith('grp__')) notifyGroup(canonicalRoomId, msg.id);
       })
       .catch(() => {
         syncThreadMessagesToFirestore(canonicalRoomId, nextThread);
       });
+  };
+
+  // --- CHAT LIST (Telegram-style inbox) ---
+  // Rooms whose last message the list needs: partners' 1:1 chats, goal groups and teams the
+  // user is in. Partner groups bring their own (see subscribeToPartnerGroups).
+  const chatMyUid = user.uid || user.id;
+  const memberGoalPosts = goalPosts.filter((post) => isUserPostMember(post));
+  const memberTeams = teams.filter((tm) => joinedTeamIds.includes(tm.id));
+  const metaRoomIdsKey = [
+    ...partners.map((p) => getDirectThreadId(chatMyUid, p.id)),
+    ...memberGoalPosts.map((post) => getGoalGroupThreadId(post.id)),
+    ...memberTeams.map((tm) => tm.id),
+  ]
+    .filter((id) => id && id !== 'general')
+    .sort()
+    .join(',');
+  const [roomMetas, setRoomMetas] = useState<Record<string, RoomMeta>>({});
+  useEffect(() => {
+    if (!isAuthenticated || isOffline || !metaRoomIdsKey) {
+      setRoomMetas({});
+      return;
+    }
+    return subscribeToRoomMetas(metaRoomIdsKey.split(','), setRoomMetas);
+  }, [isAuthenticated, isOffline, metaRoomIdsKey]);
+
+  const isUnread = (roomId: string, meta?: Pick<RoomMeta, 'lastAuthorId' | 'updatedAt'>) =>
+    Boolean(
+      meta?.updatedAt &&
+        meta.lastAuthorId &&
+        meta.lastAuthorId !== chatMyUid &&
+        meta.lastAuthorId !== 'system' &&
+        meta.updatedAt > (lastReadAt[roomId] || '')
+    );
+
+  const chatList: ChatListItem[] = useMemo(() => {
+    const items: ChatListItem[] = [];
+    const fromThread = (threadId: string, roomId: string) => {
+      const meta = roomMetas[roomId];
+      const local = threadMessages[threadId] || threadMessages[roomId] || [];
+      const last = local[local.length - 1];
+      // Use whichever is newer: the room document or messages already on the phone.
+      if (last && (!meta?.updatedAt || last.createdAt > meta.updatedAt)) {
+        return { lastMessage: last.text, lastAuthorId: last.authorId, updatedAt: last.createdAt };
+      }
+      return { lastMessage: meta?.lastMessage || '', lastAuthorId: meta?.lastAuthorId || '', updatedAt: meta?.updatedAt || '' };
+    };
+    for (const p of partners) {
+      const roomId = getDirectThreadId(chatMyUid, p.id);
+      const last = fromThread(p.id, roomId);
+      items.push({ threadId: p.id, roomId, kind: 'dm', title: p.name, person: p, ...last, unread: isUnread(roomId, last) });
+    }
+    for (const g of partnerGroups) {
+      const last = fromThread(g.roomId, g.roomId);
+      items.push({
+        threadId: g.roomId,
+        roomId: g.roomId,
+        kind: 'group',
+        title: g.name,
+        memberCount: g.memberIds.length,
+        ...last,
+        unread: isUnread(g.roomId, last),
+      });
+    }
+    for (const post of memberGoalPosts) {
+      const roomId = getGoalGroupThreadId(post.id);
+      const last = fromThread(roomId, roomId);
+      items.push({
+        threadId: roomId,
+        roomId,
+        kind: 'goal',
+        title: post.title,
+        memberCount: (post.memberIds || []).length + 1,
+        ...last,
+        unread: isUnread(roomId, last),
+      });
+    }
+    for (const tm of memberTeams) {
+      const last = fromThread(tm.id, tm.id);
+      items.push({ threadId: tm.id, roomId: tm.id, kind: 'team', title: tm.name, ...last, unread: isUnread(tm.id, last) });
+    }
+    // Newest conversation first; chats with no messages keep their order at the end.
+    return items.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  }, [partners, partnerGroups, memberGoalPosts, memberTeams, roomMetas, threadMessages, lastReadAt, chatMyUid]);
+  const unreadChatCount = chatList.filter((c) => c.unread).length;
+
+  const createPartnerGroup = async (name: string, memberIds: string[]): Promise<string> => {
+    const members = memberIds.filter((id) => partners.some((p) => p.id === id));
+    const cleanName = name.trim().slice(0, 60);
+    if (!chatMyUid || !cleanName || members.length < 2) {
+      throw new Error(t('Kamida 2 ta sherikni tanlang', 'Выберите хотя бы 2 партнёров', 'Pick at least 2 partners'));
+    }
+    const id = newPartnerGroupId();
+    const memberNames: Record<string, string> = { [chatMyUid]: user.name || 'Member' };
+    members.forEach((m) => {
+      memberNames[m] = partners.find((p) => p.id === m)?.name || 'Member';
+    });
+    await createPartnerGroupLive({ id, name: cleanName, ownerId: chatMyUid, memberIds: [chatMyUid, ...members], memberNames });
+    setActiveThreadId(id);
+    return id;
+  };
+
+  const leavePartnerGroup = async (roomId: string) => {
+    if (!roomId.startsWith('grp__') || !chatMyUid) return;
+    const group = partnerGroups.find((g) => g.roomId === roomId);
+    const sysMsg: ThreadMessage = {
+      id: `sys-${Date.now()}`,
+      authorId: 'system',
+      isSystem: true,
+      systemBy: chatMyUid,
+      text: t(`${user.name || 'A’zo'} guruhdan chiqdi`, `${user.name || 'Участник'} покинул(а) группу`, `${user.name || 'A member'} left the group`),
+      createdAt: new Date().toISOString(),
+      read: true,
+    };
+    await sendChatMessageLive(roomId, sysMsg).catch(() => {});
+    await leavePartnerGroupLive(roomId, chatMyUid);
+    setActiveThreadId('');
+    showToast(t(`«${group?.name || 'Guruh'}»dan chiqdingiz`, `Вы вышли из «${group?.name || 'группы'}»`, `You left «${group?.name || 'the group'}»`));
   };
 
   const deleteThreadMessage = (threadId: string, messageId: string) => {
@@ -3448,6 +3702,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         user,
         updateUser,
         people,
+        partners,
         activePartner,
         setActivePartnerId,
         connectionStates,
@@ -3504,6 +3759,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         threadMessages,
         activeThreadId,
         setActiveThreadId,
+        chatList,
+        unreadChatCount,
+        markRoomRead,
+        partnerGroups,
+        createPartnerGroup,
+        leavePartnerGroup,
         sendThreadMessage,
         deleteThreadMessage,
         markThreadRead,
@@ -3514,6 +3775,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         today,
         myCheckIns,
         partnerCheckIns,
+        partnerCheckInsOf,
+        partnerTrustOf,
+        sharedStreakWith,
         todayCheckIn,
         checkedInToday,
         isPartnerConnected,
