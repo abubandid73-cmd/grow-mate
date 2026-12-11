@@ -4,12 +4,14 @@ import { Home, MessageSquare, Plus, Users, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 
-const HIDDEN_ON: ScreenType[] = ['chat', 'ai', 'aicoach', 'checkin', 'premium', 'matches', 'onboarding'];
+const HIDDEN_ON: ScreenType[] = ['ai', 'aicoach', 'checkin', 'premium', 'matches', 'onboarding'];
 
 export const BottomNavigation: React.FC = () => {
-  const { isAuthenticated, needsGoalSetup, currentScreen, setCurrentScreen, setActiveThreadId, t } = useApp();
+  const { isAuthenticated, needsGoalSetup, currentScreen, setCurrentScreen, activeThreadId, setActiveThreadId, unreadChatCount, t } = useApp();
 
-  if (!isAuthenticated || needsGoalSetup || HIDDEN_ON.includes(currentScreen)) {
+  // The chat list keeps the menu; an open conversation takes the whole screen.
+  const inConversation = currentScreen === 'chat' && Boolean(activeThreadId);
+  if (!isAuthenticated || needsGoalSetup || HIDDEN_ON.includes(currentScreen) || inConversation) {
     return null;
   }
 
@@ -40,7 +42,14 @@ export const BottomNavigation: React.FC = () => {
           active ? 'bg-surface-3 text-ink' : 'text-muted'
         }`}
       >
-        {item.icon}
+        <span className="relative">
+          {item.icon}
+          {item.id === 'chat' && unreadChatCount > 0 && (
+            <span className="absolute -top-1 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-coral text-white text-[11px] font-bold flex items-center justify-center tabular">
+              {unreadChatCount}
+            </span>
+          )}
+        </span>
         <span className="text-[13px] font-semibold">{item.label}</span>
       </button>
     );

@@ -51,14 +51,15 @@ export const DeviceWrapper: React.FC = () => {
   const { isAuthenticated, needsGoalSetup, currentScreen, navigateBack, setCurrentScreen, t } = useApp();
 
   // Android hardware back: close the open sheet, else go back a screen, else leave the app.
-  const { activeModal, closeModal } = useApp();
-  const backState = useRef({ activeModal, currentScreen, navigateBack, closeModal });
-  backState.current = { activeModal, currentScreen, navigateBack, closeModal };
+  const { activeModal, closeModal, activeThreadId, setActiveThreadId } = useApp();
+  const backState = useRef({ activeModal, currentScreen, navigateBack, closeModal, activeThreadId, setActiveThreadId });
+  backState.current = { activeModal, currentScreen, navigateBack, closeModal, activeThreadId, setActiveThreadId };
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const sub = CapApp.addListener('backButton', () => {
       const s = backState.current;
       if (s.activeModal) s.closeModal();
+      else if (s.currentScreen === 'chat' && s.activeThreadId) s.setActiveThreadId('');
       else if (s.currentScreen !== 'home') s.navigateBack();
       else CapApp.minimizeApp();
     });

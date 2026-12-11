@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, Image as ImageIcon, MoreVertical, Plus, Sparkles, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, Image as ImageIcon, LogOut, MoreVertical, Plus, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CheckIn, ThreadMessage } from '../types';
 import { checkInMinutes, PROOF_POINTS, toDateKey, weekDays } from '../services/growth';
 import { relativeDay } from '../services/format';
-import { getGoalGroupThreadId, resolveProofUrl } from '../services/firestoreSync';
-import { Avatar, PrimaryButton, Screen } from '../components/ui';
+import { getDirectThreadId, getGoalGroupThreadId, resolveProofUrl } from '../services/firestoreSync';
+import { Avatar } from '../components/ui';
+import { ChatListScreen } from './ChatListScreen';
 
-const isGroupThread = (id: string) => id.startsWith('post_group__') || id.startsWith('team-');
+const isGroupThread = (id: string) => id.startsWith('post_group__') || id.startsWith('team-') || id.startsWith('grp__');
 
 const CheckInCard: React.FC<{
   checkIn: CheckIn | undefined;
@@ -96,7 +97,18 @@ const CheckInCard: React.FC<{
   );
 };
 
+/** The chat tab: the chat list, or one conversation when a chat is open. */
 export const ChatScreen: React.FC = () => {
+  const { activeThreadId, partners, people } = useApp();
+  const isGroup = Boolean(activeThreadId && isGroupThread(activeThreadId));
+  const person = !isGroup && activeThreadId
+    ? partners.find((p) => p.id === activeThreadId) || people.find((p) => p.id === activeThreadId)
+    : undefined;
+  if (!isGroup && !person) return <ChatListScreen />;
+  return <Conversation key={activeThreadId} threadId={activeThreadId} />;
+};
+
+const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
   const {
     t,
     language,
@@ -104,70 +116,69 @@ export const ChatScreen: React.FC = () => {
     today,
     goalPosts,
     teams,
-    activePartner,
-    isPartnerConnected,
+    people,
+    partners,
+    partnerGroups,
     threadMessages,
-    activeThreadId,
     sendThreadMessage,
     myCheckIns,
-    partnerCheckIns,
-    partnerTrust,
-    sharedStreak,
+    partnerCheckInsOf,
+    partnerTrustOf,
+    sharedStreakWith,
     verifyPartnerCheckIn,
-    navigateBack,
+    setActiveThreadId,
     setCurrentScreen,
     openModal,
+    markRoomRead,
+    leavePartnerGroup,
   } = useApp();
 
   const [input, setInput] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const myUid = user.uid || user.id;
 
-  const groupId = activeThreadId && isGroupThread(activeThreadId) ? activeThreadId : '';
+  const groupId = isGroupThread(threadId) ? threadId : '';
+  const partnerGroup = partnerGroups.find((g) => g.roomId === groupId);
   const groupTitle = useMemo(() => {
     if (!groupId) return '';
+    if (partnerGroup) return partnerGroup.name;
     const post = goalPosts.find((p) => getGoalGroupThreadId(p.id) === groupId);
     return post?.title || teams.find((tm) => tm.id === groupId)?.name || t('Guruh', 'Группа', 'Group');
-  }, [groupId, goalPosts, teams]);
+  }, [groupId, partnerGroup, goalPosts, teams]);
+  const groupSubtitle = partnerGroup
+    ? partnerGroup.memberIds
+        .filter((id) => id !== myUid)
+        .map((id) => (people.find((p) => p.id === id)?.name || partnerGroup.memberNames[id] || '').split(' ')[0])
+        .filter(Boolean)
+        .join(', ')
+    : '';
 
-  const threadKey = groupId || (isPartnerConnected ? activePartner.id : '');
-  const messages: ThreadMessage[] = threadKey ? threadMessages[threadKey] || [] : [];
+  // 1:1 chat: the person on the other side, and whether they are still a partner.
+  const dmPerson = groupId ? undefined : partners.find((p) => p.id === threadId) || people.find((p) => p.id === threadId);
+  const isPartner = Boolean(dmPerson && partners.some((p) => p.id === dmPerson.id));
+  const theirCheckIns = dmPerson ? partnerCheckInsOf(dmPerson.id) : [];
+  const theirTrust = dmPerson && isPartner ? partnerTrustOf(dmPerson.id) : null;
+
+  const roomId = groupId || (dmPerson ? getDirectThreadId(myUid, dmPerson.id) : '');
+  const messages: ThreadMessage[] = threadMessages[threadId] || (roomId ? threadMessages[roomId] : undefined) || [];
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+    if (roomId) markRoomRead(roomId);
+  }, [messages.length, roomId]);
 
   const send = () => {
-    if (!input.trim() || !threadKey) return;
-    sendThreadMessage(threadKey, input.trim());
+    if (!input.trim()) return;
+    sendThreadMessage(threadId, input.trim());
     setInput('');
   };
 
-  if (!threadKey) {
-    return (
-      <Screen withNav={false} className="min-h-[100dvh] flex flex-col">
-        <button type="button" onClick={navigateBack} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-14 h-14 rounded-full bg-surface-2 border border-line flex items-center justify-center">
-          <ChevronLeft size={24} />
-        </button>
-        <div className="my-auto text-center">
-          <div className="mx-auto w-20 h-20 rounded-full bg-accent-soft text-accent flex items-center justify-center">
-            <UserPlus size={34} />
-          </div>
-          <h1 className="mt-6 text-[30px] font-extrabold tracking-tight">{t('Hali sherik yo‘q', 'Пока нет партнёра', 'No partner yet')}</h1>
-          <p className="mt-2 text-[16px] text-muted">
-            {t('Sherik topilgach, shu yerda kunlik check-in va suhbat bo‘ladi.', 'Когда найдёте партнёра, здесь будут чат и check-in.', 'Once you have a partner, your chat and daily check-ins live here.')}
-          </p>
-        </div>
-        <PrimaryButton onClick={() => setCurrentScreen('matches')}>
-          {t('Sherik topish', 'Найти партнёра', 'Find a partner')} <ArrowRight size={22} />
-        </PrimaryButton>
-      </Screen>
-    );
-  }
+  const back = () => setActiveThreadId('');
 
-  const partnerName = activePartner?.name.split(' ')[0] || '';
+  const partnerName = dmPerson?.name.split(' ')[0] || '';
   const myToday = myCheckIns.find((c) => c.date === today);
-  const partnerToday = partnerCheckIns.find((c) => c.date === today);
+  const partnerToday = theirCheckIns.find((c) => c.date === today);
   const fraction = (c?: CheckIn) => (c ? `${c.items.length}/${c.plannedCount || c.items.length}` : '0');
   const week = weekDays(today);
   const weekMinutes = myCheckIns.filter((c) => week.includes(c.date)).reduce((s, c) => s + checkInMinutes(c), 0);
@@ -176,7 +187,7 @@ export const ChatScreen: React.FC = () => {
 
   const findCheckIn = (m: ThreadMessage) =>
     m.kind === 'checkin' && m.checkInDate
-      ? (m.authorId === myUid ? myCheckIns : partnerCheckIns).find((c) => c.date === m.checkInDate)
+      ? (m.authorId === myUid ? myCheckIns : partnerCheckInsOf(m.authorId)).find((c) => c.date === m.checkInDate)
       : undefined;
 
   let lastDay = '';
@@ -191,7 +202,7 @@ export const ChatScreen: React.FC = () => {
 
       <div className="relative shrink-0 px-5 pt-[max(16px,env(safe-area-inset-top))]">
         <div className="gm-nav rounded-full p-2 pr-3 flex items-center gap-3">
-          <button type="button" onClick={navigateBack} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-12 h-12 rounded-full flex items-center justify-center">
+          <button type="button" onClick={back} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-12 h-12 rounded-full flex items-center justify-center">
             <ChevronLeft size={24} />
           </button>
           {groupId ? (
@@ -199,33 +210,67 @@ export const ChatScreen: React.FC = () => {
               <span className="w-14 h-14 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
                 <Users size={24} />
               </span>
-              <p className="flex-1 min-w-0 text-[20px] font-extrabold truncate">{groupTitle}</p>
+              <div className="flex-1 min-w-0">
+                <p className="text-[20px] font-extrabold truncate">{groupTitle}</p>
+                {groupSubtitle && <p className="text-[14px] text-muted truncate">{groupSubtitle}</p>}
+              </div>
+              {partnerGroup && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen((v) => !v)}
+                    aria-label={t('Ko‘proq', 'Ещё', 'More')}
+                    aria-expanded={menuOpen}
+                    className="w-11 h-11 rounded-full flex items-center justify-center"
+                  >
+                    <MoreVertical size={22} />
+                  </button>
+                  {menuOpen && (
+                    <div className="absolute right-0 top-12 z-20 gm-card p-1.5 min-w-[200px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          if (window.confirm(t('Guruhdan chiqasizmi?', 'Выйти из группы?', 'Leave this group?'))) {
+                            leavePartnerGroup(partnerGroup.roomId);
+                          }
+                        }}
+                        className="w-full h-12 px-4 rounded-[16px] flex items-center gap-2.5 text-coral font-bold text-[16px]"
+                      >
+                        <LogOut size={18} /> {t('Guruhdan chiqish', 'Выйти из группы', 'Leave group')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
-          ) : (
+          ) : dmPerson ? (
             <>
-              <Avatar name={activePartner.name} seed={activePartner.id} size={56} />
+              <Avatar name={dmPerson.name} seed={dmPerson.id} size={56} />
               <div className="flex-1 min-w-0">
                 <p className="text-[21px] font-extrabold truncate">{partnerName}</p>
                 <p className="text-[14px] font-semibold text-accent">
-                  {t('ishonch', 'доверие', 'trust')} {partnerTrust?.score ?? activePartner.trust ?? 100}
+                  {isPartner
+                    ? `${t('ishonch', 'доверие', 'trust')} ${theirTrust?.score ?? dmPerson.trust ?? 100}`
+                    : t('sherik emas', 'не партнёр', 'not a partner')}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => openModal('partner-profile', activePartner)}
+                onClick={() => openModal('partner-profile', dmPerson)}
                 aria-label={t('Ko‘proq', 'Ещё', 'More')}
                 className="w-11 h-11 rounded-full flex items-center justify-center"
               >
                 <MoreVertical size={22} />
               </button>
             </>
-          )}
+          ) : null}
         </div>
 
-        {!groupId && (
+        {dmPerson && isPartner && (
           <div className="mt-3 grid grid-cols-3 gap-2.5">
             {[
-              { v: `${sharedStreak} ${t('kun', 'дн', 'd')}`, l: t('ketma-ket', 'подряд', 'streak') },
+              { v: `${sharedStreakWith(dmPerson.id)} ${t('kun', 'дн', 'd')}`, l: t('ketma-ket', 'подряд', 'streak') },
               { v: `${fraction(myToday)} · ${fraction(partnerToday)}`, l: t('bugun', 'сегодня', 'today') },
               { v: `${weekPct}%`, l: t('hafta rejasi', 'план недели', 'week plan') },
             ].map((s) => (
@@ -261,7 +306,7 @@ export const ChatScreen: React.FC = () => {
                       checkIn={findCheckIn(m)}
                       fallbackText={m.text}
                       mine={mine}
-                      onVerify={() => verifyPartnerCheckIn(m.checkInDate!)}
+                      onVerify={() => verifyPartnerCheckIn(m.checkInDate!, m.authorId)}
                     />
                   </div>
                 </div>
@@ -296,7 +341,7 @@ export const ChatScreen: React.FC = () => {
 
       <div className="relative shrink-0 px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-2">
         <div className="gm-nav rounded-full p-2 flex items-center gap-2">
-          {!groupId && (
+          {isPartner && (
             <button
               type="button"
               onClick={() => setCurrentScreen('checkin')}

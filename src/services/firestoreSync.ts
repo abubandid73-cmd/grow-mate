@@ -13,6 +13,7 @@ import {
   serverTimestamp,
   Timestamp,
   Unsubscribe,
+  arrayRemove,
 } from 'firebase/firestore';
 import { firebaseAuth, firestoreDb } from './firebase';
 import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
@@ -30,7 +31,7 @@ export function getDirectThreadId(uidA: string, uidB: string): string {
   if (a.startsWith('post_group__')) return a;
   if (!a || !b || a === b) return b || a || 'general';
   // If threadId is already a canonical room ID or a group/team ID, keep it intact
-  if (b.startsWith('dm__') || b.startsWith('team-') || b.startsWith('post_group__')) return b;
+  if (b.startsWith('dm__') || b.startsWith('team-') || b.startsWith('post_group__') || b.startsWith('grp__')) return b;
   const sorted = [a, b].sort();
   return `dm__${sorted[0]}__${sorted[1]}`;
 }
@@ -230,44 +231,53 @@ export async function removeTeamLive(teamId: string): Promise<void> {
 /**
  * Subscribe in real time to all registered real users (`users` collection).
  */
+function userFromDoc(d: Record<string, any>, docId: string): LiveFirestoreUser | null {
+  const uid = d.uid || docId;
+  if (!uid) return null;
+  return {
+    id: uid,
+    name: d.name || 'Grow Mate Member',
+    age: Number(d.age || 0),
+    location: d.location || 'Toshkent',
+    avatar:
+      d.photoUrl ||
+      d.avatar ||
+      'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
+    bio: d.bio || 'Growing every day on Grow Mate',
+    goals: Array.isArray(d.goals) ? d.goals : [],
+    streak: Number(d.streak || 0),
+    xp: Number(d.xp || 0),
+    level: Number(d.level || 1),
+    availability: d.availability || '60 daqiqa / kun',
+    commitmentLevel: d.commitmentLevel || 'consistent',
+    language: d.language || "O'zbek",
+    isPro: Boolean(d.isPro),
+    verified: true,
+    online: true,
+    updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined,
+    growth: d.growth && typeof d.growth.area === 'string' ? (d.growth as GrowthProfile) : undefined,
+    trust: typeof d.trust === 'number' ? d.trust : undefined,
+  };
+}
+
+/**
+ * A page of users for partner suggestions: those with the same goal area when it is known.
+ * Partners themselves come from subscribeToUserProfiles.
+ */
 export function subscribeToUsers(
   onUpdate: (users: LiveFirestoreUser[]) => void,
-  onError?: (err: Error) => void
+  onError?: (err: Error) => void,
+  area?: string
 ): Unsubscribe {
   const colRef = collection(firestoreDb, 'users');
-  const q = query(colRef, limit(100));
+  const q = area ? query(colRef, where('growth.area', '==', area), limit(100)) : query(colRef, limit(100));
   return onSnapshot(
     q,
     (snap) => {
       const users: LiveFirestoreUser[] = [];
       snap.forEach((docSnap) => {
-        const d = docSnap.data();
-        const uid = d.uid || docSnap.id;
-        if (!uid) return;
-        users.push({
-          id: uid,
-          name: d.name || 'Grow Mate Member',
-          age: Number(d.age || 0),
-          location: d.location || 'Toshkent',
-          avatar:
-            d.photoUrl ||
-            d.avatar ||
-            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
-          bio: d.bio || 'Growing every day on Grow Mate',
-          goals: Array.isArray(d.goals) ? d.goals : [],
-          streak: Number(d.streak || 0),
-          xp: Number(d.xp || 0),
-          level: Number(d.level || 1),
-          availability: d.availability || '60 daqiqa / kun',
-          commitmentLevel: d.commitmentLevel || 'consistent',
-          language: d.language || "O'zbek",
-          isPro: Boolean(d.isPro),
-          verified: true,
-          online: true,
-          updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined,
-          growth: d.growth && typeof d.growth.area === 'string' ? (d.growth as GrowthProfile) : undefined,
-          trust: typeof d.trust === 'number' ? d.trust : undefined,
-        });
+        const u = userFromDoc(docSnap.data(), docSnap.id);
+        if (u) users.push(u);
       });
       onUpdate(users);
     },
@@ -275,6 +285,30 @@ export function subscribeToUsers(
       onError?.(err);
     }
   );
+}
+
+/**
+ * Live profiles of exactly these people (partners, sent and received requests), so they are
+ * known even when they fall outside the suggestions page above.
+ */
+export function subscribeToUserProfiles(
+  uids: string[],
+  onUpdate: (users: LiveFirestoreUser[]) => void
+): Unsubscribe {
+  const found = new Map<string, LiveFirestoreUser>();
+  const unsubs = uids.map((uid) =>
+    onSnapshot(
+      doc(firestoreDb, 'users', uid),
+      (snap) => {
+        const u = snap.exists() ? userFromDoc(snap.data(), snap.id) : null;
+        if (u) found.set(uid, u);
+        else found.delete(uid);
+        onUpdate([...found.values()]);
+      },
+      (err) => console.warn(`[users] profile ${uid} failed:`, err)
+    )
+  );
+  return () => unsubs.forEach((u) => u());
 }
 
 /**
@@ -454,6 +488,117 @@ export async function deleteChatMessageLive(
 ): Promise<void> {
   if (!roomId || !messageId) return;
   await deleteDoc(doc(firestoreDb, 'chat_rooms', roomId, 'messages', messageId));
+}
+
+/** What the chat list shows for a room: its last message. */
+export interface RoomMeta {
+  roomId: string;
+  lastMessage: string;
+  lastAuthorId: string;
+  updatedAt: string;
+}
+
+function roomMetaFromDoc(roomId: string, d: Record<string, any>): RoomMeta {
+  return {
+    roomId,
+    lastMessage: typeof d.lastMessage === 'string' ? d.lastMessage : '',
+    lastAuthorId: typeof d.lastAuthorId === 'string' ? d.lastAuthorId : '',
+    updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : '',
+  };
+}
+
+/** Live last-message info for each room, for the chat list. Rooms with no messages yet are left out. */
+export function subscribeToRoomMetas(
+  roomIds: string[],
+  onUpdate: (metas: Record<string, RoomMeta>) => void
+): Unsubscribe {
+  const metas: Record<string, RoomMeta> = {};
+  const unsubs = roomIds.map((roomId) =>
+    onSnapshot(
+      doc(firestoreDb, 'chat_rooms', roomId),
+      (snap) => {
+        if (snap.exists()) metas[roomId] = roomMetaFromDoc(roomId, snap.data());
+        else delete metas[roomId];
+        onUpdate({ ...metas });
+      },
+      (err) => console.warn(`[chat] room ${roomId} failed:`, err)
+    )
+  );
+  return () => unsubs.forEach((u) => u());
+}
+
+/**
+ * Group chats people make from their partners (`chat_rooms/grp__<id>`). The room document
+ * holds the members; rules let only members read it or its messages.
+ */
+export interface PartnerGroup extends RoomMeta {
+  name: string;
+  ownerId: string;
+  memberIds: string[];
+  /** Member names at creation, so the list reads well before profiles load. */
+  memberNames: Record<string, string>;
+}
+
+export const MAX_GROUP_MEMBERS = 10;
+
+export function newPartnerGroupId(): string {
+  return `grp__${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export async function createPartnerGroupLive(group: {
+  id: string;
+  name: string;
+  ownerId: string;
+  memberIds: string[];
+  memberNames: Record<string, string>;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await setDoc(doc(firestoreDb, 'chat_rooms', group.id), {
+    roomId: group.id,
+    kind: 'group',
+    name: group.name,
+    ownerId: group.ownerId,
+    memberIds: group.memberIds,
+    memberNames: group.memberNames,
+    createdAt: now,
+    lastMessage: '',
+    lastAuthorId: 'system',
+    updatedAt: now,
+  });
+}
+
+export function subscribeToPartnerGroups(
+  uid: string,
+  onUpdate: (groups: PartnerGroup[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(collection(firestoreDb, 'chat_rooms'), where('memberIds', 'array-contains', uid), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const groups: PartnerGroup[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (!docSnap.id.startsWith('grp__')) return;
+        groups.push({
+          ...roomMetaFromDoc(docSnap.id, d),
+          name: typeof d.name === 'string' ? d.name : 'Guruh',
+          ownerId: typeof d.ownerId === 'string' ? d.ownerId : '',
+          memberIds: Array.isArray(d.memberIds) ? d.memberIds : [],
+          memberNames: d.memberNames && typeof d.memberNames === 'object' ? d.memberNames : {},
+        });
+      });
+      onUpdate(groups);
+    },
+    (err) => {
+      console.warn('[chat] groups query failed:', err);
+      onError?.(err);
+    }
+  );
+}
+
+export async function leavePartnerGroupLive(roomId: string, uid: string): Promise<void> {
+  await updateDoc(doc(firestoreDb, 'chat_rooms', roomId), { memberIds: arrayRemove(uid) });
 }
 
 /**

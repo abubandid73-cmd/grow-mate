@@ -306,6 +306,21 @@ export interface ThreadMessage {
   checkInDate?: string;
 }
 
+/** One row of the chat list: a 1:1 partner chat or a group. */
+export interface ChatListItem {
+  /** What `activeThreadId` is set to when the row is opened (partner uid or room id). */
+  threadId: string;
+  roomId: string;
+  kind: 'dm' | 'group' | 'goal' | 'team';
+  title: string;
+  person?: Person;
+  memberCount?: number;
+  lastMessage: string;
+  lastAuthorId: string;
+  updatedAt: string;
+  unread: boolean;
+}
+
 export interface AIPlanRoutineItem {
   id: string;
   title: string;

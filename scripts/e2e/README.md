@@ -1,0 +1,16 @@
+# Local end-to-end check (partners and chat)
+
+Runs the real app against a local Firestore emulator, with several test users at once.
+Nothing touches the real Firebase project.
+
+1. Firestore emulator on 127.0.0.1:8080 (Java 21; the Gradle JDK works):
+   ```bash
+   curl -o /tmp/fs-emulator.jar https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v1.19.9.jar
+   ~/.gradle/jdks/jdk-21.0.13.1+2/Contents/Home/bin/java -jar /tmp/fs-emulator.jar --host 127.0.0.1 --port 8080
+   ```
+2. Dev server: `npx vite --host 127.0.0.1 --port 5174 --strictPort`
+3. Rules: `node scripts/e2e/rules.test.cjs .` (loads `firestore.rules` into the emulator and checks chat rooms)
+4. App: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/run.mjs /tmp/gm-shots`
+
+Test sign-in: in the dev server only, `?testUid=<uid>&testName=<name>` signs in as that user against the
+emulator (`TEST_USER` in `src/services/firebase.ts`). Production builds drop this code.

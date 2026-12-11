@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -22,12 +22,31 @@ export const firebaseConfig = {
   appId: '1:987019749815:android:ad90c4c7a52ea6b0142032',
 };
 
+/**
+ * Local test mode, only in the Vite dev server (never in a build): open the app with
+ * `?testUid=<uid>&testName=<name>` and it signs in as that user against a Firestore
+ * emulator on 127.0.0.1:8080 instead of the real database. See scripts/e2e/README.md.
+ */
+export const TEST_USER: { uid: string; name: string } | null = (() => {
+  if (!(import.meta as any).env?.DEV || typeof window === 'undefined') return null;
+  const q = new URLSearchParams(window.location.search);
+  const uid = q.get('testUid');
+  return uid ? { uid, name: q.get('testName') || uid } : null;
+})();
+
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const firebaseApp = app;
 export const firestoreDb = getFirestore(app);
 export const firebaseAuth = getAuth(app);
+if (TEST_USER) {
+  connectFirestoreEmulator(firestoreDb, '127.0.0.1', 8080, {
+    mockUserToken: { sub: TEST_USER.uid, user_id: TEST_USER.uid },
+  });
+}
 
-const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
+const FIRESTORE_BASE_URL = TEST_USER
+  ? `http://127.0.0.1:8080/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`
+  : `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents`;
 const SESSION_STORAGE_KEY = 'growmate_firebase_auth_session_v2';
 
 /**
@@ -635,6 +654,19 @@ export function subscribeToAuthChanges(
 ): () => void {
   if (isGoogleAuthBridgeUrl()) {
     callback(null);
+    return () => {};
+  }
+
+  if (TEST_USER) {
+    callback({
+      uid: TEST_USER.uid,
+      name: TEST_USER.name,
+      email: null,
+      phoneNumber: null,
+      photoUrl: null,
+      createdAt: new Date().toISOString(),
+      authProvider: 'google',
+    });
     return () => {};
   }
 

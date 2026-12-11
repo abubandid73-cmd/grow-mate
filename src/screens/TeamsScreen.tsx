@@ -9,6 +9,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
     joinedTeamIds,
     toggleJoinTeam,
     setSelectedTeamId,
+    setActiveThreadId,
     setCurrentScreen,
     openModal,
     t,
@@ -117,6 +118,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 whileTap={{ scale: 0.99 }}
                 onClick={() => {
                   setSelectedTeamId(club.id);
+                  setActiveThreadId(club.id);
                   setCurrentScreen('chat');
                 }}
                 className="gm-bento-card p-3.5 flex items-center justify-between gap-3 cursor-pointer"
@@ -143,6 +145,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                     e.stopPropagation();
                     if (isJoined) {
                       setSelectedTeamId(club.id);
+                  setActiveThreadId(club.id);
                       setCurrentScreen('chat');
                     } else {
                       toggleJoinTeam(club.id);

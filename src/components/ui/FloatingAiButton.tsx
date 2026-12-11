@@ -95,6 +95,8 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
     setLive(null);
   };
 
+  // Only the press effect animates. Animating left/top made the button fly in from the
+  // top-left corner each time Home mounted (it starts at 0,0 before the screen is measured).
   return (
     <button
       ref={ref}
@@ -106,7 +108,7 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
       onPointerCancel={onPointerCancel}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
       className={`absolute z-40 rounded-full flex items-center justify-center text-white select-none touch-none ${
-        live ? 'scale-110' : 'transition-[transform,left,top] duration-200 active:scale-95'
+        live ? 'scale-110' : 'transition-transform duration-200 active:scale-95'
       } ${area.w ? '' : 'invisible'}`}
       style={{
         left,
