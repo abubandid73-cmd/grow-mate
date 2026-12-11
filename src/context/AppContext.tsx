@@ -79,6 +79,7 @@ import {
   fetchFirestoreTeams,
   syncThreadMessagesToFirestore,
   fetchFirestoreThreads,
+  savedSessionUid,
 } from '../services/firebase';
 import {
   getDirectThreadId,
@@ -463,9 +464,10 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  // Real Firebase Auth state: starts false until FirebaseAuth.onAuthStateChanged confirms a real signed-in user
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [currentScreen, setCurrentScreenState] = useState<ScreenType>('onboarding');
+  // Start from the session saved on the phone, so a signed-in user never sees the sign-in
+  // page flash while auth is restored (subscribeToAuthChanges confirms it right after).
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(savedSessionUid()));
+  const [currentScreen, setCurrentScreenState] = useState<ScreenType>(() => (savedSessionUid() ? 'home' : 'onboarding'));
   const [previousScreen, setPreviousScreen] = useState<ScreenType>('home');
 
   useEffect(() => {
@@ -625,7 +627,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   );
   const [remoteUsers, setRemoteUsers] = useState<any[]>([]);
   const [isCloudConnected, setIsCloudConnected] = useState<boolean>(false);
-  const [needsGoalSetup, setNeedsGoalSetup] = useState<boolean>(false);
+  // Same as the auth callback below decides, so a user who has not done the goal quiz yet
+  // does not see Home for a moment first.
+  const [needsGoalSetup, setNeedsGoalSetup] = useState<boolean>(() => {
+    const uid = savedSessionUid();
+    if (!uid) return false;
+    try {
+      return localStorage.getItem(`${STORAGE_KEY}_growth_setup_${uid}`) !== 'done';
+    } catch {
+      return false;
+    }
+  });
 
   const addCustomCategory = (cat: string) => {
     const clean = cat.trim();

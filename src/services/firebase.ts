@@ -649,6 +649,21 @@ export async function verifyTelegramOtp(
 /**
  * Subscribe to persistent auth state changes (Firebase Auth + Telegram local session)
  */
+/**
+ * The signed-in session as saved on this phone, read synchronously. The app starts from it so
+ * the first frame is already the right screen (Home), not the sign-in page while auth loads.
+ */
+export function savedSessionUid(): string {
+  if (isGoogleAuthBridgeUrl()) return '';
+  if (TEST_USER) return TEST_USER.uid;
+  try {
+    const uid = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null')?.uid;
+    return typeof uid === 'string' ? uid : '';
+  } catch {
+    return '';
+  }
+}
+
 export function subscribeToAuthChanges(
   callback: (user: FirebaseSessionUser | null) => void
 ): () => void {

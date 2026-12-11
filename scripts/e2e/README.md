@@ -11,6 +11,7 @@ Nothing touches the real Firebase project.
 2. Dev server: `npx vite --host 127.0.0.1 --port 5174 --strictPort`
 3. Rules: `node scripts/e2e/rules.test.cjs .` (loads `firestore.rules` into the emulator and checks chat rooms)
 4. App: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/run.mjs /tmp/gm-shots`
+5. Startup (slow CPU, frame by frame): `node --experimental-websocket scripts/e2e/startup.mjs`
 
 Test sign-in: in the dev server only, `?testUid=<uid>&testName=<name>` signs in as that user against the
 emulator (`TEST_USER` in `src/services/firebase.ts`). Production builds drop this code.
