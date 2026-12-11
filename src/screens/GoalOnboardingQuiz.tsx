@@ -135,9 +135,9 @@ export const GoalOnboardingQuiz: React.FC = () => {
           </h1>
           <p className="mt-2 text-[17px] text-muted">
             {t(
-              'AI sherikni shu ma’lumotlar bo‘yicha tanlaydi.',
-              'AI подберёт партнёра по этим данным.',
-              'AI uses this to pick your partner.'
+              'Sherik shu ma’lumotlar bo‘yicha tanlanadi.',
+              'Партнёр подбирается по этим данным.',
+              'We use this to pick your partner.'
             )}
           </p>
 

@@ -253,7 +253,7 @@ interface AppContextType {
   challenges: Challenge[];
 
   activeAIPlan: AIGeneratedPlan;
-  setActiveAIPlan: (plan: AIGeneratedPlan) => void;
+  setActiveAIPlan: React.Dispatch<React.SetStateAction<AIGeneratedPlan>>;
   updateAIPlanSchedule: (slot: 'Morning' | 'Evening' | 'Flexible') => void;
   toggleAIPlanPause: () => void;
   updateAIRoutineItem: (routineId: string, updates: Partial<AIPlanRoutineItem>) => void;
@@ -325,8 +325,6 @@ interface AppContextType {
   weeklyAnalytics: DailyAnalytics[];
 
   chatMessages: ChatMessage[];
-  sendChatMessage: (text: string) => Promise<void>;
-  isAiTyping: boolean;
   clearChat: () => void;
 
   notifications: NotificationItem[];
@@ -537,7 +535,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() =>
     loadJson('chat', initialChatMessages)
   );
-  const [isAiTyping, setIsAiTyping] = useState<boolean>(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
     loadJson('notifications', initialNotifications)
   );
@@ -1848,7 +1845,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const updateMatchPreferences = (updates: Partial<MatchPreferences>) => {
     setMatchPreferences((prev) => ({ ...prev, ...updates }));
-    showToast('AI Match mezonlari saqlandi!');
+    showToast('Sherik tanlash mezonlari saqlandi!');
   };
 
   const updateSharingPermissions = (updates: Partial<SharingPermissions>) => {
@@ -3320,105 +3317,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     closeModal();
   };
 
-  // --- AI CHAT & BACKEND GENERATION ---
-  const sendChatMessage = async (text: string) => {
-    if (!text.trim() || isAiTyping) return;
-    const userMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
-      sender: 'user',
-      text,
-      timestamp: 'Hozir',
-    };
-    setChatMessages((prev) => [...prev, userMsg]);
-    setIsAiTyping(true);
-    track(AnalyticsEvent.FirstAiPlanGenerated, { prompt: text });
-
-    try {
-      const response = await fetch('/api/ai/plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },
-        body: JSON.stringify({
-          prompt: text,
-          scheduleSlot: activeAIPlan.scheduleSlot || 'Morning',
-        }),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        const generatedPlan: AIGeneratedPlan = data.plan;
-        setActiveAIPlan(generatedPlan);
-        const aiMsg: ChatMessage = {
-          id: `msg-${Date.now() + 1}`,
-          sender: 'ai',
-          text: `"${generatedPlan.goalTitle}" uchun kunlik va haftalik AI reja tuzildi va saqlandi! Uni tahrirlashingiz, maqsadlarga saqlashingiz yoki bir tugma bilan bugungi vazifalarga qo'shishingiz mumkin.`,
-          timestamp: 'Hozir',
-          suggestions: ['Vazifalarga qo‘shish', 'Maqsadlarga saqlash', 'Vaqtini o‘zgartirish', 'Mos jamoa topish'],
-          actionLink: 'discover',
-          generatedPlan,
-        };
-        setChatMessages((prev) => [...prev, aiMsg]);
-        setIsAiTyping(false);
-        return;
-      }
-    } catch {
-      // Fallback if offline
-    }
-
-    // Offline / local fallback
-    const lower = text.toLowerCase();
-    const generatedPlan: AIGeneratedPlan = {
-      id: `plan-${Date.now()}`,
-      goalTitle: text.length > 48 ? `${text.slice(0, 48)}...` : text,
-      summary:
-        "AI maqsadingizni o'rganib, kunlik 3 ta aniq bosqichli reja va sherik bilan birga bajariladigan jadval tuzdi.",
-      durationWeeks: lower.includes('90') ? 12 : 8,
-      dailyMinutes: 70,
-      paused: false,
-      scheduleSlot: activeAIPlan.scheduleSlot || 'Morning',
-      routines: [
-        {
-          id: `r-${Date.now()}-1`,
-          title: `${text.slice(0, 26)} — Asosiy fokus sessiya`,
-          duration: '30 min',
-          time: '08:30 AM',
-          frequency: 'Daily',
-          category: 'study',
-          completed: false,
-        },
-        {
-          id: `r-${Date.now()}-2`,
-          title: 'Growth Partner bilan kunlik muhokama & tekshiruv',
-          duration: '20 min',
-          time: '07:30 PM',
-          frequency: 'Daily',
-          category: 'growth',
-          completed: false,
-        },
-        {
-          id: `r-${Date.now()}-3`,
-          title: 'Amaliy mashq va natijalarni qayd etish',
-          duration: '20 min',
-          time: '09:00 PM',
-          frequency: 'Mon-Fri',
-          category: 'work',
-          completed: false,
-        },
-      ],
-    };
-
-    setActiveAIPlan(generatedPlan);
-    const aiMsg: ChatMessage = {
-      id: `msg-${Date.now() + 1}`,
-      sender: 'ai',
-      text: `"${generatedPlan.goalTitle}" uchun kunlik va haftalik AI reja tayyorlandi! Uni ko'rib chiqib, tahrirlashingiz yoki bir tugma bilan bugungi vazifalarga qo'shishingiz mumkin.`,
-      timestamp: 'Hozir',
-      suggestions: ['Vazifalarga qo‘shish', 'Maqsadlarga saqlash', 'Vaqtini o‘zgartirish', 'Mos jamoa topish'],
-      actionLink: 'discover',
-      generatedPlan,
-    };
-    setChatMessages((prev) => [...prev, aiMsg]);
-    setIsAiTyping(false);
-  };
-
   const clearChat = () => {
     setChatMessages(initialChatMessages);
     showToast('AI suhbat tarixi tozalandi');
@@ -3678,8 +3576,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         claimBadgeReward,
         weeklyAnalytics,
         chatMessages,
-        sendChatMessage,
-        isAiTyping,
         clearChat,
         notifications,
         unreadNotificationCount,

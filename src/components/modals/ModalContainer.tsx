@@ -353,7 +353,7 @@ export const ModalContainer: React.FC = () => {
               {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
               {activeModal === 'partner-profile' && t('Sherik profili', 'Профиль партнера', 'Partner Profile')}
               {activeModal === 'why-match' && t('Nega bu sherik mos?', 'Почему этот партнер подходит?', 'Why This Match?')}
-              {activeModal === 'match-preferences' && t('AI Match mezonlari', 'Критерии подбора', 'Match Preferences')}
+              {activeModal === 'match-preferences' && t('Sherik tanlash mezonlari', 'Критерии подбора', 'Match Preferences')}
               {activeModal === 'create-team' && t('Yangi klub yaratish', 'Создать новый клуб', 'Create New Club')}
               {activeModal === 'edit-team' && t('Klubni tahrirlash', 'Редактировать клуб', 'Edit Club')}
               {activeModal === 'invite-member' && t("Jamoaga a'zo taklif qilish", 'Пригласить в клуб', 'Invite Member')}
