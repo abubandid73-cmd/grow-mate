@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { askCoach, CoachPlan, CoachTurn, planFromCoach } from '../services/aiPlan';
+import { askCoach, CoachPlan, CoachTurn, planFromCoach, takeCoachDraft } from '../services/aiPlan';
 
 const STORAGE_KEY = 'aiCoachChat';
 
@@ -59,6 +59,16 @@ export const AiCoachScreen: React.FC = () => {
     setInput('');
     void ask(next);
   };
+
+  // A request left by another screen (e.g. "make it lighter") is sent once, on opening.
+  useEffect(() => {
+    const draft = takeCoachDraft();
+    if (!draft) return;
+    const next = [...turns, { role: 'user' as const, text: draft }];
+    setTurns(next);
+    void ask(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const retry = () => {
     if (turns[turns.length - 1]?.role === 'user') void ask(turns);
