@@ -184,6 +184,10 @@ registerAccountRoutes(app);
 registerLegalPages(app);
 registerPushRoutes(app);
 
-app.listen(PORT, () => {
-  console.log(`Grow Mate backend API running on http://localhost:${PORT}`);
-});
+// HOST=127.0.0.1 on a VPS keeps the API behind the reverse proxy (Caddy); unset listens everywhere.
+const HOST = process.env.HOST;
+const onListening = () => {
+  console.log(`Grow Mate backend API running on http://${HOST || 'localhost'}:${PORT}`);
+};
+if (HOST) app.listen(Number(PORT), HOST, onListening);
+else app.listen(PORT, onListening);
