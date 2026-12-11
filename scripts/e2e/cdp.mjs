@@ -74,6 +74,12 @@ export async function launch({ port = 9333 } = {}) {
         if (r.exceptionDetails) throw new Error(`${name}: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
         return r.result.value;
       },
+      /** Raw DevTools command for this phone, e.g. ('Emulation.setCPUThrottlingRate', { rate: 6 }). */
+      cdp: s,
+      /** Runs `source` in every new document before the page's own scripts. */
+      async onNewDocument(source) {
+        await s('Page.addScriptToEvaluateOnNewDocument', { source });
+      },
       text() {
         return phone.eval('document.body.innerText');
       },
