@@ -222,6 +222,7 @@ export const ProfileScreen: React.FC = () => {
       >
         <LogOut size={20} /> {t('Chiqish', 'Выйти', 'Log out')}
       </button>
+      <p className="mt-4 text-center text-[13px] text-dim">Grow Mate {__APP_VERSION__}</p>
     </Screen>
   );
 };
