@@ -2,27 +2,33 @@ import { Express, Request, Response } from 'express';
 import { requireAuth } from './firebaseAdmin';
 
 /**
- * Week-by-week plan written by Google Gemini from the user's goal profile.
- * Only the goal profile is sent (area, levels, pace, days, weak spot, language): never names,
- * ids, messages or check-ins. Without GEMINI_API_KEY the route answers 503 and the app keeps
- * its built-in template plan.
+ * AI coach chat, answered by Google Gemini. The user explains in their own words what they want;
+ * the coach asks a few short questions and, once it knows enough, writes a week-by-week plan.
+ * Sent to Gemini: the chat itself and the goal profile (area, levels, pace, days, weak spot).
+ * Never names, ids, partner chats or check-ins. Without GEMINI_API_KEY the route answers 503.
  */
 
-const AREAS = ['ielts', 'coding', 'sport', 'reading', 'language', 'business'] as const;
 const LANGUAGES = { uz: "o'zbek (lotin yozuvida)", ru: 'русский', en: 'English' } as const;
 type Lang = keyof typeof LANGUAGES;
 
-export interface PlanRequest {
-  area: (typeof AREAS)[number];
+export interface ChatTurn {
+  role: 'user' | 'ai';
+  text: string;
+}
+
+export interface CoachProfile {
   areaLabel: string;
   levelFrom?: string;
   levelTo?: string;
-  pace: string;
-  minutesPerDay: number;
-  daysPerWeek: number;
+  minutesPerDay?: number;
+  daysPerWeek?: number;
   weakArea?: string;
-  durationWeeks: number;
+}
+
+export interface ChatRequest {
+  messages: ChatTurn[];
   language: Lang;
+  profile?: CoachProfile;
 }
 
 export interface PlanWeek {
@@ -30,93 +36,145 @@ export interface PlanWeek {
   items: string[];
 }
 
+export interface CoachPlan {
+  title: string;
+  dailyMinutes: number;
+  weeks: PlanWeek[];
+}
+
+export interface CoachAnswer {
+  reply: string;
+  plan?: CoachPlan;
+}
+
+const MAX_TURNS = 24;
+const MAX_TURN_CHARS = 1200;
+const MAX_WEEKS = 26;
+
 const clip = (v: unknown, max: number) =>
   String(v ?? '')
-    .replace(/[\u0000-\u001f]/g, ' ')
+    .replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ')
     .trim()
     .slice(0, max);
 
-/** Checks and trims what the app sent; returns null when it is not a usable request. */
-export function parsePlanRequest(body: any): PlanRequest | null {
-  const area = AREAS.find((a) => a === body?.area);
+const inRange = (v: unknown, min: number, max: number) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+};
+
+/** Checks and trims what the app sent; null when it is not a usable chat. */
+export function parseChatRequest(body: any): ChatRequest | null {
+  const raw: unknown[] = Array.isArray(body?.messages) ? body.messages : [];
+  const messages: ChatTurn[] = raw
+    .slice(-MAX_TURNS)
+    .map((m: any) => ({ role: m?.role === 'ai' ? 'ai' : 'user', text: clip(m?.text, MAX_TURN_CHARS) }) as ChatTurn)
+    .filter((m) => m.text);
+  // Gemini wants the chat to open with the user; the app's own greeting is dropped.
+  while (messages.length && messages[0].role === 'ai') messages.shift();
+  if (!messages.length || messages[messages.length - 1].role !== 'user') return null;
   const language: Lang = body?.language === 'ru' || body?.language === 'en' ? body.language : 'uz';
-  const minutesPerDay = Math.round(Number(body?.minutesPerDay));
-  const daysPerWeek = Math.round(Number(body?.daysPerWeek));
-  const durationWeeks = Math.round(Number(body?.durationWeeks));
-  if (!area) return null;
-  if (!(minutesPerDay >= 10 && minutesPerDay <= 300)) return null;
-  if (!(daysPerWeek >= 1 && daysPerWeek <= 7)) return null;
-  if (!(durationWeeks >= 1 && durationWeeks <= 26)) return null;
-  return {
-    area,
-    areaLabel: clip(body?.areaLabel, 40) || area,
-    levelFrom: clip(body?.levelFrom, 20) || undefined,
-    levelTo: clip(body?.levelTo, 20) || undefined,
-    pace: clip(body?.pace, 20) || 'medium',
-    minutesPerDay,
-    daysPerWeek,
-    weakArea: clip(body?.weakArea, 80) || undefined,
-    durationWeeks,
-    language,
-  };
+  const p = body?.profile;
+  const profile: CoachProfile | undefined =
+    p && typeof p === 'object' && clip(p.areaLabel, 40)
+      ? {
+          areaLabel: clip(p.areaLabel, 40),
+          levelFrom: clip(p.levelFrom, 20) || undefined,
+          levelTo: clip(p.levelTo, 20) || undefined,
+          minutesPerDay: inRange(p.minutesPerDay, 10, 300),
+          daysPerWeek: inRange(p.daysPerWeek, 1, 7),
+          weakArea: clip(p.weakArea, 80) || undefined,
+        }
+      : undefined;
+  return { messages, language, profile };
 }
 
-export function buildPrompt(p: PlanRequest): string {
-  const level = p.levelFrom && p.levelTo ? `${p.levelFrom} → ${p.levelTo}` : 'not given';
+export function buildSystemPrompt(req: ChatRequest): string {
+  const p = req.profile;
+  const known = p
+    ? [
+        `- Goal area picked in the app: ${p.areaLabel}`,
+        p.levelFrom && p.levelTo ? `- Level: ${p.levelFrom} → ${p.levelTo}` : '',
+        p.minutesPerDay ? `- Time: about ${p.minutesPerDay} min a day${p.daysPerWeek ? `, ${p.daysPerWeek} days a week` : ''}` : '',
+        p.weakArea ? `- Weak spot: ${p.weakArea}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : '- Nothing yet.';
   return [
-    `You write a realistic week-by-week study/practice plan for a user of Grow Mate, an app where two partners keep each other accountable with daily check-ins.`,
+    `You are the coach inside Grow Mate, an app where two partners keep each other accountable with daily check-ins.`,
+    `Your job: understand what this person really wants, then write them a realistic week-by-week plan.`,
     ``,
-    `Goal area: ${p.areaLabel} (${p.area})`,
-    `Level: ${level}`,
-    `Time: ${p.minutesPerDay} minutes a day, ${p.daysPerWeek} days a week (pace: ${p.pace})`,
-    `Weak spot: ${p.weakArea || 'not given'}`,
-    `Plan length: exactly ${p.durationWeeks} weeks`,
+    `What the app already knows (the person may change any of it in the chat):`,
+    known,
     ``,
-    `Rules:`,
-    `- Return exactly ${p.durationWeeks} weeks, in order. Week 1 starts with a diagnosis of the current level; the last week measures the result.`,
-    `- Each week: a short title (max 6 words) and 3 to 5 concrete tasks that fit the time above. Tasks are specific and countable (e.g. "3 Reading passages, timed"), max 12 words each.`,
-    `- Each week has exactly one task done together with the partner (a call, a review, a mock test, swapping work).`,
-    `- If a weak spot is given, give it extra practice in most weeks.`,
-    `- Do not invent people, apps you cannot name for sure, prices or promises of a guaranteed score.`,
-    `- Write everything in ${LANGUAGES[p.language]}.`,
+    `How to talk:`,
+    `- Write in ${LANGUAGES[req.language]}, or in the language the person writes in if it differs. Short and warm: at most 60 words, no lists in "reply".`,
+    `- Ask at most 2 questions per message. Find out: the concrete goal and why, current level, target and deadline, minutes a day and days a week, what is hardest for them.`,
+    `- Do not ask what the person already told you or what the app already knows; confirm it in passing instead.`,
+    `- When you know enough (usually after 2-4 of their answers), or when they ask for the plan, put the plan in "plan" and use "reply" to say in 1-2 sentences what the plan focuses on.`,
+    `- If they want changes to a plan, send the whole changed plan again.`,
+    `- Only goals about learning, work, sport, reading, languages or business. Politely bring other topics back to their goal. No medical, legal or financial advice beyond general study habits.`,
+    ``,
+    `Plan rules:`,
+    `- 1 to ${MAX_WEEKS} weeks, in order. Week 1 starts by checking the current level; the last week measures the result.`,
+    `- Each week: a title (max 6 words) and 3 to 5 concrete, countable tasks (max 12 words each) that fit their time.`,
+    `- Each week has exactly one task done together with the partner.`,
+    `- "dailyMinutes" is the minutes a day the plan needs.`,
+    `- Do not invent people, promise a guaranteed score, or name apps and books you are not sure exist.`,
   ].join('\n');
 }
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    weeks: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          title: { type: 'STRING' },
-          items: { type: 'ARRAY', items: { type: 'STRING' } },
+    reply: { type: 'STRING' },
+    plan: {
+      type: 'OBJECT',
+      properties: {
+        title: { type: 'STRING' },
+        dailyMinutes: { type: 'INTEGER' },
+        weeks: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              items: { type: 'ARRAY', items: { type: 'STRING' } },
+            },
+            required: ['title', 'items'],
+          },
         },
-        required: ['title', 'items'],
       },
+      required: ['title', 'dailyMinutes', 'weeks'],
     },
   },
-  required: ['weeks'],
+  required: ['reply'],
 };
 
-/** Keeps only a well-formed answer of the asked length; anything else counts as a failed generation. */
-export function parsePlanAnswer(text: string, durationWeeks: number): PlanWeek[] | null {
+/** Keeps a reply, and a plan only when it is well formed; anything unusable counts as a failed answer. */
+export function parseCoachAnswer(text: string): CoachAnswer | null {
   let data: any;
   try {
     data = JSON.parse(text);
   } catch {
     return null;
   }
-  if (!Array.isArray(data?.weeks) || data.weeks.length < durationWeeks) return null;
-  const weeks: PlanWeek[] = data.weeks.slice(0, durationWeeks).map((w: any) => ({
+  const reply = clip(data?.reply, 1500);
+  if (!reply) return null;
+  const p = data?.plan;
+  if (!p || !Array.isArray(p.weeks) || p.weeks.length === 0) return { reply };
+  const weeks: PlanWeek[] = p.weeks.slice(0, MAX_WEEKS).map((w: any) => ({
     title: clip(w?.title, 60),
     items: (Array.isArray(w?.items) ? w.items : [])
       .map((i: unknown) => clip(i, 120))
       .filter(Boolean)
       .slice(0, 5),
   }));
-  return weeks.every((w) => w.title && w.items.length >= 2) ? weeks : null;
+  if (!weeks.every((w) => w.title && w.items.length >= 2)) return { reply };
+  return {
+    reply,
+    plan: { title: clip(p.title, 80) || weeks[0].title, dailyMinutes: inRange(p.dailyMinutes, 10, 300) ?? 60, weeks },
+  };
 }
 
 export function geminiConfigured(): boolean {
@@ -147,7 +205,7 @@ class GeminiError extends Error {
 const TOTAL_BUDGET_MS = 52_000;
 const MIN_TRY_MS = 10_000;
 
-async function askGemini(model: string, prompt: string, timeoutMs: number): Promise<string> {
+async function askGemini(model: string, req: ChatRequest, timeoutMs: number): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -155,12 +213,13 @@ async function askGemini(model: string, prompt: string, timeoutMs: number): Prom
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY!.trim() },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        systemInstruction: { parts: [{ text: buildSystemPrompt(req) }] },
+        contents: req.messages.map((m) => ({ role: m.role === 'ai' ? 'model' : 'user', parts: [{ text: m.text }] })),
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: RESPONSE_SCHEMA,
           temperature: 0.7,
-          // A plan needs no long reasoning; thinking made answers 2-3 times slower.
+          // Chat and plans need no long reasoning; thinking made answers 2-3 times slower.
           thinkingConfig: { thinkingLevel: 'minimal' },
         },
       }),
@@ -177,7 +236,7 @@ async function askGemini(model: string, prompt: string, timeoutMs: number): Prom
 }
 
 // Per-user limit: the free Gemini tier allows only so many requests a day, so one user cannot use them up.
-const PER_USER = { windowMs: 60 * 60 * 1000, max: 6 };
+const PER_USER = { windowMs: 60 * 60 * 1000, max: 40 };
 const userHits = new Map<string, { count: number; resetAt: number }>();
 function overUserLimit(uid: string): number {
   const now = Date.now();
@@ -189,10 +248,10 @@ function overUserLimit(uid: string): number {
 }
 
 export function registerAiRoutes(app: Express) {
-  app.post('/api/ai/weekly-plan', requireAuth, async (req: Request, res: Response) => {
+  app.post('/api/ai/chat', requireAuth, async (req: Request, res: Response) => {
     if (!geminiConfigured()) return res.status(503).json({ error: 'AI_NOT_CONFIGURED' });
-    const plan = parsePlanRequest(req.body);
-    if (!plan) return res.status(400).json({ error: 'BAD_PLAN_REQUEST' });
+    const chat = parseChatRequest(req.body);
+    if (!chat) return res.status(400).json({ error: 'BAD_CHAT_REQUEST' });
 
     const uid = (req as any).firebaseUser?.uid || req.ip || 'unknown';
     const retryAfter = overUserLimit(uid);
@@ -201,15 +260,14 @@ export function registerAiRoutes(app: Express) {
       return res.status(429).json({ error: 'RATE_LIMITED' });
     }
 
-    const prompt = buildPrompt(plan);
     const deadline = Date.now() + TOTAL_BUDGET_MS;
     for (const model of geminiModels()) {
       const left = deadline - Date.now();
       if (left < MIN_TRY_MS) break;
       try {
-        const weeks = parsePlanAnswer(await askGemini(model, prompt, left), plan.durationWeeks);
-        if (weeks) return res.json({ weeks, model });
-        console.warn(`[ai] ${model} answer did not fit the plan shape`);
+        const answer = parseCoachAnswer(await askGemini(model, chat, left));
+        if (answer) return res.json({ ...answer, model });
+        console.warn(`[ai] ${model} answer did not fit the chat shape`);
       } catch (err) {
         console.warn('[ai] Gemini request failed:', (err as Error)?.message || err);
         // A bad or blocked key fails the same way on every model: stop there.
