@@ -1,7 +1,7 @@
 # Grow Mate server (Webdock VPS)
 
 The API runs on a Webdock VPS (`admin@startup.vps.webdock.cloud`, Ubuntu 24.04) that it shares with Mission Mars.
-Public address for now: `https://193-182-134-124.sslip.io` (see `VITE_API_URL` in `.env.production`).
+Public address: `https://api.growmate.website` (see `VITE_API_URL` in `.env.production`). The old `https://193-182-134-124.sslip.io` still answers for apps up to 1.9; remove it from `growmate.caddy` once nobody uses them. DNS: Namecheap, A record `api` → `193.182.134.124`.
 
 | What | Where |
 |---|---|
