@@ -4,6 +4,7 @@ import path from 'path';
 import { Express, Request, Response } from 'express';
 import { createTelegramCustomToken } from './firebaseAdmin';
 import { rateLimit } from './rateLimit';
+import { defaultSessionFile, loadSessions, saveSessions } from './sessionStore';
 
 export interface TelegramUserInfo {
   id: string;
@@ -29,15 +30,39 @@ interface TelegramAuthSession {
 const startLimiter = rateLimit({ name: 'telegram_start', windowMs: 10 * 60 * 1000, max: 10 });
 const verifyLimiter = rateLimit({ name: 'telegram_verify', windowMs: 10 * 60 * 1000, max: 15 });
 
+interface GoogleRelaySession {
+  idToken?: string;
+  accessToken?: string;
+  expiresAt: number;
+}
+
 const sessions = new Map<string, TelegramAuthSession>();
-const googleRelaySessions = new Map<
-  string,
-  { idToken?: string; accessToken?: string; expiresAt: number }
->();
+const googleRelaySessions = new Map<string, GoogleRelaySession>();
 let botToken = '';
 let botUsername = '';
 let pollingStarted = false;
 let pollOffset = 0;
+
+// Login sessions live in a file too, so restarting the server does not cut off a login in progress.
+const sessionFile = defaultSessionFile();
+
+function restoreSessions() {
+  const saved = loadSessions<TelegramAuthSession, GoogleRelaySession>(sessionFile);
+  for (const [id, sess] of saved.sessions) sessions.set(id, sess);
+  for (const [id, entry] of saved.google) googleRelaySessions.set(id, entry);
+  pollOffset = Math.max(pollOffset, saved.pollOffset);
+  if (saved.sessions.length || saved.google.length) {
+    console.log(`[auth] Restored ${saved.sessions.length} Telegram and ${saved.google.length} Google login session(s).`);
+  }
+}
+
+function persistSessions() {
+  saveSessions(sessionFile, {
+    sessions: [...sessions.entries()],
+    google: [...googleRelaySessions.entries()],
+    pollOffset,
+  });
+}
 
 function loadEnvTokenIfNeeded(): string {
   if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_BOT_TOKEN.trim()) {
@@ -95,11 +120,14 @@ function buildDisplayName(u?: TelegramUserInfo): string {
 
 function cleanupExpiredSessions() {
   const now = Date.now();
+  let removed = false;
   for (const [id, sess] of sessions.entries()) {
     if (now > sess.expiresAt + 60_000) {
       sessions.delete(id);
+      removed = true;
     }
   }
+  if (removed) persistSessions();
 }
 
 async function handleTelegramUpdate(update: any) {
@@ -169,6 +197,7 @@ async function handleTelegramUpdate(update: any) {
       if (sentRes?.ok && sentRes.result?.message_id) {
         session.messageId = sentRes.result.message_id;
       }
+      persistSessions();
     }
     return;
   }
@@ -202,6 +231,7 @@ async function handleTelegramUpdate(update: any) {
     }
 
     session.status = 'approved';
+    persistSessions();
     await tgCall('answerCallbackQuery', {
       callback_query_id: cq.id,
       text: 'Tasdiqlandi! Ilovaga qayting ✅',
@@ -255,13 +285,14 @@ async function startTelegramPollingLoop() {
           undefined,
           25000
         );
-        if (res?.ok && Array.isArray(res.result)) {
+        if (res?.ok && Array.isArray(res.result) && res.result.length) {
           for (const upd of res.result) {
             if (typeof upd.update_id === 'number' && upd.update_id >= pollOffset) {
               pollOffset = upd.update_id + 1;
             }
             await handleTelegramUpdate(upd);
           }
+          persistSessions();
         }
       } catch {
         await new Promise((r) => setTimeout(r, 3000));
@@ -273,6 +304,7 @@ async function startTelegramPollingLoop() {
 }
 
 export function registerTelegramAuthRoutes(app: Express) {
+  restoreSessions();
   botToken = loadEnvTokenIfNeeded();
   if (botToken) {
     void startTelegramPollingLoop();
@@ -294,6 +326,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     }
     const stateId = `gg_${crypto.randomBytes(8).toString('hex')}`;
     googleRelaySessions.set(stateId, { expiresAt: now + 5 * 60 * 1000 });
+    persistSessions();
     return res.json({ stateId });
   });
 
@@ -310,6 +343,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     }
     entry.idToken = idToken || undefined;
     entry.accessToken = accessToken || undefined;
+    persistSessions();
     return res.json({ ok: true });
   });
 
@@ -321,12 +355,14 @@ export function registerTelegramAuthRoutes(app: Express) {
     }
     if (Date.now() > entry.expiresAt) {
       googleRelaySessions.delete(stateId);
+      persistSessions();
       return res.status(410).json({ error: 'GOOGLE_SESSION_EXPIRED' });
     }
     if (entry.idToken || entry.accessToken) {
       const idToken = entry.idToken || null;
       const accessToken = entry.accessToken || null;
       googleRelaySessions.delete(stateId);
+      persistSessions();
       return res.json({ status: 'completed', idToken, accessToken });
     }
     return res.json({ status: 'pending', idToken: null, accessToken: null });
@@ -357,6 +393,7 @@ export function registerTelegramAuthRoutes(app: Express) {
       attempts: 0,
       expiresAt: Date.now() + 5 * 60 * 1000,
     });
+    persistSessions();
 
     res.json({
       sessionId,
@@ -374,6 +411,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     }
     if (Date.now() > session.expiresAt) {
       sessions.delete(sessionId);
+      persistSessions();
       return res.status(410).json({ error: 'SESSION_EXPIRED' });
     }
 
@@ -395,6 +433,7 @@ export function registerTelegramAuthRoutes(app: Express) {
       }
       // The token is handed out once; the session cannot be replayed.
       sessions.delete(session.sessionId);
+      persistSessions();
       return res.json({
         status: session.status,
         telegramName,
@@ -442,6 +481,7 @@ export function registerTelegramAuthRoutes(app: Express) {
 
     if (session.attempts >= 5) {
       sessions.delete(session.sessionId);
+      persistSessions();
       return res.status(429).json({
         error: 'TOO_MANY_ATTEMPTS',
         message: "Urinishlar soni oshib ketdi. Qaytadan kirishni boshlang.",
@@ -449,6 +489,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     }
 
     session.attempts += 1;
+    persistSessions();
     if (!session.code || cleanCode !== session.code) {
       return res.status(401).json({
         error: 'INCORRECT_CODE',
@@ -476,6 +517,7 @@ export function registerTelegramAuthRoutes(app: Express) {
       });
     }
     sessions.delete(session.sessionId);
+    persistSessions();
 
     return res.json({
       verified: true,
