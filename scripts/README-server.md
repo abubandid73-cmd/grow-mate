@@ -23,6 +23,23 @@ ssh admin@startup.vps.webdock.cloud 'cd /srv/growmate && npm ci --legacy-peer-de
 
 Logs: `ssh admin@startup.vps.webdock.cloud 'sudo journalctl -u growmate-api -n 50'`
 
+## Website (growmate.website)
+
+The site is the `site/` folder, served by Caddy from `/var/www/growmate` (same `growmate.caddy` file;
+`www.` redirects to the bare domain). `/privacy` and `/delete-account` on the site are passed to the API.
+DNS at Namecheap: A `@` → `193.182.134.124`, CNAME `www` → `growmate.website.`.
+
+```bash
+rsync -a --delete --exclude GrowMate.apk site/ admin@startup.vps.webdock.cloud:/var/www/growmate/
+```
+
+The APK is not in git. After a new release, upload it and update the version line in `site/index.html`
+(`version` in the Uzbek text and in the `ru`/`en` translations), then rsync the site again:
+
+```bash
+rsync -a GrowMate-X.Y.apk admin@startup.vps.webdock.cloud:/var/www/growmate/GrowMate.apk
+```
+
 ## Telegram bot
 
 The bot uses long polling: run it on one server only. Two servers with the same `TELEGRAM_BOT_TOKEN` fight over updates (HTTP 409).
