@@ -5,6 +5,7 @@ import { Person } from '../types';
 import { PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
 import { TRUST_START } from '../services/growth';
 import { AVATAR_COLORS, Avatar, BackButton, Chip, IconButton, InvertButton, PrimaryButton, Screen } from '../components/ui';
+import { regionLabel } from '../services/regions';
 
 const MAX_SUGGESTIONS = 3;
 
@@ -42,7 +43,7 @@ export const MatchesScreen: React.FC = () => {
     const g = p.growth;
     const parts = [pick(areaById(g?.area).label, language)];
     if (g?.levelFrom && g?.levelTo) parts.push(`${g.levelFrom} → ${g.levelTo}`);
-    if (p.location) parts.push(p.location);
+    if (p.location) parts.push(regionLabel(p.location, language));
     return parts.join(' · ');
   };
 

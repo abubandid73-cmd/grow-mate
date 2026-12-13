@@ -35,6 +35,7 @@ import { getAnalyticsLog } from '../../services/analytics';
 import { apiPageUrl, openExternalPage } from '../../services/firebase';
 import { timeAgo } from '../../services/format';
 import { WallpaperType, TaskPriority, AIPlanRoutineItem, MatchPreferences } from '../../types';
+import { canonicalRegion, regionLabel } from '../../services/regions';
 
 export const ModalContainer: React.FC = () => {
   const {
@@ -266,8 +267,8 @@ export const ModalContainer: React.FC = () => {
       } else {
         setTeamCategory('education');
       }
-      if (uzbekRegions.includes(modalPayload.location)) {
-        setTeamLocation(modalPayload.location);
+      if (uzbekRegions.includes(canonicalRegion(modalPayload.location))) {
+        setTeamLocation(canonicalRegion(modalPayload.location));
         setCustomTeamLocation('');
       } else if (modalPayload.location) {
         setTeamLocation('other');
@@ -456,7 +457,7 @@ export const ModalContainer: React.FC = () => {
                 <div className="min-w-0 px-2 py-3.5 rounded-[18px] bg-surface-2 text-center">
                   <MapPin size={18} className="mx-auto text-accent mb-1.5" />
                   <p className="text-[16px] font-bold text-ink truncate">
-                    {liveGoalPost.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : liveGoalPost.location}
+                    {liveGoalPost.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : regionLabel(liveGoalPost.location, language)}
                   </p>
                   <p className="text-[13px] text-muted">{t('Joy', 'Место', 'Place')}</p>
                 </div>
@@ -531,7 +532,7 @@ export const ModalContainer: React.FC = () => {
                               {m.isMe ? ` (${t('Siz', 'Вы', 'You')})` : ''}
                             </p>
                             {m.location && (
-                              <p className="text-[13px] text-muted truncate">{m.location}</p>
+                              <p className="text-[13px] text-muted truncate">{regionLabel(m.location, language)}</p>
                             )}
                           </div>
                           <span
@@ -599,7 +600,7 @@ export const ModalContainer: React.FC = () => {
                                 {req.userAge ? `, ${req.userAge}` : ''}
                               </p>
                               <p className="text-[13px] text-muted truncate">
-                                {req.userLocation || 'Toshkent'}
+                                {regionLabel(req.userLocation || 'Toshkent', language)}
                               </p>
                             </div>
                           </div>
@@ -879,7 +880,7 @@ export const ModalContainer: React.FC = () => {
                   </h3>
                   <p className="text-[15px] font-semibold text-muted mt-0.5 truncate">
                     {[
-                      modalPayload.location ? `📍 ${modalPayload.location}` : '',
+                      modalPayload.location ? `📍 ${regionLabel(modalPayload.location, language)}` : '',
                       `🔥 ${modalPayload.streak || 0} ${t('kun', 'дн.', 'days')}`,
                     ]
                       .filter(Boolean)
@@ -1224,7 +1225,7 @@ export const ModalContainer: React.FC = () => {
                 >
                   {uzbekRegions.map((r) => (
                     <option key={r} value={r}>
-                      {r}
+                      {regionLabel(r, language)}
                     </option>
                   ))}
                   {customLocations.map((cLoc) => (
@@ -1358,7 +1359,7 @@ export const ModalContainer: React.FC = () => {
                         )}
                         <div>
                           <p className="text-[15px] font-bold text-ink">{p.name}</p>
-                          <p className="text-[10px] text-muted">{p.location}</p>
+                          <p className="text-[10px] text-muted">{regionLabel(p.location, language)}</p>
                         </div>
                       </div>
                       <button
@@ -2100,7 +2101,7 @@ export const ModalContainer: React.FC = () => {
                 >
                   {uzbekRegions.map((reg) => (
                     <option key={reg} value={reg}>
-                      {reg}
+                      {regionLabel(reg, language)}
                     </option>
                   ))}
                   {customLocations.map((cLoc) => (
@@ -2416,7 +2417,7 @@ export const ModalContainer: React.FC = () => {
                       <div>
                         <p className="text-[15px] font-bold text-ink">{person.name}</p>
                         <p className="text-[10px] text-muted">
-                          {person.location} • 🔥 {person.streak}d
+                          {regionLabel(person.location, language)} • 🔥 {person.streak}d
                         </p>
                       </div>
                     </div>
@@ -3295,7 +3296,7 @@ export const ModalContainer: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-[15px] font-bold text-ink truncate">{lu.name}</p>
                         <p className="text-[10px] text-muted truncate">
-                          📍 {lu.location} • 🔥 {lu.streak}d streak
+                          📍 {regionLabel(lu.location, language)} • 🔥 {lu.streak}d streak
                         </p>
                       </div>
                     </div>

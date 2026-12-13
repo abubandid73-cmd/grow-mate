@@ -22,7 +22,7 @@ const posts = [
     comments: [{ id: 'c1', authorId: 'zzz_cho', authorName: 'Cho', text: 'Qaysi vaqtda boshlaymiz?', createdAt: ago(20) }],
   }),
   post('gp_me', 'Har kuni ertalab 5 km yugurish', {
-    authorId: 'aaa_me', authorName: 'Aziz', memberIds: ['aaa_me'], categoryId: 'sport', subcategoryId: 'running', format: 'offline',
+    authorId: 'aaa_me', authorName: 'Aziz', memberIds: ['aaa_me'], categoryId: 'sport', subcategoryId: 'running', format: 'offline', location: 'Fergana',
     pendingRequests: [{ userId: 'u_dil', userName: 'Dilnoza', userAge: 22, userLocation: 'Toshkent', createdAt: ago(5) }],
   }),
 ];
@@ -76,6 +76,14 @@ try {
   await p.click('Jamiyat');
   if (!(await p.eval(`!!document.querySelector('article')`))) await p.click("E'lonlar");
   await p.shot(`${OUT}/gp-1-list.png`);
+  const list = await p.eval(`[...document.querySelectorAll('article, option')].map((e) => e.textContent).join(' | ')`);
+  check('regions are in Uzbek, also on old posts', list.includes("Farg'ona") && !/Fergana|Tashkent|Samarkand|Bukhara|Andijan/.test(list), list);
+  await p.eval(`(() => { const s = document.querySelector('select[aria-label="Region filter"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, "Farg'ona"); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(400);
+  const found = await p.eval(`[...document.querySelectorAll('article')].map((e) => e.innerText).join(' | ')`);
+  check('the region filter finds the old post', found.includes('5 km') && !found.includes('IELTS 7.0'), found);
+  await p.eval(`(() => { const s = document.querySelector('select[aria-label="Region filter"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'all'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(400);
 
   await openPost(p, 'IELTS 7.0');
   await p.shot(`${OUT}/gp-2-other.png`);

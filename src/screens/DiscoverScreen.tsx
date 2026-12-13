@@ -18,6 +18,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { uzbekRegions } from '../services/initialData';
 import { GoalPost } from '../types';
+import { canonicalRegion, regionLabel } from '../services/regions';
 
 const AVATAR_BADGE_COLORS = [
   'bg-amber-400 text-white',
@@ -42,6 +43,7 @@ export const DiscoverScreen: React.FC = () => {
     customLocations,
     setCurrentScreen,
     openModal,
+    language,
     t,
   } = useApp();
 
@@ -81,9 +83,9 @@ export const DiscoverScreen: React.FC = () => {
   }, [customCategories, t]);
 
   const allRegions = useMemo(() => {
-    const set = new Set<string>([...uzbekRegions, ...customLocations]);
+    const set = new Set<string>([...uzbekRegions, ...customLocations.map(canonicalRegion)]);
     goalPosts.forEach((p) => {
-      if (p.location) set.add(p.location);
+      if (p.location) set.add(canonicalRegion(p.location));
     });
     return Array.from(set);
   }, [customLocations, goalPosts]);
@@ -97,7 +99,7 @@ export const DiscoverScreen: React.FC = () => {
         if (!catMatch) return false;
       }
 
-      if (regionFilter !== 'all' && post.location !== regionFilter) {
+      if (regionFilter !== 'all' && canonicalRegion(post.location) !== regionFilter) {
         return false;
       }
 
@@ -116,13 +118,13 @@ export const DiscoverScreen: React.FC = () => {
         const q = searchQuery.toLowerCase();
         const inTitle = post.title.toLowerCase().includes(q);
         const inDesc = post.description?.toLowerCase().includes(q);
-        const inLoc = post.location?.toLowerCase().includes(q);
+        const inLoc = `${post.location} ${regionLabel(post.location, language)}`.toLowerCase().includes(q);
         if (!inTitle && !inDesc && !inLoc) return false;
       }
 
       return true;
     }).sort((a, b) => Number(Boolean(b.boosted)) - Number(Boolean(a.boosted)));
-  }, [goalPosts, selectedCategory, regionFilter, formatFilter, dateFilter, searchQuery]);
+  }, [goalPosts, selectedCategory, regionFilter, formatFilter, dateFilter, searchQuery, language]);
 
   const getAuthorInfo = (post: GoalPost) => {
     if (isSameUser(post.authorId)) {
@@ -275,7 +277,7 @@ export const DiscoverScreen: React.FC = () => {
                   <div className="min-w-0">
                     <p className="text-[15px] font-bold text-ink truncate">
                       {req.userName}
-                      {req.userAge ? `, ${req.userAge}` : ''} • {req.userLocation || 'Toshkent'}
+                      {req.userAge ? `, ${req.userAge}` : ''} • {regionLabel(req.userLocation || 'Toshkent', language)}
                     </p>
                     <p className="text-[11px] font-medium text-muted truncate">
                       «{post.title}»
@@ -328,7 +330,7 @@ export const DiscoverScreen: React.FC = () => {
                 set: setRegionFilter,
                 options: [
                   { v: 'all', l: t('Hudud', 'Регион', 'Region') },
-                  ...allRegions.map((reg) => ({ v: reg, l: reg })),
+                  ...allRegions.map((reg) => ({ v: reg, l: regionLabel(reg, language) })),
                 ],
               },
               {
@@ -491,7 +493,7 @@ export const DiscoverScreen: React.FC = () => {
                 <div className="flex items-center gap-4 flex-wrap text-[14px] font-semibold text-muted">
                   <span className="inline-flex items-center gap-1.5">
                     {post.format === 'online' ? <Monitor size={16} /> : <MapPin size={16} />}
-                    {post.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : post.location}
+                    {post.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : regionLabel(post.location, language)}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <Clock size={16} />

@@ -1,10 +1,10 @@
 {
-  "build": 23,
-  "version": "1.21",
+  "build": 24,
+  "version": "1.22",
   "minBuild": 0,
   "notes": {
-    "uz": "E’lonlarning avvalgi ko‘rinishi qaytdi, e’lon oynasi esa qulayroq bo‘ldi.",
-    "ru": "Вернули прежний вид объявлений, а окно объявления стало удобнее.",
-    "en": "Goal posts have their earlier look back, and the post window is easier to use."
+    "uz": "Hudud nomlari endi o‘zbekcha, sherik tanlash ham aniqroq.",
+    "ru": "Названия регионов теперь на языке приложения, подбор партнёров стал точнее.",
+    "en": "Region names follow the app's language, and partner matching is more accurate."
   }
 }

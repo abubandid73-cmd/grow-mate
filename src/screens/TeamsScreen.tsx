@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Users, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { regionLabel } from '../services/regions';
 
 export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const {
@@ -13,6 +14,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
     setCurrentScreen,
     openModal,
     t,
+    language,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<'Explore' | 'My groups'>('Explore');
@@ -129,13 +131,13 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                   </div>
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
-                      {club.location || 'GROUP'}
+                      {regionLabel(club.location, language) || 'GROUP'}
                     </p>
                     <p className="text-[14px] font-extrabold text-[var(--ink)] truncate">
                       {club.name}
                     </p>
                     <p className="text-[11px] font-medium text-[var(--muted)] truncate">
-                      {club.goal || club.location}
+                      {club.goal || regionLabel(club.location, language)}
                     </p>
                   </div>
                 </div>
