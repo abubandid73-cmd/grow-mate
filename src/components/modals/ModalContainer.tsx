@@ -29,7 +29,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { goalCategories, uzbekRegions } from '../../services/initialData';
+import { InviteFriendSheet, InviteSheet } from './InviteSheets';
+import { REMINDER_TIMES, goalCategories, reminderTimeOf, uzbekRegions } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
 import { apiPageUrl, openExternalPage } from '../../services/firebase';
 import { timeAgo } from '../../services/format';
@@ -351,6 +352,8 @@ export const ModalContainer: React.FC = () => {
             <h2 className="text-[22px] font-extrabold text-ink tracking-tight leading-tight">
               {activeModal === 'goal-post-detail' && t('Maqsad tafsilotlari', 'Детали цели', 'Goal Details')}
               {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
+              {activeModal === 'invite' && t('Sizga taklif bor', 'Вас пригласили', 'You are invited')}
+              {activeModal === 'invite-friend' && t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend')}
               {activeModal === 'partner-profile' && t('Sherik profili', 'Профиль партнера', 'Partner Profile')}
               {activeModal === 'why-match' && t('Nega bu sherik mos?', 'Почему этот партнер подходит?', 'Why This Match?')}
               {activeModal === 'match-preferences' && t('Sherik tanlash mezonlari', 'Критерии подбора', 'Match Preferences')}
@@ -861,6 +864,8 @@ export const ModalContainer: React.FC = () => {
           )}
 
           {/* 2. PARTNER PROFILE MODAL */}
+          {activeModal === 'invite' && modalPayload && <InviteSheet person={modalPayload} />}
+          {activeModal === 'invite-friend' && <InviteFriendSheet />}
           {activeModal === 'partner-profile' && modalPayload && (
             <div className="pt-1 pb-1 space-y-5">
               <div className="flex items-center gap-4">
@@ -2523,7 +2528,7 @@ export const ModalContainer: React.FC = () => {
                   {(
                     [
                       { key: 'partnerActivity', label: t("Sherik so'rovlari va faolligi", 'Запросы и активность партнёра', 'Partner requests & activity') },
-                      { key: 'dailyReminder', label: t('Kunlik eslatmalar', 'Ежедневные напоминания', 'Daily reminders') },
+                      { key: 'dailyReminder', label: t('Kechki eslatma', 'Вечернее напоминание', 'Evening reminder') },
                       { key: 'teamUpdates', label: t('Jamoa xabarlari', 'Новости команды', 'Team updates') },
                       { key: 'chatMessages', label: t('Chat xabarlari', 'Сообщения чата', 'Chat messages') },
                     ] as const
@@ -2541,6 +2546,31 @@ export const ModalContainer: React.FC = () => {
                     </button>
                   ))}
                 </div>
+                {notificationSettings.dailyReminder && (
+                  <div className="mt-4">
+                    <span className="gm-label">
+                      {t('Check-in qilmagan bo‘lsangiz, eslatish vaqti', 'Когда напомнить, если не было чек-ина', 'When to remind you if you have not checked in')}
+                    </span>
+                    <div className="grid grid-cols-5 gap-2">
+                      {REMINDER_TIMES.map((time) => {
+                        const active = reminderTimeOf(notificationSettings) === time;
+                        return (
+                          <button
+                            key={time}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => updateNotificationSettings({ reminderTime: time })}
+                            className={`h-12 rounded-full text-[15px] font-bold border tabular ${
+                              active ? 'bg-accent-soft border-accent text-ink' : 'bg-surface border-line text-muted'
+                            }`}
+                          >
+                            {time}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

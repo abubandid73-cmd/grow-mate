@@ -98,6 +98,27 @@ async function expectDenied(name, fn) {
   await expectOk('goal group meta update', () =>
     setDoc(doc(x, 'chat_rooms', 'post_group__p1'), { roomId: 'post_group__p1', lastMessage: 'hi', lastAuthorId: X, updatedAt: now }, { merge: true }));
 
+  // Invite links.
+  const invite = { uid: A, createdAt: now };
+  await expectOk('own invite link', () => setDoc(doc(a, 'invites', 'ABCD2345'), invite));
+  await expectOk('someone with the code looks it up', () => getDoc(doc(x, 'invites', 'ABCD2345')));
+  await expectDenied('invite codes cannot be listed', () => getDocs(collection(x, 'invites')));
+  await expectDenied('cannot take over a code', () => setDoc(doc(x, 'invites', 'ABCD2345'), { uid: X, createdAt: now }));
+  await expectDenied('no invite in someone else\'s name', () => setDoc(doc(x, 'invites', 'ABCD2346'), invite));
+  await expectDenied('malformed code', () => setDoc(doc(a, 'invites', 'abc'), invite));
+
+  // Phones: what the app saves before 1.14 and since.
+  const phone = { token: 'tok', platform: 'android', updatedAt: now };
+  const reminder = { reminderOn: true, reminderTime: '20:00', tzOffset: 300, lang: 'uz' };
+  const saveA = (extra) => () => setDoc(doc(a, 'users', A, 'devices', 'tok'), { ...phone, ...extra });
+  await expectOk('phone saved by an old app version', saveA({}));
+  await expectOk('phone saved with a reminder', saveA(reminder));
+  await expectDenied('bad reminder time', saveA({ ...reminder, reminderTime: '25:00' }));
+  await expectDenied('bad reminder language', saveA({ ...reminder, lang: 'xx' }));
+  await expectDenied('unknown phone field', saveA({ ...reminder, admin: true }));
+  await expectDenied('cannot set a reminder on someone else\'s phone', () =>
+    setDoc(doc(b, 'users', A, 'devices', 'tok'), { ...phone, ...reminder }));
+
   await Promise.all(apps.map((f) => terminate(f)));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

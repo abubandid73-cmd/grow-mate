@@ -10,12 +10,13 @@ import {
   where,
   orderBy,
   limit,
+  limitToLast,
   serverTimestamp,
   Timestamp,
   Unsubscribe,
   arrayRemove,
 } from 'firebase/firestore';
-import { firebaseAuth, firestoreDb } from './firebase';
+import { TEST_USER, firebaseAuth, firestoreDb, syncGoalPostToFirestore } from './firebase';
 import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
 
 export function getGoalGroupThreadId(postId: string): string {
@@ -162,13 +163,24 @@ export async function upsertGoalPostLive(post: GoalPost): Promise<void> {
   );
 }
 
+/**
+ * Saves a post and says whether the server really has it. Without a connection Firestore waits
+ * forever instead of failing, so after a while the plain HTTP way is tried. Saving the same
+ * post (same id) again is safe.
+ */
+export async function saveGoalPost(post: GoalPost): Promise<boolean> {
+  const live = upsertGoalPostLive(post).then(() => true, () => false);
+  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8_000));
+  return (await Promise.race([live, timeout])) || syncGoalPostToFirestore(post);
+}
+
 /** The owner writes every field; anyone else only the fields the rules let them change. */
 function ownerOrSharedFields(
   clean: Record<string, any>,
   ownerId: string | undefined,
   sharedKeys: readonly string[]
 ): Record<string, any> {
-  const me = firebaseAuth.currentUser?.uid;
+  const me = firebaseAuth.currentUser?.uid || TEST_USER?.uid;
   if (me && ownerId === me) return clean;
   const out: Record<string, any> = { id: clean.id };
   for (const key of sharedKeys) {
@@ -311,6 +323,12 @@ export function subscribeToUserProfiles(
   return () => unsubs.forEach((u) => u());
 }
 
+/** One profile, once. */
+export async function fetchUserProfile(uid: string): Promise<LiveFirestoreUser | null> {
+  const snap = await getDoc(doc(firestoreDb, 'users', uid));
+  return snap.exists() ? userFromDoc(snap.data(), snap.id) : null;
+}
+
 /**
  * Upsert current user's live public profile to `users/{uid}`.
  */
@@ -429,7 +447,8 @@ export function subscribeToChatRoom(
   onError?: (err: Error) => void
 ): Unsubscribe {
   const msgsRef = collection(firestoreDb, 'chat_rooms', roomId, 'messages');
-  const q = query(msgsRef, orderBy('createdAt', 'asc'), limit(100));
+  // The newest 100, oldest first. Plain `limit` would keep the first 100 ever sent and hide the rest.
+  const q = query(msgsRef, orderBy('createdAt', 'asc'), limitToLast(100));
   return onSnapshot(
     q,
     (snap) => {

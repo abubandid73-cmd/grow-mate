@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { ChevronRight, Send, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useApp, MAX_PARTNERS } from '../context/AppContext';
 import { Person } from '../types';
 import { PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
@@ -173,6 +173,25 @@ export const MatchesScreen: React.FC = () => {
           </div>
         )}
       </div>
+
+      {!full && (
+        <button
+          type="button"
+          onClick={() => openModal('invite-friend')}
+          className="mt-4 w-full gm-card p-5 flex items-center gap-4 text-left active:scale-[0.98] transition-transform"
+        >
+          <span className="w-12 h-12 shrink-0 rounded-full bg-accent-soft text-accent flex items-center justify-center">
+            <Send size={21} />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[17px] font-extrabold">{t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend')}</span>
+            <span className="block mt-0.5 text-[15px] text-muted">
+              {t('Havola yuboring yoki kodni kiriting', 'Отправьте ссылку или введите код', 'Send a link or enter a code')}
+            </span>
+          </span>
+          <ChevronRight size={20} className="text-dim" />
+        </button>
+      )}
 
       <p className="mt-8 text-center text-[15px] leading-relaxed text-muted">
         {t(

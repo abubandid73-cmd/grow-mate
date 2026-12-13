@@ -4,6 +4,7 @@ import { registerTelegramAuthRoutes } from './telegramBot';
 import { registerAccountRoutes } from './account';
 import { registerLegalPages } from './legalPages';
 import { registerPushRoutes } from './push';
+import { startReminders } from './reminders';
 import { geminiConfigured, registerAiRoutes } from './aiPlan';
 import fs from 'fs';
 
@@ -44,6 +45,7 @@ registerAccountRoutes(app);
 registerLegalPages(app);
 registerPushRoutes(app);
 registerAiRoutes(app);
+startReminders();
 
 // HOST=127.0.0.1 on a VPS keeps the API behind the reverse proxy (Caddy); unset listens everywhere.
 const HOST = process.env.HOST;

@@ -25,11 +25,11 @@ export function dmRoomId(a: string, b: string): string {
   return `dm__${x}__${y}`;
 }
 
-interface PushContent {
+export interface PushContent {
   title: string;
   body: string;
   /** App screen to open when the notification is tapped. */
-  screen: 'matches' | 'chat' | 'home';
+  screen: 'matches' | 'chat' | 'home' | 'checkin';
   /** Chat to open on tap: the sender's uid for a 1:1 chat, or a group room id. */
   thread?: string;
 }
@@ -126,22 +126,33 @@ export async function resolveGroupMessage(
   };
 }
 
-/** Sends to every registered device of `uid`; forgets tokens FCM says are dead. */
+/** Sends to every registered device of `uid`. */
 export async function pushToUser(db: Firestore, uid: string, content: PushContent): Promise<number> {
   const devices = await db.collection(`users/${uid}/devices`).get();
   const tokens = devices.docs.map((d) => String(d.get('token') || d.id)).filter(Boolean);
+  return pushToTokens(db, uid, tokens, content);
+}
+
+/** Sends to these devices of `uid`; forgets tokens FCM says are dead. */
+export async function pushToTokens(
+  db: Firestore,
+  uid: string,
+  tokens: string[],
+  content: PushContent,
+  { ttlMs }: { ttlMs?: number } = {}
+): Promise<number> {
   if (!tokens.length) return 0;
   const result = await getMessaging(getAdminApp()!).sendEachForMulticast({
     tokens,
     notification: { title: content.title, body: content.body },
     data: content.thread ? { screen: content.screen, thread: content.thread } : { screen: content.screen },
-    android: { priority: 'high', notification: { channelId: 'default', sound: 'default' } },
+    android: { priority: 'high', ...(ttlMs ? { ttl: ttlMs } : {}), notification: { channelId: 'default', sound: 'default' } },
   });
   await Promise.all(
     result.responses.map((resp, i) => {
       const code = resp.error?.code || '';
       if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') {
-        return devices.docs[i].ref.delete();
+        return db.doc(`users/${uid}/devices/${tokens[i]}`).delete();
       }
       return null;
     })

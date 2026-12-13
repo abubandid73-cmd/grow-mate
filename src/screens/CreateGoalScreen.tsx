@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Target, Plus, ChevronDown, AlignLeft, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -37,6 +37,7 @@ export const CreateGoalScreen: React.FC = () => {
   const [description, setDescription] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const draftId = useRef('');
 
   useEffect(() => {
     if (editingGoalPost) {
@@ -88,21 +89,21 @@ export const CreateGoalScreen: React.FC = () => {
 
   const wordCount = title.trim() ? title.trim().split(/\s+/).length : 0;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
     if (!title.trim()) {
-      setErrorMsg('Iltimos, maqsad nomini kiriting.');
+      setErrorMsg(t('Iltimos, maqsad nomini kiriting.', 'Введите название цели.', 'Enter a goal title.'));
       return;
     }
     if (wordCount > 5) {
-      setErrorMsg("Maqsad nomi maksimum 5 ta so'zdan iborat bo'lishi kerak.");
+      setErrorMsg(t("Maqsad nomi 5 ta so'zdan oshmasin.", 'Название: не больше 5 слов.', 'The title can have up to 5 words.'));
       return;
     }
     const finalCategory =
       categoryId === 'other' ? customCategory.trim() : categoryId;
     if (!finalCategory) {
-      setErrorMsg("Iltimos, o'z kategoriyangiz nomini yozing.");
+      setErrorMsg(t("Iltimos, o'z kategoriyangiz nomini yozing.", 'Напишите название категории.', 'Enter your category.'));
       return;
     }
     const finalSubcategory =
@@ -112,11 +113,11 @@ export const CreateGoalScreen: React.FC = () => {
     const finalLocation =
       location === 'other' ? customLocation.trim() : location;
     if (!finalLocation) {
-      setErrorMsg('Iltimos, hudud nomini yozing.');
+      setErrorMsg(t('Iltimos, hudud nomini yozing.', 'Напишите регион.', 'Enter your region.'));
       return;
     }
     if (!description.trim()) {
-      setErrorMsg('Maqsadingiz haqida qisqacha tavsif yozing.');
+      setErrorMsg(t('Maqsadingiz haqida qisqacha tavsif yozing.', 'Коротко опишите вашу цель.', 'Write a short description of your goal.'));
       return;
     }
 
@@ -135,8 +136,9 @@ export const CreateGoalScreen: React.FC = () => {
     const durationDays =
       daysPreset === 'other' ? Math.max(1, Number(customDays) || 30) : daysPreset;
 
+    let saved: boolean;
     if (editingGoalPost) {
-      updateGoalPost(editingGoalPost.id, {
+      saved = await updateGoalPost(editingGoalPost.id, {
         title: title.trim(),
         categoryId: finalCategory,
         subcategoryId: finalSubcategory,
@@ -148,7 +150,8 @@ export const CreateGoalScreen: React.FC = () => {
         description: description.trim().slice(0, 320),
       });
     } else {
-      addGoalPost({
+      draftId.current = draftId.current || `gp-${Date.now()}`;
+      saved = await addGoalPost({
         title: title.trim(),
         categoryId: finalCategory,
         subcategoryId: finalSubcategory,
@@ -158,9 +161,18 @@ export const CreateGoalScreen: React.FC = () => {
         durationDays,
         peopleNeeded,
         description: description.trim().slice(0, 320),
-      });
+      }, draftId.current);
     }
     setIsSubmitting(false);
+    if (!saved) {
+      setErrorMsg(
+        t(
+          "E'lon saqlanmadi. Internetni tekshirib, qayta bosing.",
+          'Объявление не сохранено. Проверьте интернет и нажмите ещё раз.',
+          'The post was not saved. Check your connection and tap again.'
+        )
+      );
+    }
   };
 
   return (
@@ -184,15 +196,6 @@ export const CreateGoalScreen: React.FC = () => {
           >
             Yangi yaratish
           </button>
-        </div>
-      )}
-
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-3 rounded-2xl bg-coral-soft border border-coral text-[15px] font-semibold text-coral"
-        >
-          {errorMsg}
         </div>
       )}
 
@@ -569,6 +572,16 @@ export const CreateGoalScreen: React.FC = () => {
         </p>
       </div>
 
+      {/* Next to the button: at the top of this long form nobody would see it. */}
+      {errorMsg && (
+        <div
+          role="alert"
+          className="p-3 rounded-2xl bg-coral-soft border border-coral text-[15px] font-semibold text-coral"
+        >
+          {errorMsg}
+        </div>
+      )}
+
       {/* 7. Bottom Primary Blue Submit Button */}
       <motion.button
         whileTap={{ scale: 0.98 }}
@@ -578,7 +591,9 @@ export const CreateGoalScreen: React.FC = () => {
       >
         <Check size={19} className="stroke-[2.8]" />
         <span>
-          {editingGoalPost
+          {isSubmitting
+            ? t('Saqlanmoqda…', 'Сохраняем…', 'Saving…')
+            : editingGoalPost
             ? t("O'zgarishlarni saqlash", 'Сохранить изменения', 'Save Changes')
             : t("Saqlash va e'lon qilish", 'Сохранить и опубликовать', 'Save & Publish Goal')}
         </span>

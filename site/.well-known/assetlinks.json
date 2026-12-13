@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uz.growmate.app",
+      "sha256_cert_fingerprints": [
+        "E3:AC:3F:48:3B:DD:6A:58:D0:79:A5:CE:A3:5E:BC:22:4B:EE:16:03:15:A6:59:7D:B1:EA:C9:3E:28:ED:42:8E"
+      ]
+    }
+  }
+]

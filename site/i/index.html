@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grow Mate: sizni sheriklikka taklif qilishdi</title>
+<meta name="description" content="Maqsadga birga yetamiz: har kuni check-in, sherigingiz ko‘radi, va siz to‘xtab qolmaysiz.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a0f0d">
+<link rel="icon" href="/logo.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sizni Grow Mate’ga sheriklikka taklif qilishdi">
+<meta property="og:description" content="Maqsadga birga yetamiz: har kuni check-in, sherigingiz ko‘radi, va siz to‘xtab qolmaysiz.">
+<meta property="og:image" content="https://growmate.website/og.jpg">
+<style>
+@font-face{font-family:Manrope;font-display:swap;font-weight:200 800;src:url(/fonts/manrope-cyrillic-wght-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Manrope;font-display:swap;font-weight:200 800;src:url(/fonts/manrope-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2192}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:Manrope,-apple-system,system-ui,sans-serif;background:radial-gradient(600px 420px at 50% 0,rgba(16,185,129,.22),transparent 70%),#0a0f0d;color:#fff;min-height:100vh;line-height:1.5;font-size:17px;-webkit-font-smoothing:antialiased}
+main{max-width:460px;margin:0 auto;padding:20px 20px 48px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:18px}
+.brand img{border-radius:10px}
+.langs{display:flex;gap:2px;background:rgba(255,255,255,.08);border-radius:999px;padding:3px}
+.langs button{font:inherit;font-size:13px;font-weight:700;color:rgba(255,255,255,.62);background:none;border:0;border-radius:999px;min-width:40px;min-height:34px;cursor:pointer}
+.langs button[aria-pressed=true]{background:#fff;color:#0a0f0d}
+h1{font-size:36px;line-height:1.1;letter-spacing:-.03em;font-weight:800;margin:44px 0 12px;text-wrap:balance}
+.lead,li p,.note{color:rgba(255,255,255,.66)}
+ol{list-style:none;display:grid;gap:14px;margin-top:30px}
+li{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:24px;padding:20px}
+h2{font-size:19px;font-weight:800;margin-bottom:4px}
+li p{font-size:15px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:56px;margin-top:16px;border-radius:999px;font-weight:800;text-decoration:none;background:#10b981;color:#04281b}
+.btn.alt{background:#fff;color:#0a0f0d}
+.code{font-size:28px;font-weight:800;letter-spacing:.12em;margin-top:12px;user-select:all;-webkit-user-select:all}
+.note{font-size:14px;margin-top:22px;text-align:center}
+:focus-visible{outline:3px solid #10b981;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="brand" href="/"><img src="/logo.png" alt="" width="36" height="36">Grow Mate</a>
+    <div class="langs"><button data-lang="uz">UZ</button><button data-lang="ru">RU</button><button data-lang="en">EN</button></div>
+  </div>
+  <h1 data-i="h1">Sizni sheriklikka taklif qilishdi</h1>
+  <p class="lead" data-i="lead">Maqsadga birga yetasiz: har kuni nima qilganingizni belgilaysiz, sherigingiz ko‘radi va qo‘llaydi.</p>
+  <ol>
+    <li>
+      <h2 data-i="s1">1. Ilovani o‘rnating</h2>
+      <p data-i="s1p">Android uchun bepul, 4 MB. Telefon so‘rasa, o‘rnatishga ruxsat bering. Ilova sizda bo‘lsa, 2-qadamga o‘ting.</p>
+      <a class="btn" href="/GrowMate.apk" data-i="get">Yuklab olish</a>
+    </li>
+    <li id="open">
+      <h2 data-i="s2">2. Shu yerga qaytib, taklifni oching</h2>
+      <p data-i="s2p">Ochilmasa, ilovada Profil → «Do‘stni taklif qilish» bo‘limiga shu kodni kiriting:</p>
+      <p class="code" id="code"></p>
+      <a class="btn alt" id="go" data-i="go">Taklifni ilovada ochish</a>
+    </li>
+  </ol>
+  <p class="note" id="bad" data-i="bad" hidden>Havolada taklif kodi yo‘q. Do‘stingizdan havolani qayta so‘rang.</p>
+  <p class="note" data-i="ios">iPhone versiyasi hozircha yo‘q.</p>
+</main>
+<script>
+(function () {
+  var T = {
+    ru: {
+      h1: 'Вас приглашают стать партнёром', lead: 'К цели вместе: каждый день вы отмечаете, что сделали, а партнёр видит и поддерживает.',
+      s1: '1. Установите приложение', s1p: 'Бесплатно для Android, 4 МБ. Если телефон спросит, разрешите установку. Если приложение уже есть, переходите к шагу 2.', get: 'Скачать',
+      s2: '2. Вернитесь сюда и откройте приглашение', s2p: 'Если не открывается, введите этот код в приложении: Профиль → «Пригласить друга»:', go: 'Открыть в приложении',
+      bad: 'В ссылке нет кода приглашения. Попросите друга прислать её ещё раз.', ios: 'Версии для iPhone пока нет.'
+    },
+    en: {
+      h1: 'You are invited to be a partner', lead: 'Reach your goals together: check in every day, and your partner sees it and keeps you going.',
+      s1: '1. Install the app', s1p: 'Free for Android, 4 MB. Allow the install if your phone asks. Already have the app? Go to step 2.', get: 'Download',
+      s2: '2. Come back here and open the invite', s2p: 'If it does not open, enter this code in the app: Profile → “Invite a friend”:', go: 'Open in the app',
+      bad: 'This link has no invite code. Ask your friend to send it again.', ios: 'No iPhone version yet.'
+    },
+    uz: {}
+  };
+  var nodes = document.querySelectorAll('[data-i]');
+  nodes.forEach(function (n) { T.uz[n.getAttribute('data-i')] = n.textContent; });
+  function apply(lang) {
+    nodes.forEach(function (n) { n.textContent = T[lang][n.getAttribute('data-i')]; });
+    document.documentElement.lang = lang;
+    document.querySelectorAll('.langs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang)); });
+  }
+  var q = new URLSearchParams(location.search);
+  var lang = '';
+  try { lang = localStorage.getItem('gm-lang') || ''; } catch (e) {}
+  if (!T[lang]) { var nav = (navigator.language || '').slice(0, 2).toLowerCase(); lang = nav === 'ru' || nav === 'en' ? nav : 'uz'; }
+  apply(lang);
+  document.querySelectorAll('.langs button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var l = b.getAttribute('data-lang');
+      try { localStorage.setItem('gm-lang', l); } catch (e) {}
+      apply(l);
+    });
+  });
+  // Same rule as src/services/inviteCode.ts.
+  var code = (q.get('c') || '').toUpperCase();
+  var ok = /^[A-HJKMNP-Z2-9]{8}$/.test(code);
+  document.getElementById('open').hidden = !ok;
+  document.getElementById('bad').hidden = ok;
+  if (ok) {
+    document.getElementById('code').textContent = code;
+    document.getElementById('go').href = 'growmate://invite/' + code;
+  }
+})();
+</script>
+</body>
+</html>

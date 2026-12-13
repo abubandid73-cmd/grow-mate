@@ -163,10 +163,12 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
   const roomId = groupId || (dmPerson ? getDirectThreadId(myUid, dmPerson.id) : '');
   const messages: ThreadMessage[] = threadMessages[threadId] || (roomId ? threadMessages[roomId] : undefined) || [];
 
+  // By id, not by count: a long chat always holds the newest 100, so its length stops changing.
+  const lastMessageId = messages[messages.length - 1]?.id;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' });
     if (roomId) markRoomRead(roomId);
-  }, [messages.length, roomId]);
+  }, [lastMessageId, roomId]);
 
   const send = () => {
     if (!input.trim()) return;

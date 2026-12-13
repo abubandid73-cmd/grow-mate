@@ -4,7 +4,7 @@ import { Express, Request, Response } from 'express';
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
-const UPDATED = '2026-12-11';
+const UPDATED = '2026-12-13';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -60,6 +60,7 @@ function privacyHtml(): string {
   <li><b>Faollik:</b> kunlik check-in’lar, streak, ball, ishonch darajasi.</li>
   <li><b>Isbotlar:</b> check-in uchun yuborgan foto, skrinshot yoki ovozli yozuvingiz. Mikrofon faqat siz ovoz yozishni boshlaganingizda ishlatiladi.</li>
   <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va sheriklik so‘rovlari.</li>
+  <li><b>Bildirishnomalar:</b> telefoningizning bildirishnoma identifikatori, eslatma vaqti, til, vaqt mintaqasi va ilova oxirgi ochilgan vaqt.</li>
   <li><b>Shikoyatlar:</b> boshqa foydalanuvchi ustidan yuborgan shikoyatingiz.</li>
 </ul>
 <p>Reklama identifikatori, joylashuv (GPS) yoki kontaktlaringizni yig‘maymiz.</p>
@@ -69,6 +70,7 @@ function privacyHtml(): string {
   <li>Hisobingizni yuritish va sizga mos sherik topish.</li>
   <li>Check-in’larni sherigingiz bilan bo‘lishish va tasdiqlash.</li>
   <li>Chat va jamiyat funksiyalarini ishlatish.</li>
+  <li>Bildirishnoma va kechki eslatma yuborish.</li>
   <li>Spam va suiiste’molning oldini olish, shikoyatlarni ko‘rib chiqish.</li>
 </ul>
 <p>Ma’lumotlaringizni sotmaymiz va reklama uchun uchinchi tomonga bermaymiz.</p>
@@ -107,12 +109,13 @@ function privacyHtml(): string {
   <li><b>Activity:</b> daily check-ins, streaks, points and trust level.</li>
   <li><b>Proofs:</b> photos, screenshots or voice recordings you attach to a check-in. The microphone is used only while you record.</li>
   <li><b>Communication:</b> chat messages, goal posts, comments, teams and partner requests.</li>
+  <li><b>Notifications:</b> your phone's notification ID, reminder time, language, time zone and when the app was last opened.</li>
   <li><b>Reports:</b> reports you file about other users.</li>
 </ul>
 <p>We do not collect advertising IDs, GPS location or your contacts.</p>
 
 <h2>How we use it</h2>
-<p>To run your account, match you with partners, share and verify check-ins with your partner, provide chat and community features, and prevent spam and abuse. We do not sell your data or share it with third parties for advertising.</p>
+<p>To run your account, match you with partners, share and verify check-ins with your partner, provide chat and community features, send notifications and evening reminders, and prevent spam and abuse. We do not sell your data or share it with third parties for advertising.</p>
 
 <h2>Who can see it</h2>
 <ul>

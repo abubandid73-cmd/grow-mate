@@ -888,10 +888,11 @@ function withOwnerFields(parsed: any, fields: any, keys: string[]): any {
   return out;
 }
 
-export async function syncGoalPostToFirestore(post: any): Promise<void> {
-  if (!post?.id) return;
+/** Plain HTTP save, for when the live connection fails. True when the server has the post. */
+export async function syncGoalPostToFirestore(post: any): Promise<boolean> {
+  if (!post?.id) return false;
   try {
-    await firestoreFetch(
+    const res = await firestoreFetch(
       `${FIRESTORE_BASE_URL}/goal_posts/${encodeURIComponent(post.id)}?key=${firebaseConfig.apiKey}`,
       {
         method: 'PATCH',
@@ -905,9 +906,13 @@ export async function syncGoalPostToFirestore(post: any): Promise<void> {
             updatedAt: { timestampValue: new Date().toISOString() },
           },
         }),
+        signal: AbortSignal.timeout(10_000),
       }
     );
-  } catch {}
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function deleteGoalPostFromFirestore(postId: string): Promise<void> {
