@@ -40,6 +40,21 @@ The APK is not in git. After a new release, upload it and update the version lin
 rsync -a GrowMate-X.Y.apk admin@startup.vps.webdock.cloud:/var/www/growmate/GrowMate.apk
 ```
 
+## Invite links
+
+`growmate.website/i/?c=CODE` is `site/i/index.html`. `site/.well-known/assetlinks.json` lets Android open such links
+straight in the app; it lists the signing key of our APK. On Google Play, also add the key shown under
+Play Console, App signing, or links stop opening the Play version directly. `invites` needs `firestore.rules` deployed
+before app 1.15.
+
+## Evening reminder
+
+`server/reminders.ts` runs inside the API and checks every minute who has not checked in. It is on only with
+`REMINDERS_ENABLED=1` in `/srv/growmate/.env` (keep it off everywhere else). The log says `[reminders] on` at start.
+
+Release order for app 1.14: `firestore.rules` first, then the server, then the APK. With the old rules the new app
+cannot save its phone token, and that phone would get no notifications at all.
+
 ## Telegram bot
 
 The bot uses long polling: run it on one server only. Two servers with the same `TELEGRAM_BOT_TOKEN` fight over updates (HTTP 409).

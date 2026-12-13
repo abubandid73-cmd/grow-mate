@@ -97,10 +97,15 @@ service cloud.firestore {
       match /devices/{token} {
         allow read, delete: if isSelf(userId);
         allow create, update: if isSelf(userId)
-          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt', 'reminderOn', 'reminderTime', 'tzOffset', 'lang'])
           && request.resource.data.token == token
           && request.resource.data.platform in ['android', 'ios', 'web']
-          && request.resource.data.updatedAt is string;
+          && request.resource.data.updatedAt is string
+          // Evening reminder choice of this phone (server/reminders.ts); absent before app 1.14.
+          && request.resource.data.get('reminderOn', false) is bool
+          && request.resource.data.get('reminderTime', '20:00').matches('([01][0-9]|2[0-3]):[0-5][0-9]')
+          && request.resource.data.get('tzOffset', 0) is int
+          && request.resource.data.get('lang', 'uz') in ['uz', 'ru', 'en'];
       }
 
       // Check-in proof (photo / screenshot / voice) as a data URL, one per day.
@@ -212,6 +217,18 @@ service cloud.firestore {
           || request.resource.data.status == 'ended'
         );
       allow delete: if false;
+    }
+
+    // Invite links (src/services/invite.ts): whose link a code is. Looking up a known code is
+    // allowed, listing codes is not. A link only leads to a normal partner request.
+    match /invites/{code} {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn()
+        && code.matches('[A-HJKMNP-Z2-9]{8}')
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt is string;
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
     }
 
     // User reports (Google Play UGC policy). Write-only for users; reviewed in the Firebase

@@ -13,7 +13,35 @@ let currentToken = '';
 let currentUid = '';
 let listenersAdded = false;
 
-export type PushScreen = 'matches' | 'chat' | 'home';
+/** Evening check-in reminder on this phone; the server sends it (server/reminders.ts). */
+export interface ReminderPrefs {
+  on: boolean;
+  /** Local time, "HH:MM". */
+  time: string;
+  lang: 'uz' | 'ru' | 'en';
+}
+let reminder: ReminderPrefs = { on: false, time: '20:00', lang: 'uz' };
+
+async function saveDevice(): Promise<void> {
+  if (!currentUid || !currentToken) return;
+  await setDoc(doc(firestoreDb, 'users', currentUid, 'devices', currentToken), {
+    token: currentToken,
+    platform: Capacitor.getPlatform() === 'ios' ? 'ios' : 'android',
+    updatedAt: new Date().toISOString(),
+    reminderOn: reminder.on,
+    reminderTime: reminder.time,
+    tzOffset: -new Date().getTimezoneOffset(),
+    lang: reminder.lang,
+  }).catch((err) => console.warn('[push] could not save token', err));
+}
+
+/** Remembers the reminder choice; saved now, or with the token once the phone is registered. */
+export function setReminderPrefs(prefs: ReminderPrefs): void {
+  reminder = prefs;
+  void saveDevice();
+}
+
+export type PushScreen = 'matches' | 'chat' | 'home' | 'checkin';
 
 /** `thread` is the chat to open: the sender's uid (1:1) or a group room id. */
 export async function enablePush(uid: string, onOpen: (screen: PushScreen, thread?: string) => void): Promise<void> {
@@ -24,12 +52,7 @@ export async function enablePush(uid: string, onOpen: (screen: PushScreen, threa
     listenersAdded = true;
     await PushNotifications.addListener('registration', async ({ value }) => {
       currentToken = value;
-      if (!currentUid) return;
-      await setDoc(doc(firestoreDb, 'users', currentUid, 'devices', value), {
-        token: value,
-        platform: Capacitor.getPlatform() === 'ios' ? 'ios' : 'android',
-        updatedAt: new Date().toISOString(),
-      }).catch((err) => console.warn('[push] could not save token', err));
+      await saveDevice();
     });
     await PushNotifications.addListener('registrationError', (err) => {
       console.warn('[push] registration failed', err);
@@ -37,7 +60,7 @@ export async function enablePush(uid: string, onOpen: (screen: PushScreen, threa
     await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
       const screen = notification.data?.screen;
       const thread = typeof notification.data?.thread === 'string' ? notification.data.thread : undefined;
-      if (screen === 'matches' || screen === 'chat' || screen === 'home') onOpen(screen, thread);
+      if (screen === 'matches' || screen === 'chat' || screen === 'home' || screen === 'checkin') onOpen(screen, thread);
     });
   }
 

@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
-import { disablePush, enablePush, notifyGroup, notifyPartner } from '../services/push';
+import { SITE_URL } from '../services/inviteCode';
+import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/invite';
+import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
 import {
   ScreenType,
   WallpaperType,
@@ -41,6 +43,7 @@ import {
   initialUser,
   initialMatchPreferences,
   initialNotificationSettings,
+  reminderTimeOf,
   initialSharingPermissions,
   initialSubscription,
   initialTasks,
@@ -87,11 +90,13 @@ import {
   getConnectionRequestId,
   subscribeToGoalPosts,
   upsertGoalPostLive,
+  saveGoalPost,
   removeGoalPostLive,
   subscribeToTeams,
   upsertTeamLive,
   subscribeToUsers,
   subscribeToUserProfiles,
+  fetchUserProfile,
   subscribeToRoomMetas,
   subscribeToPartnerGroups,
   createPartnerGroupLive,
@@ -160,7 +165,10 @@ interface AppContextType {
   activePartner: Person;
   setActivePartnerId: (id: string) => void;
   connectionStates: Record<string, 'none' | 'pending' | 'connected'>;
-  sendConnectionRequest: (personId: string) => void;
+  /** `known` is for someone who is not in `people` yet (an invite link). */
+  sendConnectionRequest: (personId: string, known?: Person) => void;
+  /** Opens the invitation behind a code, now or after sign-in and the goal quiz. */
+  openInvite: (code: string) => void;
   acceptConnectionRequest: (personId: string) => void;
   rejectConnectionRequest: (personId: string) => void;
   cancelConnectionRequest: (personId: string) => void;
@@ -186,8 +194,10 @@ interface AppContextType {
   goalPosts: GoalPost[];
   editingGoalPost: GoalPost | null;
   setEditingGoalPost: (post: GoalPost | null) => void;
-  addGoalPost: (post: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>) => void;
-  updateGoalPost: (id: string, updates: Partial<GoalPost>) => void;
+  /** Both resolve to false when the server did not take the post; the form then stays open.
+   *  Pass the same `id` when trying again, so a slow first try cannot make a second post. */
+  addGoalPost: (post: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>, id?: string) => Promise<boolean>;
+  updateGoalPost: (id: string, updates: Partial<GoalPost>) => Promise<boolean>;
   deleteGoalPost: (id: string) => void;
   toggleJoinGoalPost: (postId: string) => void;
   requestJoinGoalPost: (postId: string) => void;
@@ -1266,6 +1276,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const checkInWindowStart = addDays(today, -400);
 
+  // Before enablePush, so the first save of the phone already has the reminder choice.
+  const reminderOn = notificationSettings.dailyReminder !== false;
+  const reminderTime = reminderTimeOf(notificationSettings);
+  useEffect(() => {
+    setReminderPrefs({ on: reminderOn, time: reminderTime, lang: language });
+  }, [reminderOn, reminderTime, language]);
+
   // Push notifications: ask permission and register this phone once signed in.
   useEffect(() => {
     if (!isAuthenticated || !myUidForGrowth) return;
@@ -1407,6 +1424,40 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast(t('Isbot tasdiqlandi', 'Подтверждено', 'Proof verified'));
   };
 
+  // --- INVITE LINKS ---
+  const [inviteCode, setInviteCode] = useState<string>(() => pendingInvite.get());
+  const openInvite = (code: string) => {
+    pendingInvite.set(code);
+    setInviteCode(code);
+  };
+  useEffect(() => listenForInviteLinks(openInvite), []);
+  useEffect(() => {
+    if (!inviteCode || !isAuthenticated || needsGoalSetup || isOffline) return;
+    let stale = false;
+    (async () => {
+      const ownerUid = await inviteOwner(inviteCode);
+      const owner = ownerUid ? await fetchUserProfile(ownerUid) : null;
+      if (stale) return;
+      pendingInvite.clear();
+      setInviteCode('');
+      if (!owner || blockedUserIds.includes(owner.id)) {
+        showToast(t('Bu taklif topilmadi', 'Приглашение не найдено', 'This invite was not found'));
+      } else if (owner.id === (user.uid || user.id)) {
+        showToast(t('Bu sizning havolangiz. Uni do‘stingizga yuboring', 'Это ваша ссылка. Отправьте её другу', 'This is your own link. Send it to a friend'));
+      } else {
+        openModal('invite', personFromLiveUser(owner, 0));
+      }
+    })().catch(() => {
+      if (stale) return;
+      // Kept on the phone: tried again the next time the app starts.
+      setInviteCode('');
+      showToast(t('Taklif ochilmadi. Internetni tekshiring', 'Не удалось открыть приглашение. Проверьте интернет', 'Could not open the invite. Check your connection'));
+    });
+    return () => {
+      stale = true;
+    };
+  }, [inviteCode, isAuthenticated, needsGoalSetup, isOffline, user.uid, user.id]);
+
   const partnerLimitToast = () =>
     showToast(
       t(
@@ -1416,7 +1467,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       )
     );
 
-  const sendConnectionRequest = (personId: string) => {
+  const sendConnectionRequest = (personId: string, known?: Person) => {
     if (connectionStates[personId] === 'pending' || connectionStates[personId] === 'connected') {
       showToast("So'rov allaqachon yuborilgan");
       return;
@@ -1425,7 +1476,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       partnerLimitToast();
       return;
     }
-    const person = people.find((p) => p.id === personId);
+    const person = people.find((p) => p.id === personId) || known;
     const myUid = user.uid || user.id;
     setConnectionStates((prev) => ({ ...prev, [personId]: 'pending' }));
     if (myUid && personId) {
@@ -2011,8 +2062,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const hasUserPendingGoalRequest = (post: GoalPost) =>
     (post.pendingRequests || []).some((r) => matchesCurrentUser(r.userId));
 
-  const addGoalPost = (postData: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>) => {
-    const newPostId = `gp-${Date.now()}`;
+  const addGoalPost = async (
+    postData: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>,
+    newPostId = `gp-${Date.now()}`
+  ): Promise<boolean> => {
     const nowIso = new Date().toISOString();
     const roomId = getGoalGroupThreadId(newPostId);
     const ownerMember: GoalPostMember = {
@@ -2040,8 +2093,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       comments: [],
       createdAt: nowIso,
     };
-    setGoalPosts((prev) => [newPost, ...prev]);
-    upsertGoalPostLive(newPost).catch(() => syncGoalPostToFirestore(newPost));
+    if (!(await saveGoalPost(newPost))) return false;
+    // The live feed may have brought it already.
+    setGoalPosts((prev) => (prev.some((p) => p.id === newPost.id) ? prev : [newPost, ...prev]));
 
     // Seed an initial Telegram-style group chat system message
     const sysMsg: ThreadMessage = {
@@ -2088,22 +2142,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       )
     );
     setCurrentScreen('discover');
+    return true;
   };
 
-  const updateGoalPost = (id: string, updates: Partial<GoalPost>) => {
-    setGoalPosts((prev) =>
-      prev.map((gp) => {
-        if (gp.id !== id) return gp;
-        const updated = { ...gp, ...updates };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
-        return updated;
-      })
-    );
+  const updateGoalPost = async (id: string, updates: Partial<GoalPost>): Promise<boolean> => {
+    const current = goalPosts.find((gp) => gp.id === id);
+    if (!current || !(await saveGoalPost({ ...current, ...updates }))) return false;
+    setGoalPosts((prev) => prev.map((gp) => (gp.id === id ? { ...gp, ...updates } : gp)));
     setEditingGoalPost(null);
     showToast(
       t("Maqsad e'loni yangilandi! ✅", 'Объявление обновлено! ✅', 'Goal post updated! ✅')
     );
     setCurrentScreen('discover');
+    return true;
   };
 
   const deleteGoalPost = (id: string) => {
@@ -2387,7 +2438,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const shareGoalPost = (postId: string) => {
     const post = goalPosts.find((p) => p.id === postId);
     if (!post) return;
-    const shareUrl = `${window.location.origin}/?goal=${post.id}`;
+    // Inside the app window.location is https://localhost, which opens nowhere else.
+    const shareUrl = SITE_URL;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(`${post.title} — ${shareUrl}`).catch(() => {});
     }
@@ -3623,7 +3675,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const updateNotificationSettings = (updates: Partial<NotificationSettings>) => {
     setNotificationSettings((prev) => ({ ...prev, ...updates }));
-    showToast('Bildirishnoma sozlamalari saqlandi!');
+    showToast(t('Bildirishnoma sozlamalari saqlandi!', 'Настройки уведомлений сохранены!', 'Notification settings saved!'));
   };
 
   // --- SUBSCRIPTION & PAYMENTS ---
@@ -3719,6 +3771,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setActivePartnerId,
         connectionStates,
         sendConnectionRequest,
+        openInvite,
         acceptConnectionRequest,
         rejectConnectionRequest,
         cancelConnectionRequest,

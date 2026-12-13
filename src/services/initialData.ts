@@ -65,8 +65,14 @@ export const initialNotificationSettings: NotificationSettings = {
   partnerActivity: true,
   teamUpdates: true,
   chatMessages: true,
-  reminderTime: '08:00',
+  reminderTime: '20:00',
 };
+
+export const REMINDER_TIMES = ['18:00', '19:00', '20:00', '21:00', '22:00'];
+
+/** Phones set up before 1.14 hold an unused '08:00'; those get the evening default. */
+export const reminderTimeOf = (s: NotificationSettings): string =>
+  REMINDER_TIMES.includes(s.reminderTime) ? s.reminderTime : initialNotificationSettings.reminderTime;
 
 export const initialSharingPermissions: SharingPermissions = {
   shareDailyTasks: true,
