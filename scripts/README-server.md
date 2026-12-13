@@ -37,7 +37,9 @@ The APK is not in git. A release bumps `versionCode`/`versionName` in `android/a
 (with a line on what is new) and the version line in `site/index.html` in three languages; `npx vitest run src server`
 fails when they differ. Upload the APK first and the site after it: once `version.json` is live, every app from 1.17 on
 offers the update. Raise `minBuild` only when older apps would really break: their notice cannot be put off.
-A Google Play build must be made with `VITE_STORE=play`, which turns the notice off.
+From 1.18 the app downloads and opens the update itself (`AppUpdaterPlugin.java`). A Google Play build must have none of
+this: `VITE_STORE=play npm run build && npx cap sync android`, then `./gradlew bundleRelease -Pstore=play`. Check that the
+result does not ask for `REQUEST_INSTALL_PACKAGES`.
 
 ```bash
 rsync -a GrowMate-X.Y.apk admin@startup.vps.webdock.cloud:/var/www/growmate/GrowMate.apk

@@ -1,10 +1,10 @@
 {
-  "build": 19,
-  "version": "1.17",
+  "build": 20,
+  "version": "1.18",
   "minBuild": 0,
   "notes": {
-    "uz": "Yangi versiya chiqqanda ilova endi o‘zi xabar beradi.",
-    "ru": "Теперь приложение само сообщает о новой версии.",
-    "en": "The app now tells you when a new version is out."
+    "uz": "Endi ilova o‘zi yangilanadi: fayl qidirish shart emas.",
+    "ru": "Приложение обновляется само: файл искать не нужно.",
+    "en": "The app now updates itself: no file to look for."
   }
 }

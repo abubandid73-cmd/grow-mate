@@ -1,5 +1,5 @@
 import { App as CapApp } from '@capacitor/app';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import { SITE_URL } from './inviteCode';
 import { AppUpdate, parseUpdate } from './appUpdateInfo';
 
@@ -11,7 +11,7 @@ import { AppUpdate, parseUpdate } from './appUpdateInfo';
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const SNOOZE_MS = 24 * 60 * 60 * 1000;
 const SNOOZE_KEY = 'growmate_update_snooze';
-export const APK_URL = `${SITE_URL}/GrowMate.apk`;
+const APK_URL = `${SITE_URL}/GrowMate.apk`;
 
 const env = (import.meta as any).env || {};
 
@@ -26,6 +26,38 @@ async function findUpdate(): Promise<AppUpdate | null> {
   // Dev server only, for scripts/e2e: ?testBuild=<installed build>&testUpdate=<version.json text>
   const q = new URLSearchParams(window.location.search);
   return env.DEV && q.get('testUpdate') ? parseUpdate(q.get('testUpdate'), Number(q.get('testBuild'))) : null;
+}
+
+/** Android side: android/app/src/main/java/uz/growmate/app/AppUpdaterPlugin.java */
+interface AppUpdaterPlugin {
+  update(o: { build: number }): Promise<{ status: 'opened' | 'ready' | 'denied' | 'unavailable' }>;
+  addListener(event: 'progress', fn: (e: { percent: number }) => void): Promise<PluginListenerHandle>;
+}
+const AppUpdater = registerPlugin<AppUpdaterPlugin>('AppUpdater');
+
+export type InstallResult = 'opened' | 'ready' | 'denied' | 'failed' | 'browser';
+
+/** Downloads the update inside the app and opens the install screen; else through the browser. */
+export async function installUpdate(u: AppUpdate, onProgress: (percent: number) => void): Promise<InstallResult> {
+  if (!Capacitor.isNativePlatform()) {
+    openInBrowser();
+    return 'browser';
+  }
+  const sub = await AppUpdater.addListener('progress', (e) => onProgress(e.percent));
+  try {
+    const { status } = await AppUpdater.update({ build: u.build });
+    if (status !== 'unavailable') return status;
+    openInBrowser();
+    return 'browser';
+  } catch {
+    return 'failed';
+  } finally {
+    void sub.remove();
+  }
+}
+
+export function openInBrowser(): void {
+  window.open(APK_URL, '_blank');
 }
 
 /** "Later" hides this version for a day; a newer or a required one still shows. */
