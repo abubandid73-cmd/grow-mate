@@ -262,7 +262,7 @@ export const DiscoverScreen: React.FC = () => {
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-[13px] shrink-0 overflow-hidden">
-                    {req.userAvatar ? (
+                    {req.userAvatar && !req.userAvatar.includes('unsplash') ? (
                       <img
                         src={req.userAvatar}
                         alt={req.userName}
@@ -520,7 +520,7 @@ export const DiscoverScreen: React.FC = () => {
                     <div
                       className={`w-11 h-11 rounded-full flex items-center justify-center font-extrabold text-[15px] shrink-0 overflow-hidden ${badgeColor}`}
                     >
-                      {author.avatar ? (
+                      {author.avatar && !author.avatar.includes('unsplash') ? (
                         <img src={author.avatar} alt="" className="w-full h-full object-cover" />
                       ) : (
                         <span>{initialLetter}</span>
