@@ -1,10 +1,10 @@
 {
-  "build": 22,
-  "version": "1.20",
+  "build": 23,
+  "version": "1.21",
   "minBuild": 0,
   "notes": {
-    "uz": "E’lonlar butunlay yangi ko‘rinishda.",
-    "ru": "Объявления в совершенно новом дизайне.",
-    "en": "Goal posts have a completely new look."
+    "uz": "E’lonlarning avvalgi ko‘rinishi qaytdi, e’lon oynasi esa qulayroq bo‘ldi.",
+    "ru": "Вернули прежний вид объявлений, а окно объявления стало удобнее.",
+    "en": "Goal posts have their earlier look back, and the post window is easier to use."
   }
 }
