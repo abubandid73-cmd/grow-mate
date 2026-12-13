@@ -23,7 +23,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { GoalPostActionsSheet, GoalPostDetailSheet } from './GoalPostSheets';
+import { GoalPostDetailSheet } from './GoalPostSheets';
 import { InviteFriendSheet, InviteSheet } from './InviteSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf, uzbekRegions } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
@@ -285,7 +285,7 @@ export const ModalContainer: React.FC = () => {
 
   // Live lookup for goal post / goal / project so updates reflect immediately inside open modal
   const liveGoalPost =
-    (activeModal === 'goal-post-detail' || activeModal === 'goal-post-actions') && modalPayload
+    activeModal === 'goal-post-detail' && modalPayload
       ? goalPosts.find((p) => p.id === modalPayload.id) || modalPayload
       : null;
 
@@ -299,6 +299,9 @@ export const ModalContainer: React.FC = () => {
       ? projects.find((p) => p.id === modalPayload.id) || modalPayload
       : null;
 
+  // The goal post window fills the sheet and has its own header.
+  const ownFrame = activeModal === 'goal-post-detail';
+
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-md">
@@ -309,16 +312,22 @@ export const ModalContainer: React.FC = () => {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: '100%', opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-          className="relative w-full max-w-md bg-surface border-t sm:border border-line rounded-t-[32px] sm:rounded-[32px] px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar"
+          className={
+            ownFrame
+              ? 'relative w-full max-w-[480px] h-[95%] bg-surface rounded-t-[32px] shadow-2xl overflow-y-auto no-scrollbar'
+              : 'relative w-full max-w-md bg-surface border-t sm:border border-line rounded-t-[32px] sm:rounded-[32px] px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar'
+          }
         >
+          {activeModal === 'goal-post-detail' && liveGoalPost && <GoalPostDetailSheet key={liveGoalPost.id} post={liveGoalPost} />}
+
+          {!ownFrame && (
+            <>
           {/* Grabber */}
           <div className="w-11 h-1.5 bg-surface-3 rounded-full mx-auto mb-4 shrink-0" />
 
           {/* Header */}
           <div className="flex items-center justify-between gap-3 pb-2">
             <h2 className="text-[22px] font-extrabold text-ink tracking-tight leading-tight">
-              {activeModal === 'goal-post-detail' && t('E’lon', 'Объявление', 'Goal post')}
-              {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
               {activeModal === 'invite' && t('Sizga taklif bor', 'Вас пригласили', 'You are invited')}
               {activeModal === 'invite-friend' && t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend')}
               {activeModal === 'partner-profile' && t('Sherik profili', 'Профиль партнера', 'Partner Profile')}
@@ -361,10 +370,8 @@ export const ModalContainer: React.FC = () => {
               <X size={20} />
             </button>
           </div>
-
-          {/* 1. GOAL POST */}
-          {activeModal === 'goal-post-detail' && liveGoalPost && <GoalPostDetailSheet key={liveGoalPost.id} post={liveGoalPost} />}
-          {activeModal === 'goal-post-actions' && liveGoalPost && <GoalPostActionsSheet post={liveGoalPost} />}
+            </>
+          )}
 
           {/* 2. PARTNER PROFILE MODAL */}
           {activeModal === 'invite' && modalPayload && <InviteSheet person={modalPayload} />}

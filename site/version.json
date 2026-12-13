@@ -1,10 +1,10 @@
 {
-  "build": 21,
-  "version": "1.19",
+  "build": 22,
+  "version": "1.20",
   "minBuild": 0,
   "notes": {
-    "uz": "E’lon oynasi yangilandi: qulayroq va tushunarliroq.",
-    "ru": "Обновили окно объявления: стало удобнее и понятнее.",
-    "en": "A redesigned goal post window: clearer and easier to use."
+    "uz": "E’lonlar butunlay yangi ko‘rinishda.",
+    "ru": "Объявления в совершенно новом дизайне.",
+    "en": "Goal posts have a completely new look."
   }
 }
