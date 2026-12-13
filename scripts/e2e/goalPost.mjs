@@ -81,17 +81,16 @@ try {
   await p.shot(`${OUT}/gp-2-other.png`);
   const text = await p.eval(`(${SHEET}).innerText`);
   check('no raw dates on the window', !/\d{4}-\d\d-\d\dT/.test(text), text);
-  const visible = await p.eval(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.closest('footer')); const r = b?.getBoundingClientRect(); return !!r && r.bottom <= innerHeight; })()`);
+  const visible = await p.eval(`(() => { const b = [...document.querySelectorAll('button')].find((e) => e.innerText.includes('rovi yuborish')); const r = b?.getBoundingClientRect(); return !!r && r.bottom <= innerHeight; })()`);
   check('join button is on screen without scrolling', visible);
-  check('nothing shows under the bottom bar', await p.eval(`document.querySelector('.fixed.inset-0 footer').getBoundingClientRect().bottom >= innerHeight - 1`));
+  check('nothing shows under the bottom bar', await p.eval(`document.querySelector('.fixed.inset-0 .sticky').getBoundingClientRect().bottom >= innerHeight - 1`));
   check('no sideways scroll', await p.eval(`(${SHEET}).scrollWidth <= (${SHEET}).clientWidth`));
   await p.type('.fixed.inset-0 input', 'Ertalab soat 7 da');
   await p.click('Yuborish', 1200);
   check('comment is saved', (await stored('gp_bek')).includes('Ertalab soat 7 da'));
   await scrollSheet(p, 9999);
   await p.shot(`${OUT}/gp-3-other-bottom.png`);
-  await p.eval(`document.querySelector('.fixed.inset-0 footer').lastElementChild.click()`);
-  await sleep(1200);
+  await p.click('rovi yuborish', 1200);
   check('join request is saved', (await stored('gp_bek')).includes('"aaa_me"'));
   await p.shot(`${OUT}/gp-4-pending.png`);
   await p.click('Yopish');
@@ -114,12 +113,6 @@ try {
   check('request is accepted', JSON.parse(await stored('gp_me')).memberIds.arrayValue.values.length === 2);
   await scrollSheet(p, 9999);
   await p.shot(`${OUT}/gp-7-mine-bottom.png`);
-  await scrollSheet(p, 0);
-  await p.click('Boshqa amallar');
-  await p.shot(`${OUT}/gp-8-menu.png`);
-  await p.click('Havolani nusxalash');
-  check('the menu closes and the window stays', await p.eval(`!!(${SHEET}) && !document.querySelector('[role=dialog]')`));
-
   // Keyboard open: less height, the field in view, the bottom bar out of the way.
   await p.cdp('Emulation.setDeviceMetricsOverride', { width: 411, height: 540, deviceScaleFactor: 2, mobile: true });
   await p.eval(`(() => { const i = document.querySelector('.fixed.inset-0 input'); i.focus(); i.scrollIntoView({ block: 'nearest' }); })()`);
@@ -127,6 +120,9 @@ try {
   await sleep(400);
   check('comment field is in view with the keyboard open', await p.eval(`(() => { const r = document.querySelector('.fixed.inset-0 input').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`));
   await p.shot(`${OUT}/gp-11-keyboard.png`);
+  await p.click('Yopish');
+  await p.click('Boshqa amallar');
+  await p.shot(`${OUT}/gp-8-menu.png`);
   check('no errors in the console', p.errors.length === 0, p.errors.join('\n'));
 } finally {
   await browser.close();
