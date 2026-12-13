@@ -3,18 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
   Check,
-  MapPin,
-  Clock,
-  Users,
-  Bookmark,
   Trophy,
   Trash2,
   ShieldAlert,
   Sparkles,
   WifiOff,
   Activity,
-  Heart,
-  Share2,
   Edit3,
   MessageCircle,
   Plus,
@@ -29,6 +23,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { GoalPostActionsSheet, GoalPostDetailSheet } from './GoalPostSheets';
 import { InviteFriendSheet, InviteSheet } from './InviteSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf, uzbekRegions } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
@@ -80,20 +75,6 @@ export const ModalContainer: React.FC = () => {
     unblockUser,
     reportUser,
     goalPosts,
-    setEditingGoalPost,
-    deleteGoalPost,
-    toggleJoinGoalPost,
-    requestJoinGoalPost,
-    cancelGoalJoinRequest,
-    acceptGoalJoinRequest,
-    rejectGoalJoinRequest,
-    leaveGoalPost,
-    openGoalGroupChat,
-    toggleLikeGoalPost,
-    addGoalPostComment,
-    shareGoalPost,
-    savedPostIds,
-    toggleSaveGoalPost,
     matchPreferences,
     updateMatchPreferences,
     activeAIPlan,
@@ -164,9 +145,6 @@ export const ModalContainer: React.FC = () => {
   const [editBio, setEditBio] = useState(user.bio);
   const [editAge, setEditAge] = useState(String(user.age || 18));
   const [editAvailability, setEditAvailability] = useState(user.availability || '60 daqiqa / kun');
-
-  // Comment state for goal-post-detail
-  const [commentText, setCommentText] = useState('');
 
   // Match preferences form state
   const [prefMinAge, setPrefMinAge] = useState(matchPreferences.minAge);
@@ -321,17 +299,6 @@ export const ModalContainer: React.FC = () => {
       ? projects.find((p) => p.id === modalPayload.id) || modalPayload
       : null;
 
-  const isSameUser = (id?: string) =>
-    Boolean(id && (id === user.id || (user.uid && id === user.uid)));
-
-  const getAuthorName = (authorId: string) => {
-    if (isSameUser(authorId)) return user.name;
-    if (liveGoalPost?.authorId === authorId && liveGoalPost.authorName) {
-      return liveGoalPost.authorName;
-    }
-    return people.find((p) => p.id === authorId)?.name || 'Grow Mate User';
-  };
-
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-md">
@@ -350,7 +317,7 @@ export const ModalContainer: React.FC = () => {
           {/* Header */}
           <div className="flex items-center justify-between gap-3 pb-2">
             <h2 className="text-[22px] font-extrabold text-ink tracking-tight leading-tight">
-              {activeModal === 'goal-post-detail' && t('Maqsad tafsilotlari', 'Детали цели', 'Goal Details')}
+              {activeModal === 'goal-post-detail' && t('E’lon', 'Объявление', 'Goal post')}
               {activeModal === 'goal-post-actions' && t("E'lon amallari", 'Действия', 'Post Actions')}
               {activeModal === 'invite' && t('Sizga taklif bor', 'Вас пригласили', 'You are invited')}
               {activeModal === 'invite-friend' && t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend')}
@@ -395,473 +362,9 @@ export const ModalContainer: React.FC = () => {
             </button>
           </div>
 
-          {/* 1. GOAL POST DETAIL MODAL (with Likes, Comments, Share, Edit/Delete) */}
-          {activeModal === 'goal-post-detail' && liveGoalPost && (
-            <div className="py-3.5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-bold text-accent bg-accent-soft px-2.5 py-0.5 rounded-full">
-                    {goalCategories.find((c) => c.id === liveGoalPost.categoryId)?.label.uz ||
-                      liveGoalPost.categoryId ||
-                      'Maqsad'}
-                  </span>
-                  <h3 className="text-[18px] font-bold text-ink mt-1.5">
-                    {liveGoalPost.title}
-                  </h3>
-                  <p className="text-[11px] text-muted">
-                    Muallif: <b className="text-ink">{getAuthorName(liveGoalPost.authorId)}</b> ({liveGoalPost.createdAt})
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => toggleLikeGoalPost(liveGoalPost.id)}
-                    className={`px-2.5 py-1.5 rounded-full border flex items-center gap-1 text-[15px] font-bold ${
-                      liveGoalPost.likedByIds?.includes(user.id)
-                        ? 'bg-coral-soft border-coral/30 text-coral'
-                        : 'bg-surface-2 border-line text-muted'
-                    }`}
-                  >
-                    <Heart
-                      size={14}
-                      className={liveGoalPost.likedByIds?.includes(user.id) ? 'fill-current' : ''}
-                    />
-                    <span>{liveGoalPost.likedByIds?.length || 0}</span>
-                  </button>
-
-                  <button
-                    onClick={() => shareGoalPost(liveGoalPost.id)}
-                    aria-label="Ulashish"
-                    className="p-2 rounded-full border bg-surface-2 border-line text-muted hover:text-ink"
-                  >
-                    <Share2 size={15} />
-                  </button>
-
-                  <button
-                    onClick={() => toggleSaveGoalPost(liveGoalPost.id)}
-                    aria-label="Saqlash"
-                    className={`p-2 rounded-full border ${
-                      savedPostIds.includes(liveGoalPost.id)
-                        ? 'bg-accent-soft border-accent text-accent'
-                        : 'bg-surface-2 border-line text-muted'
-                    }`}
-                  >
-                    <Bookmark
-                      size={15}
-                      className={savedPostIds.includes(liveGoalPost.id) ? 'fill-current' : ''}
-                    />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
-                  <MapPin size={14} className="mx-auto text-accent mb-0.5" />
-                  <p className="text-[15px] font-bold text-ink">{liveGoalPost.location}</p>
-                  <p className="text-[10px] text-muted">Hudud</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
-                  <Clock size={14} className="mx-auto text-accent mb-0.5" />
-                  <p className="text-[15px] font-bold text-ink">
-                    {liveGoalPost.durationDays} kun
-                  </p>
-                  <p className="text-[10px] text-muted">Muddat</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-surface-2 border border-line text-center">
-                  <Users size={14} className="mx-auto text-accent mb-0.5" />
-                  <p className="text-[15px] font-bold text-ink">
-                    {liveGoalPost.memberIds?.length || 1}/{liveGoalPost.peopleNeeded}
-                  </p>
-                  <p className="text-[10px] text-muted">A'zolar</p>
-                </div>
-              </div>
-
-              {/* Accepted Group Members List */}
-              {(() => {
-                const memberIds: string[] =
-                  liveGoalPost.memberIds && liveGoalPost.memberIds.length > 0
-                    ? liveGoalPost.memberIds
-                    : [liveGoalPost.authorId];
-                const allIds: string[] = Array.from(
-                  new Set([liveGoalPost.authorId, ...memberIds])
-                );
-                const resolved = allIds.map((mid) => {
-                  const meta = (liveGoalPost.members || []).find((m: any) => m.id === mid);
-                  const peer = people.find((p) => p.id === mid);
-                  const isOwner = mid === liveGoalPost.authorId;
-                  const isMe = isSameUser(mid);
-                  const name = isMe
-                    ? user.name
-                    : meta?.name ||
-                      (isOwner ? liveGoalPost.authorName : undefined) ||
-                      peer?.name ||
-                      'Grow Mate User';
-                  const avatar = isMe
-                    ? user.avatar
-                    : meta?.avatar || (isOwner ? liveGoalPost.authorAvatar : undefined) || peer?.avatar;
-                  return { id: mid, name, avatar, isOwner, isMe, location: peer?.location };
-                });
-
-                return (
-                  <div className="p-3.5 rounded-2xl bg-surface-2 border border-line space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[15px] font-extrabold text-ink">
-                        👥 {t("Guruh a'zolari", 'Участники группы', 'Group Members')}
-                      </span>
-                      <span className="text-[11px] font-bold text-muted">
-                        {resolved.length}/{liveGoalPost.peopleNeeded}
-                      </span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {resolved.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex items-center gap-2.5 p-2 rounded-xl bg-surface border border-line"
-                        >
-                          <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center text-[13px] font-bold shrink-0 overflow-hidden">
-                            {m.avatar ? (
-                              <img src={m.avatar} alt={m.name} className="w-full h-full object-cover" />
-                            ) : (
-                              <span>{(m.name || 'M').trim().charAt(0).toUpperCase()}</span>
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[15px] font-bold text-ink truncate">
-                              {m.name}
-                              {m.isMe ? ` (${t('Siz', 'Вы', 'You')})` : ''}
-                            </p>
-                            {m.location && (
-                              <p className="text-[10px] text-muted truncate">{m.location}</p>
-                            )}
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
-                              m.isOwner
-                                ? 'bg-amber-400/20 text-amber-800'
-                                : 'bg-accent-soft text-accent'
-                            }`}
-                          >
-                            {m.isOwner ? `👑 ${t('Muallif', 'Автор', 'Author')}` : t("A'zo", 'Участник', 'Member')}
-                          </span>
-                        </div>
-                      ))}
-                      {resolved.length < liveGoalPost.peopleNeeded && (
-                        <p className="text-[11px] text-muted text-center pt-0.5">
-                          {t(
-                            `Yana ${liveGoalPost.peopleNeeded - resolved.length} ta bo'sh joy bor`,
-                            `Осталось мест: ${liveGoalPost.peopleNeeded - resolved.length}`,
-                            `${liveGoalPost.peopleNeeded - resolved.length} spots left`
-                          )}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="p-3.5 rounded-2xl bg-surface-2 border border-line space-y-1">
-                <span className="text-[11px] font-bold text-muted">Tavsif</span>
-                <p className="text-[15px] text-ink leading-relaxed">
-                  {liveGoalPost.description}
-                </p>
-              </div>
-
-              {/* Author's Pending Join Requests Panel */}
-              {isSameUser(liveGoalPost.authorId) &&
-                (liveGoalPost.pendingRequests?.length || 0) > 0 && (
-                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[15px] font-extrabold text-ink">
-                        🔔 {t(
-                          `Qo'shilish so'rovlari (${liveGoalPost.pendingRequests?.length || 0})`,
-                          `Запросы на вступление (${liveGoalPost.pendingRequests?.length || 0})`,
-                          `Pending Requests (${liveGoalPost.pendingRequests?.length || 0})`
-                        )}
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      {(liveGoalPost.pendingRequests || []).map((req: any) => (
-                        <div
-                          key={req.userId}
-                          className="p-2.5 rounded-xl bg-surface border border-amber-100 flex items-center justify-between gap-2"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-8 h-8 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-[13px] shrink-0 overflow-hidden">
-                              {req.userAvatar ? (
-                                <img
-                                  src={req.userAvatar}
-                                  alt={req.userName}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <span>{(req.userName || 'M').trim().charAt(0).toUpperCase()}</span>
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-[15px] font-bold text-ink truncate">
-                                {req.userName}
-                                {req.userAge ? `, ${req.userAge}` : ''}
-                              </p>
-                              <p className="text-[10px] text-muted truncate">
-                                {req.userLocation || 'Toshkent'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              onClick={() => acceptGoalJoinRequest(liveGoalPost.id, req.userId)}
-                              className="px-2.5 py-1.5 rounded-lg bg-invert text-invert-ink text-[11px] font-bold"
-                            >
-                              {t('Qabul qilish', 'Принять', 'Accept')}
-                            </button>
-                            <button
-                              onClick={() => rejectGoalJoinRequest(liveGoalPost.id, req.userId)}
-                              className="px-2 py-1.5 rounded-lg bg-surface-2 text-muted text-[11px] font-bold"
-                            >
-                              {t('Rad etish', 'Отклонить', 'Decline')}
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-              {/* Comments Section */}
-              <div className="space-y-2">
-                <span className="text-[15px] font-bold text-ink">
-                  Izohlar ({liveGoalPost.comments?.length || 0})
-                </span>
-                <div className="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
-                  {(liveGoalPost.comments || []).map(
-                    (c: { id: string; authorName: string; text: string; createdAt: string }) => (
-                      <div
-                        key={c.id}
-                        className="p-2.5 rounded-xl bg-surface-2 border border-line text-[15px]"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-ink">{c.authorName}</span>
-                          <span className="text-[10px] text-muted">{c.createdAt}</span>
-                        </div>
-                        <p className="text-[11px] text-muted mt-0.5">{c.text}</p>
-                      </div>
-                    )
-                  )}
-                  {(!liveGoalPost.comments || liveGoalPost.comments.length === 0) && (
-                    <p className="text-[11px] text-muted">Birinchi bo'lib izoh qoldiring!</p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && commentText.trim()) {
-                        addGoalPostComment(liveGoalPost.id, commentText);
-                        setCommentText('');
-                      }
-                    }}
-                    placeholder="Izoh yozing..."
-                    className="flex-1 h-12 px-3 rounded-xl bg-surface-2 border border-line text-[15px] focus:outline-none focus:border-accent"
-                  />
-                  <button
-                    onClick={() => {
-                      if (!commentText.trim()) return;
-                      addGoalPostComment(liveGoalPost.id, commentText);
-                      setCommentText('');
-                    }}
-                    className="px-3.5 h-12 rounded-xl gm-btn-primary text-[15px] font-bold"
-                  >
-                    Yuborish
-                  </button>
-                </div>
-              </div>
-
-              {(() => {
-                const isAuthor = isSameUser(liveGoalPost.authorId);
-                const isMember =
-                  isAuthor || (liveGoalPost.memberIds || []).some((id: string) => isSameUser(id));
-                const isPending = (liveGoalPost.pendingRequests || []).some((r: any) =>
-                  isSameUser(r.userId)
-                );
-                const memberCount = liveGoalPost.memberIds?.length || 1;
-                const isFull = memberCount >= liveGoalPost.peopleNeeded;
-
-                return (
-                  <div className="space-y-2">
-                    {isPending && !isMember && (
-                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900">
-                        ⏳ {t(
-                          "So'rovingiz muallifga yuborildi. Muallif tasdiqlashi bilan Telegram uslubidagi guruh chati ochiladi!",
-                          'Запрос отправлен автору. После одобрения откроется групповой чат!',
-                          'Request sent to the author. Group chat unlocks automatically once approved!'
-                        )}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2">
-                      {isMember ? (
-                        <>
-                          <button
-                            onClick={() => openGoalGroupChat(liveGoalPost.id)}
-                            className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold flex items-center justify-center gap-1.5"
-                          >
-                            <MessageCircle size={16} />
-                            <span>
-                              {t(
-                                `Guruh Chatini Ochish (${memberCount})`,
-                                `Открыть групповой чат (${memberCount})`,
-                                `Open Group Chat (${memberCount})`
-                              )}
-                            </span>
-                          </button>
-                          {!isAuthor && (
-                            <button
-                              onClick={() => leaveGoalPost(liveGoalPost.id)}
-                              className="px-3.5 h-11 rounded-2xl bg-surface-2 text-muted text-[15px] font-bold"
-                            >
-                              {t('Chiqish', 'Выйти', 'Leave')}
-                            </button>
-                          )}
-                        </>
-                      ) : isPending ? (
-                        <button
-                          onClick={() => cancelGoalJoinRequest(liveGoalPost.id)}
-                          className="flex-1 h-11 rounded-2xl bg-amber-500/15 text-amber-800 border border-amber-300 text-[15px] font-bold flex items-center justify-center gap-1.5"
-                        >
-                          <span>⏳ {t("So'rovni bekor qilish", 'Отменить запрос', 'Cancel Request')}</span>
-                        </button>
-                      ) : isFull ? (
-                        <button
-                          disabled
-                          className="flex-1 h-11 rounded-2xl bg-surface-2 text-dim text-[15px] font-bold flex items-center justify-center cursor-not-allowed"
-                        >
-                          {t("Joylar to'lgan", 'Места заполнены', 'Group Full')} ({memberCount}/
-                          {liveGoalPost.peopleNeeded})
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => requestJoinGoalPost(liveGoalPost.id)}
-                          className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold flex items-center justify-center gap-1.5"
-                        >
-                          <Check size={16} />
-                          <span>
-                            {t(
-                              "Qo'shilish so'rovi yuborish",
-                              'Отправить запрос на вступление',
-                              'Send Join Request'
-                            )}
-                          </span>
-                        </button>
-                      )}
-
-                      {isAuthor && (
-                        <>
-                          <button
-                            onClick={() => {
-                              setEditingGoalPost(liveGoalPost);
-                              closeModal();
-                              setCurrentScreen('create');
-                            }}
-                            className="px-3.5 h-11 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold flex items-center gap-1"
-                          >
-                            <Edit3 size={14} />
-                            <span>{t('Tahrir', 'Изм.', 'Edit')}</span>
-                          </button>
-                          <button
-                            onClick={() => deleteGoalPost(liveGoalPost.id)}
-                            className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
-
-          {/* 1B. GOAL POST ACTIONS MODAL (... menu) */}
-          {activeModal === 'goal-post-actions' && liveGoalPost && (
-            <div className="py-3.5 space-y-2">
-              <button
-                onClick={() => {
-                  openModal('goal-post-detail', liveGoalPost);
-                }}
-                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
-              >
-                <span>📄 E'lon tafsilotlari va izohlar</span>
-                <span>&rarr;</span>
-              </button>
-
-              <button
-                onClick={() => {
-                  toggleSaveGoalPost(liveGoalPost.id);
-                  closeModal();
-                }}
-                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
-              >
-                <span>
-                  {savedPostIds.includes(liveGoalPost.id)
-                    ? "🔖 Saqlanganlardan olib tashlash"
-                    : "🔖 Saqlanganlarga qo'shish"}
-                </span>
-                <Bookmark size={15} />
-              </button>
-
-              <button
-                onClick={() => {
-                  shareGoalPost(liveGoalPost.id);
-                  closeModal();
-                }}
-                className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
-              >
-                <span>🔗 Havolani ulashish (Share)</span>
-                <Share2 size={15} />
-              </button>
-
-              {isSameUser(liveGoalPost.authorId) ? (
-                <>
-                  <button
-                    onClick={() => {
-                      setEditingGoalPost(liveGoalPost);
-                      closeModal();
-                      setCurrentScreen('create');
-                    }}
-                    className="w-full p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold flex items-center justify-between"
-                  >
-                    <span>✏️ E'lonni tahrirlash</span>
-                    <Edit3 size={15} />
-                  </button>
-                  <button
-                    onClick={() => deleteGoalPost(liveGoalPost.id)}
-                    className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold flex items-center justify-between"
-                  >
-                    <span>🗑️ E'lonni o'chirish</span>
-                    <Trash2 size={15} />
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={() => {
-                    reportUser(liveGoalPost.authorId, "Maqsad e'loni bo'yicha shikoyat", {
-                      type: 'goal_post',
-                      id: liveGoalPost.id,
-                    });
-                  }}
-                  className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-[15px] font-bold flex items-center justify-between"
-                >
-                  <span>⚠️ Shikoyat yuborish (Report Post)</span>
-                  <ShieldAlert size={15} className="text-amber" />
-                </button>
-              )}
-            </div>
-          )}
+          {/* 1. GOAL POST */}
+          {activeModal === 'goal-post-detail' && liveGoalPost && <GoalPostDetailSheet key={liveGoalPost.id} post={liveGoalPost} />}
+          {activeModal === 'goal-post-actions' && liveGoalPost && <GoalPostActionsSheet post={liveGoalPost} />}
 
           {/* 2. PARTNER PROFILE MODAL */}
           {activeModal === 'invite' && modalPayload && <InviteSheet person={modalPayload} />}
