@@ -228,6 +228,22 @@ try {
   await bek.click('Jamiyat', 1500);
   check('other people see the post', (await bek.text()).includes('IELTS 7 birga'));
 
+  // 13. "A new version is out" on Home: put off for a day, unless it is required.
+  const withUpdate = (minBuild) => `${APP}?testUid=aaa_me&testName=Aziz&testBuild=19&testUpdate=${encodeURIComponent(
+    JSON.stringify({ build: 20, version: '9.9', minBuild, notes: { uz: 'Sinov yangiligi' } })
+  )}`;
+  await aziz.goto(withUpdate(0), 4000);
+  text = await aziz.text();
+  check('Home offers the new version', text.includes('Yangi versiya bor 9.9') && text.includes('Sinov yangiligi'), text.slice(0, 300));
+  await aziz.shot(`${OUT}/15-aziz-update.png`);
+  await aziz.click('Keyinroq');
+  check('"later" hides it', !(await aziz.text()).includes('Yangi versiya bor'));
+  await aziz.goto(withUpdate(0), 4000);
+  check('still hidden after a restart', !(await aziz.text()).includes('Yangi versiya bor'));
+  await aziz.goto(withUpdate(20), 4000);
+  text = await aziz.text();
+  check('a required update shows anyway, without "later"', text.includes('Ilovani yangilash kerak') && (await aziz.eval(`!document.querySelector('[aria-label="Keyinroq"]')`)));
+
   for (const p of [aziz, bek, cho, nodira]) {
     const errs = p.errors.filter((e) => e && !/Could not reach Cloud Firestore|ERR_CONNECTION_REFUSED|Failed to fetch|api\/|\[push\]|\[analytics\]/i.test(e));
     check(`no app errors on ${p.name}'s phone`, errs.length === 0, errs.slice(0, 3).join(' | '));

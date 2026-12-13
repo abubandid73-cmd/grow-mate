@@ -1,0 +1,10 @@
+{
+  "build": 19,
+  "version": "1.17",
+  "minBuild": 0,
+  "notes": {
+    "uz": "Yangi versiya chiqqanda ilova endi o‘zi xabar beradi.",
+    "ru": "Теперь приложение само сообщает о новой версии.",
+    "en": "The app now tells you when a new version is out."
+  }
+}
