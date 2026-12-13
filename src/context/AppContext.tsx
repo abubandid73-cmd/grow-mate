@@ -1178,7 +1178,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addGoalPost({
           title: data.goalTitle,
           categoryId: data.categories[0] || 'growth',
-          location: data.region || 'Tashkent',
+          location: data.region || 'Toshkent',
           format: data.format,
           gender: 'any',
           durationDays: data.durationDays,

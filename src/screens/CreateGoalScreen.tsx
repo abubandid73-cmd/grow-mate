@@ -4,6 +4,7 @@ import { Target, Plus, ChevronDown, AlignLeft, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { goalCategories, uzbekRegions } from '../services/initialData';
 import { GenderPreference, GoalFormat } from '../types';
+import { canonicalRegion, regionLabel } from '../services/regions';
 
 export const CreateGoalScreen: React.FC = () => {
   const {
@@ -18,6 +19,7 @@ export const CreateGoalScreen: React.FC = () => {
     customLocations,
     addCustomLocation,
     language,
+    user,
     t,
   } = useApp();
 
@@ -30,7 +32,10 @@ export const CreateGoalScreen: React.FC = () => {
   const [customPeople, setCustomPeople] = useState('15');
   const [format, setFormat] = useState<GoalFormat>('online');
   const [gender, setGender] = useState<GenderPreference>('any');
-  const [location, setLocation] = useState('Chilonzor');
+  const [location, setLocation] = useState(() => {
+    const mine = canonicalRegion(user.location);
+    return uzbekRegions.includes(mine) ? mine : uzbekRegions[0];
+  });
   const [customLocation, setCustomLocation] = useState('');
   const [daysPreset, setDaysPreset] = useState<number | 'other'>(30);
   const [customDays, setCustomDays] = useState('45');
@@ -68,8 +73,8 @@ export const CreateGoalScreen: React.FC = () => {
       }
       setFormat(editingGoalPost.format);
       setGender(editingGoalPost.gender);
-      if (uzbekRegions.includes(editingGoalPost.location)) {
-        setLocation(editingGoalPost.location);
+      if (uzbekRegions.includes(canonicalRegion(editingGoalPost.location))) {
+        setLocation(canonicalRegion(editingGoalPost.location));
       } else {
         setLocation('other');
         setCustomLocation(editingGoalPost.location || '');
@@ -111,7 +116,7 @@ export const CreateGoalScreen: React.FC = () => {
         ? customSubcategory.trim() || finalCategory
         : subcategoryId;
     const finalLocation =
-      location === 'other' ? customLocation.trim() : location;
+      location === 'other' ? canonicalRegion(customLocation) : location;
     if (!finalLocation) {
       setErrorMsg(t('Iltimos, hudud nomini yozing.', 'Напишите регион.', 'Enter your region.'));
       return;
@@ -457,7 +462,7 @@ export const CreateGoalScreen: React.FC = () => {
           >
             {uzbekRegions.map((reg) => (
               <option key={reg} value={reg}>
-                {reg}
+                {regionLabel(reg, language)}
               </option>
             ))}
             {customLocations.map((cLoc) => (

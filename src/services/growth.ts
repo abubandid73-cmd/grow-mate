@@ -1,3 +1,4 @@
+import { canonicalRegion } from './regions';
 import { CheckIn, GrowthProfile, Pace, ProofType, TrustEvent } from '../types';
 
 export const PROOF_POINTS: Record<ProofType, number> = {
@@ -200,7 +201,7 @@ export function matchScore(me: MatchCandidate, other: MatchCandidate): number {
   const paceGap = Math.abs(PACE_ORDER.indexOf(a.pace) - PACE_ORDER.indexOf(b.pace));
   const pace = paceGap === 0 ? 20 : paceGap === 1 ? 10 : 0;
   const place =
-    me.location && other.location && me.location.toLowerCase() === other.location.toLowerCase() ? 15 : 5;
+    me.location && other.location && canonicalRegion(me.location).toLowerCase() === canonicalRegion(other.location).toLowerCase() ? 15 : 5;
   const trust = Math.round((Math.max(0, Math.min(TRUST_MAX, other.trust ?? TRUST_START) - TRUST_START) / 50) * 10);
 
   return Math.min(100, level + time + pace + place + trust);

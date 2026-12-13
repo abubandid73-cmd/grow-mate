@@ -36,7 +36,7 @@ export const initialUser: UserProfile = {
   consistencyDays: 0,
   isPro: false,
   age: 20,
-  location: 'Tashkent',
+  location: 'Toshkent',
   country: 'Uzbekistan',
   language: 'English / Uzbek',
   timezone: 'GMT+5 (Tashkent)',
@@ -150,12 +150,12 @@ export const interestCatalog: { id: string; label: { uz: string; en: string } }[
 ];
 
 export const uzbekRegions = [
-  'Tashkent',
-  'Fergana',
-  'Samarkand',
-  'Bukhara',
+  'Toshkent',
+  "Farg'ona",
+  'Samarqand',
+  'Buxoro',
   'Namangan',
-  'Andijan',
+  'Andijon',
 ];
 
 // All lists start empty (0 friends/partners, 0 posts, 0 teams, 0 tasks, 0 goals)

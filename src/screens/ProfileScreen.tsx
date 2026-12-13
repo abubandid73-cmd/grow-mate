@@ -6,6 +6,7 @@ import { TRUST_MAX, TRUST_RULES } from '../services/growth';
 import { relativeDay } from '../services/format';
 import { areaById, pick } from '../services/areas';
 import { Avatar, IconButton, Screen, Segmented } from '../components/ui';
+import { regionLabel } from '../services/regions';
 
 const RING = 128;
 const STROKE = 12;
@@ -193,7 +194,7 @@ export const ProfileScreen: React.FC = () => {
           <p className="text-[15px] text-muted truncate">
             {pick(areaById(user.growth?.area).label, language)}
             {user.growth?.levelFrom ? ` · ${user.growth.levelFrom} → ${user.growth.levelTo}` : ''}
-            {user.location ? ` · ${user.location}` : ''}
+            {user.location ? ` · ${regionLabel(user.location, language)}` : ''}
           </p>
         </div>
         <IconButton label={t('Tahrirlash', 'Изменить', 'Edit')} onClick={() => openModal('edit-profile')}>
