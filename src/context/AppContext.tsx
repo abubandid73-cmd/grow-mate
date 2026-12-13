@@ -2246,9 +2246,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     track(AnalyticsEvent.ConnectionRequestSent, { postId });
     showToast(
       t(
-        "Qo'shilish so'rovi muallifga yuborildi! 📤",
-        'Запрос отправлен автору! 📤',
-        'Join request sent to author! 📤'
+        'So‘rov yuborildi',
+        'Запрос отправлен',
+        'Request sent'
       ),
       () => cancelGoalJoinRequest(postId)
     );
@@ -2432,7 +2432,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return updated;
       })
     );
-    showToast('Izoh qoldirildi 💬');
+    showToast(t('Izoh yuborildi', 'Комментарий отправлен', 'Comment sent'));
   };
 
   const shareGoalPost = (postId: string) => {
@@ -2443,7 +2443,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (navigator.clipboard) {
       navigator.clipboard.writeText(`${post.title} — ${shareUrl}`).catch(() => {});
     }
-    showToast(`"${post.title}" havolasi nusxalandi! 🔗`);
+    showToast(t('Havola nusxalandi', 'Ссылка скопирована', 'Link copied'));
   };
 
   const toggleSaveGoalPost = (postId: string) => {

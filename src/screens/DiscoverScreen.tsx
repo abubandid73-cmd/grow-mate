@@ -1,31 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import {
-  Bookmark,
-  MoreHorizontal,
-  Monitor,
-  MapPin,
-  Clock,
-  Users,
-  Plus,
-  Search,
-  Target,
-  MessageSquare,
-  Check,
-  X,
-  Bell,
-} from 'lucide-react';
+import { Bookmark, Clock, Plus, Search, Target, MessageSquare, Bell } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { uzbekRegions } from '../services/initialData';
 import { GoalPost } from '../types';
-
-const AVATAR_BADGE_COLORS = [
-  'bg-amber-400 text-white',
-  'bg-purple-500 text-white',
-  'bg-sky-500 text-white',
-  'bg-emerald-500 text-white',
-  'bg-rose-500 text-white',
-];
+import { Photo, postLook, postMembers, postTopic } from '../components/goalpost/look';
 
 export const DiscoverScreen: React.FC = () => {
   const {
@@ -42,6 +21,7 @@ export const DiscoverScreen: React.FC = () => {
     customLocations,
     setCurrentScreen,
     openModal,
+    language,
     t,
   } = useApp();
 
@@ -124,48 +104,6 @@ export const DiscoverScreen: React.FC = () => {
     }).sort((a, b) => Number(Boolean(b.boosted)) - Number(Boolean(a.boosted)));
   }, [goalPosts, selectedCategory, regionFilter, formatFilter, dateFilter, searchQuery]);
 
-  const getAuthorInfo = (post: GoalPost) => {
-    if (isSameUser(post.authorId)) {
-      return {
-        name: user.name || 'Member',
-        age: user.age || 20,
-        avatar: user.avatar,
-        title: user.customTitle || post.authorTitle,
-        isPro: user.isPro || post.authorIsPro,
-      };
-    }
-    if (post.authorName) {
-      return {
-        name: post.authorName,
-        age: post.authorAge || 20,
-        avatar: post.authorAvatar,
-        title: post.authorTitle,
-        isPro: post.authorIsPro,
-      };
-    }
-    const found = people.find((p) => p.id === post.authorId);
-    return {
-      name: found?.name || 'Grow Mate Member',
-      age: found?.age || 20,
-      avatar: found?.avatar,
-      title: post.authorTitle,
-      isPro: post.authorIsPro,
-    };
-  };
-
-  const formatRelativeTime = (createdAt: string) => {
-    if (!createdAt) return t('Bugun', 'Сегодня', 'Today');
-    const createdDate = new Date(createdAt);
-    if (isNaN(createdDate.getTime())) return createdAt;
-    const diffMs = Date.now() - createdDate.getTime();
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffHours < 1) return t('Hozirgina', 'Только что', 'Just now');
-    if (diffHours < 24) return t('Bugun', 'Сегодня', 'Today');
-    if (diffDays === 1) return t('Kecha', 'Вчера', 'Yesterday');
-    return `${diffDays} ${t('kun oldin', 'дн. назад', 'days ago')}`;
-  };
-
   const activeCategoryLabel =
     categoryPills.find((c) => c.id === selectedCategory)?.label ||
     t('Barchasi', 'Все', 'All');
@@ -190,8 +128,6 @@ export const DiscoverScreen: React.FC = () => {
     setDateFilter('all');
     setSearchQuery('');
   };
-
-  const categoryLabel = (id: string) => categoryPills.find((c) => c.id === id)?.label || id;
 
   return (
     <div className="pb-4 pt-1 px-5 space-y-4 max-w-md mx-auto">
@@ -240,71 +176,44 @@ export const DiscoverScreen: React.FC = () => {
 
       {/* INCOMING JOIN REQUESTS BANNER (For Goal Post Authors) */}
       {myIncomingGoalRequests.length > 0 && (
-        <div className="rounded-[24px] bg-surface p-4 shadow-[0_6px_22px_rgba(17,19,21,0.06)] border border-amber-400/40 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-ink">
-              <Bell size={14} className="text-amber-500" />
-              <span>
-                {t(
-                  `Kelgan qo'shilish so'rovlari (${myIncomingGoalRequests.length})`,
-                  `Запросы на вступление (${myIncomingGoalRequests.length})`,
-                  `Incoming Join Requests (${myIncomingGoalRequests.length})`
-                )}
-              </span>
-            </span>
-          </div>
-
-          <div className="space-y-2">
+        <section className="gm-card p-5">
+          <h2 className="text-[18px] font-extrabold tracking-tight">
+            {t('Sizga qo‘shilmoqchi', 'Хотят к вам', 'Want to join you')}{' '}
+            <span className="text-amber tabular">{myIncomingGoalRequests.length}</span>
+          </h2>
+          <ul className="mt-4 space-y-5">
             {myIncomingGoalRequests.map(({ post, req }) => (
-              <div
-                key={`${post.id}-${req.userId}`}
-                className="p-2.5 rounded-2xl bg-surface-2 flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-invert text-invert-ink flex items-center justify-center font-bold text-[13px] shrink-0 overflow-hidden">
-                    {req.userAvatar && !req.userAvatar.includes('unsplash') ? (
-                      <img
-                        src={req.userAvatar}
-                        alt={req.userName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span>{(req.userName || 'M').trim().charAt(0).toUpperCase()}</span>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-[15px] font-bold text-ink truncate">
+              <li key={`${post.id}-${req.userId}`}>
+                <div className="flex items-center gap-3">
+                  <Photo name={req.userName} seed={req.userId} src={req.userAvatar} size={44} />
+                  <div className="min-w-0 leading-tight">
+                    <p className="text-[16px] font-bold truncate">
                       {req.userName}
-                      {req.userAge ? `, ${req.userAge}` : ''} • {req.userLocation || 'Toshkent'}
+                      {req.userAge ? `, ${req.userAge}` : ''}
                     </p>
-                    <p className="text-[11px] font-medium text-muted truncate">
-                      «{post.title}»
-                    </p>
+                    <p className="mt-0.5 text-[14px] text-muted truncate">{post.title}</p>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="mt-3 flex gap-2">
                   <button
                     type="button"
                     onClick={() => acceptGoalJoinRequest(post.id, req.userId)}
-                    className="h-8 px-2.5 rounded-full bg-invert text-invert-ink text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition-transform"
+                    className="flex-1 h-11 rounded-full bg-invert text-invert-ink text-[15px] font-bold active:scale-95 transition-transform"
                   >
-                    <Check size={12} />
-                    <span>{t('Qabul', 'Принять', 'Accept')}</span>
+                    {t('Qabul qilish', 'Принять', 'Accept')}
                   </button>
                   <button
                     type="button"
                     onClick={() => rejectGoalJoinRequest(post.id, req.userId)}
-                    aria-label="Decline"
-                    className="w-8 h-8 rounded-full bg-surface text-muted hover:text-rose-500 flex items-center justify-center border border-line active:scale-95 transition-transform"
+                    className="h-11 px-5 rounded-full text-muted text-[15px] font-bold active:scale-95 transition-transform"
                   >
-                    <X size={13} />
+                    {t('Rad etish', 'Отклонить', 'Decline')}
                   </button>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
       {/* Results header + filters */}
@@ -435,160 +344,84 @@ export const DiscoverScreen: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredPosts.map((post, idx) => {
-            const author = getAuthorInfo(post);
+        <div className="space-y-4">
+          {filteredPosts.map((post) => {
+            const { icon: Icon, bg } = postLook(post);
+            const members = postMembers(post, user, people);
+            const spotsLeft = Math.max(0, post.peopleNeeded - members.length);
             const isSaved = savedPostIds.includes(post.id);
-            const badgeColor =
-              AVATAR_BADGE_COLORS[idx % AVATAR_BADGE_COLORS.length];
-            const initialLetter = (author.name || 'M').trim().charAt(0).toUpperCase();
-
-            const memberCount = post.memberIds?.length || 1;
-            const fill = Math.min(100, Math.round((memberCount / Math.max(1, post.peopleNeeded)) * 100));
+            const isAuthor = isSameUser(post.authorId);
+            const isMember = members.some((m) => m.mine);
+            const isPending = (post.pendingRequests || []).some((r) => isSameUser(r.userId));
+            const pendingCount = post.pendingRequests?.length || 0;
+            const action =
+              'h-11 px-4 rounded-full text-[15px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform';
 
             return (
               <motion.article
                 key={post.id}
-                whileTap={{ scale: 0.99 }}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => openModal('goal-post-detail', post)}
-                className="gm-card p-5 space-y-4 cursor-pointer"
+                className="gm-card overflow-hidden cursor-pointer"
               >
-                {/* Title + bookmark */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="h-7 px-3 rounded-full bg-accent-soft text-accent text-[13px] font-bold inline-flex items-center">
-                        {categoryLabel(post.categoryId)}
-                      </span>
-                      {post.boosted && (
-                        <span className="h-7 px-3 rounded-full bg-amber-soft text-amber text-[13px] font-extrabold inline-flex items-center">
-                          TOP
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-[19px] leading-snug font-extrabold text-ink tracking-tight line-clamp-2">
-                      {post.title}
-                    </h3>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleSaveGoalPost(post.id);
-                    }}
-                    aria-label={t('Saqlash', 'Сохранить', 'Save')}
-                    aria-pressed={isSaved}
-                    className={`w-11 h-11 -mr-2 -mt-1 rounded-full flex items-center justify-center shrink-0 ${
-                      isSaved ? 'text-accent' : 'text-dim'
-                    }`}
-                  >
-                    <Bookmark size={21} className={isSaved ? 'fill-current' : ''} />
-                  </button>
-                </div>
-
-                {/* Meta */}
-                <div className="flex items-center gap-4 flex-wrap text-[14px] font-semibold text-muted">
-                  <span className="inline-flex items-center gap-1.5">
-                    {post.format === 'online' ? <Monitor size={16} /> : <MapPin size={16} />}
-                    {post.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : post.location}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock size={16} />
-                    {post.durationDays} {t('kun', 'дней', 'days')}
-                  </span>
-                </div>
-
-                {/* Spots */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[14px] font-semibold">
-                    <span className="inline-flex items-center gap-1.5 text-muted">
-                      <Users size={16} /> {t('A’zolar', 'Участники', 'Members')}
-                    </span>
-                    <span className="text-ink tabular">
-                      {memberCount}/{post.peopleNeeded}
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-surface-3 overflow-hidden">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${fill}%` }} />
-                  </div>
-                </div>
-
-                {/* Author + action */}
-                <div className="pt-3 border-t border-line flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-11 h-11 rounded-full flex items-center justify-center font-extrabold text-[15px] shrink-0 overflow-hidden ${badgeColor}`}
-                    >
-                      {author.avatar && !author.avatar.includes('unsplash') ? (
-                        <img src={author.avatar} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <span>{initialLetter}</span>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-bold text-ink truncate leading-tight">
-                        {author.name}
-                        {author.age ? `, ${author.age}` : ''}
-                        {author.isPro && <span className="ml-1.5 text-[12px] font-extrabold text-amber">PRO</span>}
-                      </p>
-                      <p className="text-[13px] font-medium text-dim leading-tight mt-0.5">
-                        {formatRelativeTime(post.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-                    {(() => {
-                      const isAuthor = isSameUser(post.authorId);
-                      const isMember = isAuthor || (post.memberIds || []).some((id) => isSameUser(id));
-                      const isPending = (post.pendingRequests || []).some((r) => isSameUser(r.userId));
-                      const pendingCount = post.pendingRequests?.length || 0;
-                      const isFull = memberCount >= post.peopleNeeded;
-                      const base =
-                        'h-11 px-4 rounded-full text-[14px] font-bold inline-flex items-center gap-1.5 active:scale-95 transition-transform';
-
-                      if (isAuthor && pendingCount > 0) {
-                        return (
-                          <button type="button" onClick={() => openModal('goal-post-detail', post)} className={`${base} bg-amber-soft text-amber`}>
-                            <Bell size={16} /> {pendingCount} {t("so'rov", 'запр.', 'req.')}
-                          </button>
-                        );
-                      }
-                      if (isMember) {
-                        return (
-                          <button type="button" onClick={() => openGoalGroupChat(post.id)} className={`${base} bg-surface-2 text-ink`}>
-                            <MessageSquare size={16} /> {t('Chat', 'Чат', 'Chat')}
-                          </button>
-                        );
-                      }
-                      if (isPending) {
-                        return (
-                          <span className={`${base} bg-surface-2 text-muted`}>
-                            <Clock size={16} /> {t('Kutilmoqda', 'Ожидание', 'Pending')}
-                          </span>
-                        );
-                      }
-                      if (!isFull) {
-                        return (
-                          <button type="button" onClick={() => requestJoinGoalPost(post.id)} className={`${base} bg-invert text-invert-ink`}>
-                            <Plus size={16} strokeWidth={2.6} /> {t("Qo'shilish", 'Вступить', 'Join')}
-                          </button>
-                        );
-                      }
-                      return (
-                        <span className={`${base} bg-surface-2 text-dim`}>{t("To'lgan", 'Заполнено', 'Full')}</span>
-                      );
-                    })()}
-
+                <div className="relative overflow-hidden px-5 pt-4 pb-5 text-white" style={{ background: bg }}>
+                  <Icon aria-hidden size={150} strokeWidth={1.2} className="absolute -right-7 -bottom-9 text-white/[0.14] rotate-[-10deg]" />
+                  <div className="relative flex items-center justify-between gap-3">
+                    <p className="min-w-0 text-[14px] font-bold text-white/85 truncate">
+                      {postTopic(post, language)}
+                      {post.boosted && ' · TOP'}
+                    </p>
                     <button
                       type="button"
-                      onClick={() => openModal('goal-post-actions', post)}
-                      aria-label={t('Boshqa amallar', 'Ещё', 'More')}
-                      className="w-11 h-11 rounded-full flex items-center justify-center text-muted"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSaveGoalPost(post.id);
+                      }}
+                      aria-label={t('Saqlash', 'Сохранить', 'Save')}
+                      aria-pressed={isSaved}
+                      className="w-11 h-11 -mr-2 rounded-full flex items-center justify-center shrink-0"
                     >
-                      <MoreHorizontal size={20} />
+                      <Bookmark size={21} className={isSaved ? 'fill-current' : ''} />
                     </button>
+                  </div>
+                  <h3 className="relative mt-3 text-[23px] leading-[1.15] font-extrabold tracking-tight line-clamp-3 break-words text-balance">{post.title}</h3>
+                  <p className="relative mt-2 text-[15px] font-semibold text-white/85">
+                    {post.durationDays} {t('kun', 'дней', 'days')} · {post.format === 'online' ? t('Onlayn', 'Онлайн', 'Online') : post.location}
+                  </p>
+                </div>
+
+                <div className="px-5 py-4 flex items-center gap-3">
+                  <div className="flex -space-x-2.5 shrink-0">
+                    {members.slice(0, 3).map((m) => (
+                      <Photo key={m.id} name={m.name} seed={m.id} src={m.avatar} size={40} className="ring-[3px] ring-[var(--surface)]" />
+                    ))}
+                  </div>
+                  <div className="flex-1 min-w-0 leading-tight">
+                    <p className="text-[15px] font-bold truncate">{members[0].mine ? t('Sizniki', 'Ваше', 'Yours') : members[0].name}</p>
+                    <p className="mt-0.5 text-[14px] text-muted truncate">
+                      {spotsLeft > 0
+                        ? t(`${spotsLeft} joy bo‘sh`, `мест: ${spotsLeft}`, `${spotsLeft} open`)
+                        : t('Guruh to‘ldi', 'Группа собрана', 'Full')}
+                    </p>
+                  </div>
+                  <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                    {isAuthor && pendingCount > 0 ? (
+                      <button type="button" onClick={() => openModal('goal-post-detail', post)} className={`${action} bg-amber-soft text-amber`}>
+                        <Bell size={16} /> {pendingCount} {t('so‘rov', 'запр.', 'req.')}
+                      </button>
+                    ) : isMember ? (
+                      <button type="button" onClick={() => openGoalGroupChat(post.id)} className={`${action} bg-surface-2 text-ink`}>
+                        <MessageSquare size={16} /> {t('Chat', 'Чат', 'Chat')}
+                      </button>
+                    ) : isPending ? (
+                      <span className={`${action} text-muted !px-0`}>
+                        <Clock size={16} /> {t('Kutilmoqda', 'Ожидание', 'Pending')}
+                      </span>
+                    ) : spotsLeft > 0 ? (
+                      <button type="button" onClick={() => requestJoinGoalPost(post.id)} className={`${action} bg-invert text-invert-ink`}>
+                        {t('Qo‘shilish', 'Вступить', 'Join')}
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               </motion.article>

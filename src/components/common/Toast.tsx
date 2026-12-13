@@ -9,8 +9,10 @@ export const Toast: React.FC = () => {
   const undoLabel =
     language === 'ru' ? 'Отменить' : language === 'en' ? 'Undo' : 'Bekor qilish';
 
-  // An open window has its buttons at the bottom, so the message goes to the top.
-  const atTop = Boolean(activeModal);
+  // An open window has its buttons at the bottom, so the message goes to the top. The goal post
+  // window has buttons at both ends: there it sits just above the bottom bar.
+  const inPost = activeModal === 'goal-post-detail';
+  const atTop = Boolean(activeModal) && !inPost;
   const away = { opacity: 0, y: atTop ? -24 : 24, scale: 0.92 };
 
   return (
@@ -18,7 +20,7 @@ export const Toast: React.FC = () => {
       {toastMessage && (
         <div
           className={`fixed inset-x-0 z-[70] flex justify-center px-4 pointer-events-none ${
-            atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : 'bottom-24'
+            atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : inPost ? 'bottom-[calc(88px+max(20px,env(safe-area-inset-bottom)))]' : 'bottom-24'
           }`}
         >
           <motion.div
