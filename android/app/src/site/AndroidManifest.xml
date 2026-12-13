@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into release builds for our own site only (see build.gradle): lets the app open the
+     install screen for its own update (AppUpdaterPlugin). Google Play forbids this for apps there. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

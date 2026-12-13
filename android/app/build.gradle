@@ -14,8 +14,8 @@ android {
         applicationId "uz.growmate.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 19
-        versionName "1.17"
+        versionCode 20
+        versionName "1.18"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -32,6 +32,10 @@ android {
                 keyPassword keystoreProps['keyPassword']
             }
         }
+    }
+    // The APK for our site may install its own updates; `-Pstore=play` leaves that permission out.
+    if (project.findProperty('store') != 'play') {
+        sourceSets.release.manifest.srcFile 'src/site/AndroidManifest.xml'
     }
     buildTypes {
         release {
