@@ -33,8 +33,11 @@ DNS at Namecheap: A `@` → `193.182.134.124`, CNAME `www` → `growmate.website
 rsync -a --delete --exclude GrowMate.apk site/ admin@startup.vps.webdock.cloud:/var/www/growmate/
 ```
 
-The APK is not in git. After a new release, upload it and update the version line in `site/index.html`
-(`version` in the Uzbek text and in the `ru`/`en` translations), then rsync the site again:
+The APK is not in git. A release bumps `versionCode`/`versionName` in `android/app/build.gradle`, `site/version.json`
+(with a line on what is new) and the version line in `site/index.html` in three languages; `npx vitest run src server`
+fails when they differ. Upload the APK first and the site after it: once `version.json` is live, every app from 1.17 on
+offers the update. Raise `minBuild` only when older apps would really break: their notice cannot be put off.
+A Google Play build must be made with `VITE_STORE=play`, which turns the notice off.
 
 ```bash
 rsync -a GrowMate-X.Y.apk admin@startup.vps.webdock.cloud:/var/www/growmate/GrowMate.apk

@@ -4,6 +4,7 @@ import { useApp, MAX_PARTNERS } from '../context/AppContext';
 import { PROOF_POINTS, weekDays } from '../services/growth';
 import { longDate, shortWeekdays } from '../services/format';
 import { Avatar, Screen, StatTile } from '../components/ui';
+import { UpdateNotice } from '../components/common/UpdateNotice';
 
 const Tile: React.FC<{
   onClick: () => void;
@@ -96,6 +97,8 @@ export const HomeScreen: React.FC = () => {
           </button>
         </div>
       </header>
+
+      <UpdateNotice />
 
       <section className="gm-hero mt-6 p-5">
         <div className="flex items-center gap-3">
