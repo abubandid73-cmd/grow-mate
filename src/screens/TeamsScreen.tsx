@@ -57,7 +57,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
 
         <button
           onClick={() => openModal('create-team')}
-          aria-label="Create group"
+          aria-label={t('Guruh yaratish', 'Создать группу', 'Create group')}
           className="h-12 px-4 rounded-xl bg-invert text-invert-ink text-[15px] font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
         >
           <Plus size={14} className="stroke-[2.5]" />
@@ -131,7 +131,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                   </div>
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
-                      {regionLabel(club.location, language) || 'GROUP'}
+                      {regionLabel(club.location, language) || t('Guruh', 'Группа', 'Group')}
                     </p>
                     <p className="text-[14px] font-extrabold text-[var(--ink)] truncate">
                       {club.name}

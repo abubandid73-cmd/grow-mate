@@ -7,6 +7,7 @@ import { relativeDay } from '../services/format';
 import { areaById, pick } from '../services/areas';
 import { Avatar, IconButton, Screen, Segmented } from '../components/ui';
 import { regionLabel } from '../services/regions';
+import { planText } from '../services/planTexts';
 
 const RING = 128;
 const STROKE = 12;
@@ -193,7 +194,7 @@ export const ProfileScreen: React.FC = () => {
           <p className="text-[20px] font-extrabold truncate">{user.name}</p>
           <p className="text-[15px] text-muted truncate">
             {pick(areaById(user.growth?.area).label, language)}
-            {user.growth?.levelFrom ? ` · ${user.growth.levelFrom} → ${user.growth.levelTo}` : ''}
+            {user.growth?.levelFrom ? ` · ${planText(user.growth.levelFrom, language)} → ${planText(user.growth.levelTo, language)}` : ''}
             {user.location ? ` · ${regionLabel(user.location, language)}` : ''}
           </p>
         </div>

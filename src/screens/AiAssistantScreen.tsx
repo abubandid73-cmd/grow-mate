@@ -7,6 +7,7 @@ import { buildWeeklyPlan, pickPartnerTopic } from '../services/weeklyPlan';
 import { areaById, pick } from '../services/areas';
 import { BackButton, PrimaryButton, Screen } from '../components/ui';
 import { dayMonth } from '../services/format';
+import { planText } from '../services/planTexts';
 import { askCoachLater, planProfileKey } from '../services/aiPlan';
 
 const LIGHTER: Record<Pace, Pace | null> = { intense: 'medium', medium: 'light', light: null };
@@ -82,6 +83,10 @@ export const AiAssistantScreen: React.FC = () => {
   const area = areaById(growth.area);
   const lighter = LIGHTER[growth.pace];
 
+  const weekName = (i: number) => t(`${i + 1}-hafta`, `${i + 1}-я неделя`, `Week ${i + 1}`);
+  // "Intermediate" is wider than the card at the size made for "5.5".
+  const longLevels = [growth.levelFrom, growth.levelTo].some((l) => planText(l, language).length > 11);
+
   const makeLighter = () => {
     // A plan from the coach is changed by the coach; changing the pace here would replace it with the template.
     if (plan.source === 'ai') {
@@ -103,14 +108,14 @@ export const AiAssistantScreen: React.FC = () => {
       setCurrentScreen('matches');
       return;
     }
-    const topic = pickPartnerTopic(growth.area, Number(today.replace(/-/g, '')));
+    const topic = planText(pickPartnerTopic(growth.area, Number(today.replace(/-/g, ''))), language);
     sendThreadMessage(activePartner.id, `${t('Bugungi mavzu', 'Тема дня', 'Today’s topic')}: "${topic}"`);
     showToast(t('Mavzu sherikka yuborildi', 'Тема отправлена партнёру', 'Topic sent to your partner'));
   };
 
   const addToToday = () => {
     const minutes = Math.max(10, Math.round(plan.dailyMinutes / Math.max(1, week.items.length)));
-    addTasksForToday(week.items.map((title) => ({ title, minutes })));
+    addTasksForToday(week.items.map((item) => ({ title: planText(item, language), minutes })));
     setCurrentScreen('home');
   };
 
@@ -130,8 +135,8 @@ export const AiAssistantScreen: React.FC = () => {
         <p className="text-[15px] opacity-75">
           {t('Katta maqsad', 'Большая цель', 'Big goal')} · {pick(area.label, language)} · {plan.durationWeeks} {t('hafta', 'нед', 'weeks')}
         </p>
-        <p className="mt-2 text-[56px] leading-none font-extrabold tracking-tight tabular">
-          {growth.levelFrom} <span className="text-[34px] align-middle opacity-80">→</span> {growth.levelTo}
+        <p className={`mt-2 leading-none font-extrabold tracking-tight tabular ${longLevels ? 'text-[44px]' : 'text-[56px]'}`}>
+          {planText(growth.levelFrom, language)} <span className="text-[34px] align-middle opacity-80">→</span> {planText(growth.levelTo, language)}
         </p>
         <div className="mt-5 flex gap-1.5" aria-hidden>
           {weeks.map((_, i) => (
@@ -143,7 +148,7 @@ export const AiAssistantScreen: React.FC = () => {
           ))}
         </div>
         <p className="mt-3 text-[15px] opacity-75">
-          {currentWeek + 1}-{t('hafta', 'неделя', 'week')} · {t(`reja ${progressPct}% bajarildi`, `план выполнен на ${progressPct}%`, `${progressPct}% of plan done`)}
+          {weekName(currentWeek)} · {t(`reja ${progressPct}% bajarildi`, `план выполнен на ${progressPct}%`, `${progressPct}% of plan done`)}
         </p>
       </section>
 
@@ -185,7 +190,7 @@ export const AiAssistantScreen: React.FC = () => {
               i === selected ? 'bg-invert text-invert-ink' : 'text-muted'
             }`}
           >
-            {i + 1}-{t('hafta', 'нед', 'wk')}
+            {t(`${i + 1}-hafta`, `${i + 1} нед`, `Wk ${i + 1}`)}
           </button>
         ))}
       </div>
@@ -193,7 +198,7 @@ export const AiAssistantScreen: React.FC = () => {
       <section className="gm-card mt-4 p-5">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-[19px] font-extrabold leading-snug">
-            {selected + 1}-{t('hafta', 'неделя', 'week')}: {week.title}
+            {weekName(selected)}: {planText(week.title, language)}
           </h2>
           <span className="flex items-center gap-1.5 text-[15px] text-muted shrink-0">
             <Clock size={16} /> {week.hours} {t('soat', 'ч', 'h')}
@@ -206,7 +211,7 @@ export const AiAssistantScreen: React.FC = () => {
               <span className="w-8 h-8 shrink-0 rounded-full bg-blue-soft text-blue text-[15px] font-bold flex items-center justify-center">
                 {i + 1}
               </span>
-              <span className="pt-1 text-[17px] leading-snug">{item}</span>
+              <span className="pt-1 text-[17px] leading-snug">{planText(item, language)}</span>
             </li>
           ))}
         </ol>

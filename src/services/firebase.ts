@@ -12,6 +12,7 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { say, serverError } from './lang';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyChQpSH2KWGRLDCqYY8ayhHmqt-IAxR4wM',
@@ -357,7 +358,7 @@ export async function signInWithRealGoogle(): Promise<FirebaseSessionUser> {
     });
     const startData = await startRes.json().catch(() => ({}));
     if (!startRes.ok || !startData?.stateId) {
-      throw new Error("Google kirish serveriga ulanib bo'lmadi.");
+      throw new Error(say("Google kirish serveriga ulanib bo'lmadi.", 'Нет связи с сервером входа Google.', 'Could not reach the Google sign-in server.'));
     }
 
     const stateId = String(startData.stateId);
@@ -390,7 +391,7 @@ export async function signInWithRealGoogle(): Promise<FirebaseSessionUser> {
         // continue polling
       }
     }
-    throw new Error("Google orqali kirish vaqti tugadi. Qaytadan urinib ko'ring.");
+    throw new Error(say("Google orqali kirish vaqti tugadi. Qaytadan urinib ko'ring.", 'Время входа через Google истекло. Попробуйте снова.', 'Google sign-in timed out. Please try again.'));
   }
 
   if (Capacitor.isNativePlatform()) {
@@ -409,7 +410,7 @@ export async function signInWithRealGoogle(): Promise<FirebaseSessionUser> {
 
       const uid = fbUser?.uid || res.user?.uid;
       if (!uid) {
-        throw new Error('Google Sign-In did not return a user ID.');
+        throw new Error(say('Google orqali kirib bo‘lmadi. Qaytadan urinib ko‘ring.', 'Не удалось войти через Google. Попробуйте снова.', 'Google sign-in did not work. Please try again.'));
       }
 
       return await ensureLiveFirestoreUser({
@@ -429,13 +430,14 @@ export async function signInWithRealGoogle(): Promise<FirebaseSessionUser> {
         msg.includes('12500')
       ) {
         throw new Error(
-          "Google kirish uchun Firebase Console'ga Android SHA-1 kalitini qo'shish kerak (yoki hozir Telegram orqali kiring)."
+          say('Google orqali kirish hozir ishlamayapti. Telegram orqali kiring.', 'Вход через Google сейчас не работает. Войдите через Telegram.', 'Google sign-in is not working right now. Please use Telegram.')
         );
       }
       if (msg.includes('cancel') || msg.includes('12501') || msg.includes('CANCELED')) {
-        throw new Error('Google orqali kirish bekor qilindi.');
+        throw new Error(say('Google orqali kirish bekor qilindi.', 'Вход через Google отменён.', 'Google sign-in was cancelled.'));
       }
-      throw new Error(msg || 'Google orqali kirishda xatolik yuz berdi.');
+      console.warn('[auth] google', err);
+      throw new Error(say('Google orqali kirib bo‘lmadi. Qaytadan urinib ko‘ring.', 'Не удалось войти через Google. Попробуйте снова.', 'Google sign-in did not work. Please try again.'));
     }
   } else {
     try {
@@ -451,12 +453,13 @@ export async function signInWithRealGoogle(): Promise<FirebaseSessionUser> {
     } catch (err: any) {
       const code = String(err?.code || '');
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        throw new Error('Google kirish oynasi yopildi. Qaytadan urinib ko‘ring.');
+        throw new Error(say('Google kirish oynasi yopildi. Qaytadan urinib ko‘ring.', 'Окно входа Google закрыто. Попробуйте снова.', 'The Google window was closed. Please try again.'));
       }
       if (code === 'auth/unauthorized-domain') {
-        throw new Error("Ushbu domen Firebase Auth ro'yxatiga qo'shilmagan.");
+        throw new Error(say('Bu saytda Google orqali kirish ishlamaydi.', 'Вход через Google на этом сайте не работает.', 'Google sign-in does not work on this site.'));
       }
-      throw new Error(err?.message || 'Google orqali kirishda xatolik yuz berdi.');
+      console.warn('[auth] google', err);
+      throw new Error(say('Google orqali kirib bo‘lmadi. Qaytadan urinib ko‘ring.', 'Не удалось войти через Google. Попробуйте снова.', 'Google sign-in did not work. Please try again.'));
     }
   }
 }
@@ -465,7 +468,7 @@ export async function completeGoogleChromeBridge(stateId: string): Promise<void>
   const cred = await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
   const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
   if (!oauthCred?.idToken && !oauthCred?.accessToken) {
-    throw new Error('Google OAuth token olinmadi.');
+    throw new Error(say('Google orqali kirib bo‘lmadi. Qaytadan urinib ko‘ring.', 'Не удалось войти через Google. Попробуйте снова.', 'Google sign-in did not work. Please try again.'));
   }
   const { res } = await fetchAuthBackend('/api/auth/google/complete', {
     method: 'POST',
@@ -477,7 +480,7 @@ export async function completeGoogleChromeBridge(stateId: string): Promise<void>
     }),
   });
   if (!res.ok) {
-    throw new Error('Google sessiyani tasdiqlashda xatolik yuz berdi.');
+    throw new Error(say('Google orqali kirib bo‘lmadi. Qaytadan urinib ko‘ring.', 'Не удалось войти через Google. Попробуйте снова.', 'Google sign-in did not work. Please try again.'));
   }
   await signOut(firebaseAuth).catch(() => {});
   try {
@@ -527,7 +530,8 @@ async function fetchAuthBackend(
       lastErr = err;
     }
   }
-  throw lastErr || new Error("Auth serveriga ulanib bo'lmadi.");
+  console.warn('[auth] server unreachable', lastErr);
+  throw new Error(say("Serverga ulanib bo'lmadi. Internetni tekshiring.", 'Нет связи с сервером. Проверьте интернет.', 'Could not reach the server. Check your connection.'));
 }
 
 export async function startTelegramAuth(): Promise<{
@@ -543,7 +547,7 @@ export async function startTelegramAuth(): Promise<{
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err: any = new Error(
-      data?.message || "Telegram bot hali ulanmagan (.env ga TELEGRAM_BOT_TOKEN qo'shing)."
+      serverError(data?.error) || serverError('BOT_NOT_CONFIGURED')
     );
     err.code = data?.error || 'TELEGRAM_START_FAILED';
     throw err;
@@ -577,7 +581,7 @@ export async function openTelegramDeepLink(
 
 async function signInTelegramToFirebase(customToken: unknown): Promise<void> {
   if (typeof customToken !== 'string' || !customToken) {
-    throw new Error("Server Firebase token bermadi. Serverda FIREBASE_SERVICE_ACCOUNT sozlanganini tekshiring.");
+    throw new Error(serverError('AUTH_NOT_CONFIGURED'));
   }
   await signInWithCustomToken(firebaseAuth, customToken);
 }
@@ -631,7 +635,8 @@ export async function verifyTelegramOtp(
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.verified || !data?.user) {
     throw new Error(
-      data?.message || "Kod noto'g'ri yoki muddati tugagan. Qaytadan urinib ko'ring."
+      serverError(data?.error) ||
+        say("Kod noto'g'ri yoki muddati tugagan. Qaytadan urinib ko'ring.", 'Неверный или просроченный код. Попробуйте снова.', 'Wrong or expired code. Please try again.')
     );
   }
   await signInTelegramToFirebase(data.customToken);
@@ -776,11 +781,11 @@ export async function callApi(path: string, body: unknown): Promise<any> {
 
 export async function deleteAccountOnServer(): Promise<void> {
   const headers = await getAuthHeaders();
-  if (!headers.Authorization) throw new Error("Avval hisobingizga kiring.");
+  if (!headers.Authorization) throw new Error(serverError('UNAUTHENTICATED'));
   const { res } = await fetchAuthBackend('/api/account', { method: 'DELETE', headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body?.message || "Hisobni o'chirib bo'lmadi. Qayta urinib ko'ring.");
+    throw new Error(serverError(body?.error) || serverError('DELETE_FAILED'));
   }
   await realFirebaseSignOut();
 }

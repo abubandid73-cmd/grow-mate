@@ -6,6 +6,7 @@ import { PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
 import { TRUST_START } from '../services/growth';
 import { AVATAR_COLORS, Avatar, BackButton, Chip, IconButton, InvertButton, PrimaryButton, Screen } from '../components/ui';
 import { regionLabel } from '../services/regions';
+import { planText } from '../services/planTexts';
 
 const MAX_SUGGESTIONS = 3;
 
@@ -42,7 +43,7 @@ export const MatchesScreen: React.FC = () => {
   const subtitle = (p: Person) => {
     const g = p.growth;
     const parts = [pick(areaById(g?.area).label, language)];
-    if (g?.levelFrom && g?.levelTo) parts.push(`${g.levelFrom} → ${g.levelTo}`);
+    if (g?.levelFrom && g?.levelTo) parts.push(`${planText(g.levelFrom, language)} → ${planText(g.levelTo, language)}`);
     if (p.location) parts.push(regionLabel(p.location, language));
     return parts.join(' · ');
   };
@@ -54,7 +55,7 @@ export const MatchesScreen: React.FC = () => {
       pick(TIME_SLOTS.find((s) => s.id === g.timeSlot)!.label, language),
       pick(PACES.find((s) => s.id === g.pace)!.label, language),
     ];
-    if (g.weakArea) out.push(`${g.weakArea} ${t('zaif', 'слабо', 'weak')}`);
+    if (g.weakArea) out.push(`${planText(g.weakArea, language)} ${t('zaif', 'слабо', 'weak')}`);
     else if ((p.trust ?? TRUST_START) === TRUST_START && !p.streak) out.push(t('Yangi', 'Новый', 'New'));
     return out;
   };

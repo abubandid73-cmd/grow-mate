@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { GoalArea, Pace, TimeSlot } from '../types';
 import { AREAS, PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
 import { REGION_NAMES, canonicalRegion, regionLabel } from '../services/regions';
+import { planText } from '../services/planTexts';
 import { BackButton, PrimaryButton, Screen, StepDots } from '../components/ui';
 
 const OptionPill: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode }> = ({
@@ -158,7 +159,7 @@ export const GoalOnboardingQuiz: React.FC = () => {
                   }
                 }}
               >
-                {l}
+                {planText(l, language)}
               </OptionPill>
             ))}
           </Field>
@@ -167,7 +168,7 @@ export const GoalOnboardingQuiz: React.FC = () => {
             <Field label={t('Maqsad', 'Цель', 'Target')}>
               {targetLevels.map((l) => (
                 <OptionPill key={l} active={levelTo === l} onClick={() => setLevelTo(l)}>
-                  {l}
+                  {planText(l, language)}
                 </OptionPill>
               ))}
             </Field>
@@ -192,7 +193,7 @@ export const GoalOnboardingQuiz: React.FC = () => {
           <Field label={t('Zaif tomoningiz (ixtiyoriy)', 'Слабое место (необязательно)', 'Weak spot (optional)')}>
             {info.skills.map((s) => (
               <OptionPill key={s} active={weakArea === s} onClick={() => setWeakArea(weakArea === s ? '' : s)}>
-                {s}
+                {planText(s, language)}
               </OptionPill>
             ))}
           </Field>

@@ -110,7 +110,7 @@ export function buildWeeklyPlan(growth: GrowthProfile, startedOn: string): AIGen
   };
 }
 
-const PARTNER_TOPICS: Record<GoalArea, string[]> = {
+export const PARTNER_TOPICS: Record<GoalArea, string[]> = {
   ielts: ['Remote work', 'Social media and teenagers', 'Public transport in big cities', 'Online education', 'Tourism and local culture', 'Climate change and daily habits'],
   coding: ['Bugungi eng qiyin bug', 'Bitta algoritmni bir-biringizga tushuntiring', 'Loyihadagi keyingi funksiya', 'Code review: 1 ta PR'],
   sport: ['Haftalik eng yaxshi mashg‘ulot', 'Ovqatlanishdagi bitta o‘zgarish', 'Keyingi haftaning challenge’i'],

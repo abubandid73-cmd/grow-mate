@@ -403,7 +403,7 @@ export const ModalContainer: React.FC = () => {
 
             <button
               onClick={closeModal}
-              aria-label="Yopish"
+              aria-label={t('Yopish', 'Закрыть', 'Close')}
               className="w-11 h-11 shrink-0 rounded-full bg-surface-2 flex items-center justify-center text-muted hover:text-ink active:scale-95 transition-transform"
             >
               <X size={20} />
@@ -438,7 +438,7 @@ export const ModalContainer: React.FC = () => {
 
                   <button
                     onClick={() => shareGoalPost(liveGoalPost.id)}
-                    aria-label="Ulashish"
+                    aria-label={t('Ulashish', 'Поделиться', 'Share')}
                     className="w-11 h-11 flex items-center justify-center rounded-full border bg-surface-2 border-line text-muted hover:text-ink"
                   >
                     <Share2 size={18} />
@@ -446,7 +446,7 @@ export const ModalContainer: React.FC = () => {
 
                   <button
                     onClick={() => toggleSaveGoalPost(liveGoalPost.id)}
-                    aria-label="Saqlash"
+                    aria-label={t('Saqlash', 'Сохранить', 'Save')}
                     className={`w-11 h-11 flex items-center justify-center rounded-full border ${
                       savedPostIds.includes(liveGoalPost.id)
                         ? 'bg-accent-soft border-accent text-accent'
@@ -806,7 +806,7 @@ export const ModalContainer: React.FC = () => {
                 }}
                 className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
-                <span>📄 E'lon tafsilotlari va izohlar</span>
+                <span>📄 {t("E'lon tafsilotlari va izohlar", 'Подробности и комментарии', 'Post details and comments')}</span>
                 <span>&rarr;</span>
               </button>
 
@@ -819,8 +819,8 @@ export const ModalContainer: React.FC = () => {
               >
                 <span>
                   {savedPostIds.includes(liveGoalPost.id)
-                    ? "🔖 Saqlanganlardan olib tashlash"
-                    : "🔖 Saqlanganlarga qo'shish"}
+                    ? t('🔖 Saqlanganlardan olib tashlash', '🔖 Убрать из сохранённых', '🔖 Remove from saved')
+                    : t("🔖 Saqlanganlarga qo'shish", '🔖 Сохранить', '🔖 Save')}
                 </span>
                 <Bookmark size={15} />
               </button>
@@ -832,7 +832,7 @@ export const ModalContainer: React.FC = () => {
                 }}
                 className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
-                <span>🔗 Havolani ulashish (Share)</span>
+                <span>🔗 {t('Havolani ulashish', 'Поделиться ссылкой', 'Share link')}</span>
                 <Share2 size={15} />
               </button>
 
@@ -846,14 +846,14 @@ export const ModalContainer: React.FC = () => {
                     }}
                     className="w-full p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold flex items-center justify-between"
                   >
-                    <span>✏️ E'lonni tahrirlash</span>
+                    <span>✏️ {t("E'lonni tahrirlash", 'Редактировать объявление', 'Edit post')}</span>
                     <Edit3 size={15} />
                   </button>
                   <button
                     onClick={() => deleteGoalPost(liveGoalPost.id)}
                     className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold flex items-center justify-between"
                   >
-                    <span>🗑️ E'lonni o'chirish</span>
+                    <span>🗑️ {t("E'lonni o'chirish", 'Удалить объявление', 'Delete post')}</span>
                     <Trash2 size={15} />
                   </button>
                 </>
@@ -867,7 +867,7 @@ export const ModalContainer: React.FC = () => {
                   }}
                   className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-[15px] font-bold flex items-center justify-between"
                 >
-                  <span>⚠️ Shikoyat yuborish (Report Post)</span>
+                  <span>⚠️ {t('Shikoyat yuborish', 'Пожаловаться', 'Report post')}</span>
                   <ShieldAlert size={15} className="text-amber" />
                 </button>
               )}
@@ -1069,13 +1069,13 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'match-preferences' && (
             <div className="py-3.5 space-y-3">
               <p className="text-[15px] text-muted">
-                AI Match mezonlarini o'zgartiring va tavsiyalarni yangilang:
+                {t("Mezonlarni o'zgartiring va tavsiyalarni yangilang:", 'Измените критерии, чтобы обновить рекомендации:', 'Change what you are looking for to refresh the suggestions:')}
               </p>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold text-muted mb-1">
-                    Minimal yosh
+                    {t('Minimal yosh', 'Минимальный возраст', 'Minimum age')}
                   </label>
                   <input
                     type="number"
@@ -1088,7 +1088,7 @@ export const ModalContainer: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-muted mb-1">
-                    Maksimal yosh
+                    {t('Maksimal yosh', 'Максимальный возраст', 'Maximum age')}
                   </label>
                   <input
                     type="number"
@@ -1103,7 +1103,7 @@ export const ModalContainer: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold text-muted mb-1">
-                  Muloqot tili va hudud
+                  {t('Muloqot tili va hudud', 'Язык общения и регион', 'Language and region')}
                 </label>
                 <input
                   type="text"
@@ -1115,23 +1115,23 @@ export const ModalContainer: React.FC = () => {
 
               <div>
                 <label className="block text-[11px] font-bold text-muted mb-1">
-                  Kunlik bo'sh vaqt
+                  {t("Kunlik bo'sh vaqt", 'Свободное время в день', 'Free time a day')}
                 </label>
                 <select
                   value={prefAvailability}
                   onChange={(e) => setPrefAvailability(e.target.value)}
                   className="w-full gm-input"
                 >
-                  <option value="30 daqiqa / kun">30 daqiqa / kun</option>
-                  <option value="60 daqiqa / kun">60 daqiqa / kun</option>
-                  <option value="90 daqiqa / kun">90 daqiqa / kun</option>
-                  <option value="2+ soat / kun">2+ soat / kun</option>
+                  <option value="30 daqiqa / kun">{t('30 daqiqa / kun', '30 минут в день', '30 min a day')}</option>
+                  <option value="60 daqiqa / kun">{t('60 daqiqa / kun', '60 минут в день', '60 min a day')}</option>
+                  <option value="90 daqiqa / kun">{t('90 daqiqa / kun', '90 минут в день', '90 min a day')}</option>
+                  <option value="2+ soat / kun">{t('2+ soat / kun', '2+ часа в день', '2+ hours a day')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-muted mb-1">
-                  Mas'uliyat darajasi (Commitment)
+                  {t("Mas'uliyat darajasi", 'Уровень ответственности', 'Commitment level')}
                 </label>
                 <select
                   value={prefCommitment}
@@ -1140,10 +1140,10 @@ export const ModalContainer: React.FC = () => {
                   }
                   className="w-full gm-input"
                 >
-                  <option value="intense">Yuqori (Har kuni)</option>
-                  <option value="consistent">O'rtacha (Haftada 4-5 kun)</option>
-                  <option value="casual">Moslashuvchan</option>
-                  <option value="any">Barchasi</option>
+                  <option value="intense">{t('Yuqori (Har kuni)', 'Высокий (каждый день)', 'High (every day)')}</option>
+                  <option value="consistent">{t("O'rtacha (Haftada 4-5 kun)", 'Средний (4–5 дней в неделю)', 'Medium (4–5 days a week)')}</option>
+                  <option value="casual">{t('Moslashuvchan', 'Гибкий', 'Flexible')}</option>
+                  <option value="any">{t('Barchasi', 'Любой', 'Any')}</option>
                 </select>
               </div>
 
@@ -1161,7 +1161,7 @@ export const ModalContainer: React.FC = () => {
                 }}
                 className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
               >
-                Mezonlarni saqlash
+                {t('Mezonlarni saqlash', 'Сохранить критерии', 'Save preferences')}
               </button>
             </div>
           )}
@@ -1741,7 +1741,7 @@ export const ModalContainer: React.FC = () => {
               <button
                 onClick={() => {
                   if (!eventTitle.trim()) {
-                    showToast('Tadbir nomini kiriting');
+                    showToast(t('Tadbir nomini kiriting', 'Введите название события', 'Enter an event name'));
                     return;
                   }
                   const rawCustomEv = customEventDuration.trim();
@@ -1811,7 +1811,7 @@ export const ModalContainer: React.FC = () => {
               <button
                 onClick={() => {
                   if (!projTitle.trim()) {
-                    showToast('Loyiha nomini kiriting');
+                    showToast(t('Loyiha nomini kiriting', 'Введите название проекта', 'Enter a project name'));
                     return;
                   }
                   addProject({
@@ -2052,7 +2052,7 @@ export const ModalContainer: React.FC = () => {
               <button
                 onClick={() => {
                   if (!goalTitle.trim()) {
-                    showToast('Maqsad nomini kiriting');
+                    showToast(t('Maqsad nomini kiriting', 'Введите название цели', 'Enter a goal name'));
                     return;
                   }
                   if (goalCategoryId === 'other' && customGoalCategory.trim()) {
@@ -2253,7 +2253,7 @@ export const ModalContainer: React.FC = () => {
                 <button
                   onClick={() => {
                     if (!routineTitle.trim()) {
-                      showToast('Odat nomini kiriting');
+                      showToast(t('Odat nomini kiriting', 'Введите название привычки', 'Enter a habit name'));
                       return;
                     }
                     if (modalPayload && modalPayload.id) {
@@ -2277,7 +2277,7 @@ export const ModalContainer: React.FC = () => {
                         ...activeAIPlan,
                         routines: [...activeAIPlan.routines, newItem],
                       });
-                      showToast("Yangi odat AI rejaga qo'shildi!");
+                      showToast(t("Yangi odat AI rejaga qo'shildi!", 'Новая привычка добавлена в ИИ-план!', 'New habit added to your AI plan!'));
                     }
                     closeModal();
                   }}
@@ -2532,7 +2532,7 @@ export const ModalContainer: React.FC = () => {
               </div>
 
               <div>
-                <label className="gm-label" htmlFor="ep-username">Username</label>
+                <label className="gm-label" htmlFor="ep-username">{t('Foydalanuvchi nomi', 'Имя пользователя', 'Username')}</label>
                 <div className="relative">
                   <span className="absolute left-[18px] top-1/2 -translate-y-1/2 text-[16px] font-bold text-dim">@</span>
                   <input
@@ -2591,7 +2591,7 @@ export const ModalContainer: React.FC = () => {
               )}
 
               <div>
-                <label className="gm-label" htmlFor="ep-bio">Bio</label>
+                <label className="gm-label" htmlFor="ep-bio">{t('O‘zim haqimda', 'О себе', 'Bio')}</label>
                 <textarea
                   id="ep-bio"
                   value={editBio}
@@ -2667,10 +2667,10 @@ export const ModalContainer: React.FC = () => {
               <button
                 onClick={() => {
                   if (!supportMsg.trim()) {
-                    showToast('Xabar matnini kiriting');
+                    showToast(t('Xabar matnini kiriting', 'Введите текст сообщения', 'Enter your message'));
                     return;
                   }
-                  showToast("Murojaatingiz qabul qilindi! Tez orada javob beramiz.");
+                  showToast(t("Murojaatingiz qabul qilindi! Tez orada javob beramiz.", 'Обращение принято! Скоро ответим.', 'We got your message and will reply soon!'));
                   setSupportMsg('');
                   closeModal();
                 }}

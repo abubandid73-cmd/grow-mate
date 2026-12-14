@@ -1,3 +1,4 @@
+import { say } from '../../services/lang';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, Loader2 } from 'lucide-react';
@@ -51,8 +52,8 @@ export const IconButton: React.FC<
   </button>
 );
 
-export const BackButton: React.FC<{ onClick: () => void; label?: string }> = ({ onClick, label = 'Orqaga' }) => (
-  <IconButton label={label} onClick={onClick}>
+export const BackButton: React.FC<{ onClick: () => void; label?: string }> = ({ onClick, label }) => (
+  <IconButton label={label || say('Orqaga', 'Назад', 'Back')} onClick={onClick}>
     <ChevronLeft size={24} strokeWidth={2.2} />
   </IconButton>
 );

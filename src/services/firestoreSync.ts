@@ -17,6 +17,7 @@ import {
   arrayRemove,
 } from 'firebase/firestore';
 import { TEST_USER, firebaseAuth, firestoreDb, syncGoalPostToFirestore } from './firebase';
+import { say } from './lang';
 import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
 
 export function getGoalGroupThreadId(postId: string): string {
@@ -692,7 +693,7 @@ const PROOF_MAX_DATAURL = 900 * 1024;
 export const PROOF_REF_PREFIX = 'fsproof:';
 
 const failedProof = () =>
-  new Error("Isbot faylini yuklab bo'lmadi. Keyinroq urinib ko'ring yoki isbotsiz yuboring.");
+  new Error(say("Isbot faylini yuklab bo'lmadi. Keyinroq urinib ko'ring yoki isbotsiz yuboring.", 'Не удалось загрузить файл. Попробуйте позже или отправьте без подтверждения.', 'Could not upload the proof. Try later or send without it.'));
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -723,13 +724,13 @@ async function compressImage(file: Blob): Promise<string> {
   } finally {
     bitmap.close();
   }
-  throw new Error('Rasm juda katta, boshqasini tanlang');
+  throw new Error(say('Rasm juda katta, boshqasini tanlang', 'Фото слишком большое, выберите другое', 'The photo is too large, pick another one'));
 }
 
 export async function uploadProofFile(uid: string, date: string, file: Blob, _ext: string): Promise<string> {
   const dataUrl = file.type.startsWith('image/') ? await compressImage(file) : await blobToDataUrl(file);
   if (dataUrl.length > PROOF_MAX_DATAURL) {
-    throw new Error('Audio juda uzun, 60 soniyagacha yozing');
+    throw new Error(say('Audio juda uzun, 60 soniyagacha yozing', 'Аудио слишком длинное, запишите до 60 секунд', 'The recording is too long, keep it under 60 seconds'));
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
