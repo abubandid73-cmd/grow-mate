@@ -1,10 +1,10 @@
 {
-  "build": 26,
-  "version": "1.24",
+  "build": 27,
+  "version": "1.25",
   "minBuild": 0,
   "notes": {
-    "uz": "Vazifa, maqsad va ballaringiz endi hisobingizda saqlanadi: ilovani qayta o‘rnatsangiz ham yo‘qolmaydi.",
-    "ru": "Задачи, цели и баллы теперь хранятся в вашем аккаунте и не пропадут при переустановке.",
-    "en": "Your tasks, goals and points are now kept in your account, so they survive a reinstall."
+    "uz": "Xabarlar, oynalar va haftalik reja endi siz tanlagan tilda chiqadi.",
+    "ru": "Сообщения, окна и недельный план теперь на выбранном вами языке.",
+    "en": "Messages, windows and the weekly plan now follow the language you chose."
   }
 }

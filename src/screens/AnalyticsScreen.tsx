@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { addDays, minutesByDay, skillBreakdown, weekDays, weekStart } from '../services/growth';
 import { dayMonth, minutesToHours, shortWeekdays } from '../services/format';
+import { planText } from '../services/planTexts';
 import { Screen, Segmented, StatTile } from '../components/ui';
 
 type Range = 'week' | 'month';
@@ -93,9 +94,9 @@ export const AnalyticsScreen: React.FC = () => {
           </div>
         </div>
         <div className="mt-5 flex gap-3">
-          <StatTile value={`${inRange.length}/${elapsedDays.length}`} label="check-in" />
+          <StatTile value={`${inRange.length}/${elapsedDays.length}`} label={t('check-in', 'чек-ин', 'check-ins')} />
           <StatTile value={`${proofPct}%`} label={t('isbotli', 'с пруфом', 'with proof')} tone="accent" />
-          <StatTile value={isPartnerConnected ? sharedStreak : personalStreak} label="streak" />
+          <StatTile value={isPartnerConnected ? sharedStreak : personalStreak} label={t('ketma-ket', 'подряд', 'streak')} />
         </div>
       </section>
 
@@ -183,7 +184,7 @@ export const AnalyticsScreen: React.FC = () => {
           <ul className="mt-4 space-y-3.5">
             {skills.slice(0, 6).map((s) => (
               <li key={s.skill} className="grid grid-cols-[96px_1fr_48px] items-center gap-3">
-                <span className="text-[16px] font-semibold truncate">{s.skill}</span>
+                <span className="text-[16px] font-semibold truncate">{planText(s.skill, language)}</span>
                 <span className="h-2.5 rounded-full bg-surface-3 overflow-hidden">
                   <span
                     className="block h-full rounded-full"

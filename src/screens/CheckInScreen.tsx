@@ -3,6 +3,7 @@ import { Check, Image as ImageIcon, Mic, Plus, Square, Upload, X } from 'lucide-
 import { useApp } from '../context/AppContext';
 import { CheckInItem, Mood, ProofType } from '../types';
 import { PROOF_POINTS, skillForTitle } from '../services/growth';
+import { planText } from '../services/planTexts';
 import { IconButton, PrimaryButton, Screen } from '../components/ui';
 
 // Proofs are stored in Firestore (1 MiB per doc), so audio stays short and low-bitrate.
@@ -14,7 +15,7 @@ function parseMinutes(duration?: string): number {
 }
 
 export const CheckInScreen: React.FC = () => {
-  const { t, tasks, today, todayCheckIn, activeAIPlan, submitCheckIn, toggleTask, navigateBack, showToast } = useApp();
+  const { t, language, tasks, today, todayCheckIn, activeAIPlan, submitCheckIn, toggleTask, navigateBack, showToast } = useApp();
 
   const todayTasks = tasks.filter((tk) => tk.date === today);
   const options: { key: string; item: CheckInItem; taskId?: string }[] =
@@ -26,7 +27,7 @@ export const CheckInScreen: React.FC = () => {
         }))
       : activeAIPlan.routines.map((r) => ({
           key: r.id,
-          item: { title: r.title, minutes: parseMinutes(r.duration), skill: skillForTitle(r.title) },
+          item: { title: planText(r.title, language), minutes: parseMinutes(r.duration), skill: skillForTitle(r.title) },
         }));
 
   const [extra, setExtra] = useState<CheckInItem[]>([]);

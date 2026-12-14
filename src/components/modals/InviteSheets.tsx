@@ -3,6 +3,7 @@ import { Copy, Send } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Person } from '../../types';
 import { areaById, pick } from '../../services/areas';
+import { planText } from '../../services/planTexts';
 import { inviteUrl, newInviteCode, parseInviteCode, telegramShareUrl } from '../../services/inviteCode';
 import { myInviteCode } from '../../services/invite';
 import { Avatar } from '../ui';
@@ -15,7 +16,7 @@ export const InviteSheet: React.FC<{ person: Person }> = ({ person }) => {
   const state = connectionStates[person.id] || 'none';
   const askedMe = incomingRequests.includes(person.id);
   const g = person.growth;
-  const goal = g ? [pick(areaById(g.area).label, language), g.levelFrom && g.levelTo ? `${g.levelFrom} → ${g.levelTo}` : ''].filter(Boolean).join(' · ') : '';
+  const goal = g ? [pick(areaById(g.area).label, language), g.levelFrom && g.levelTo ? `${planText(g.levelFrom, language)} → ${planText(g.levelTo, language)}` : ''].filter(Boolean).join(' · ') : '';
 
   const action =
     state === 'connected'

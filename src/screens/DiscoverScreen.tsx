@@ -296,7 +296,7 @@ export const DiscoverScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => rejectGoalJoinRequest(post.id, req.userId)}
-                    aria-label="Decline"
+                    aria-label={t('Rad etish', 'Отклонить', 'Decline')}
                     className="w-8 h-8 rounded-full bg-surface text-muted hover:text-rose-500 flex items-center justify-center border border-line active:scale-95 transition-transform"
                   >
                     <X size={13} />
@@ -463,7 +463,7 @@ export const DiscoverScreen: React.FC = () => {
                       </span>
                       {post.boosted && (
                         <span className="h-7 px-3 rounded-full bg-amber-soft text-amber text-[13px] font-extrabold inline-flex items-center">
-                          TOP
+                          {t('TOP', 'ТОП', 'TOP')}
                         </span>
                       )}
                     </div>

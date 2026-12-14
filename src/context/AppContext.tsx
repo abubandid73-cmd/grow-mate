@@ -1337,7 +1337,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     } catch (err) {
       accountSync.pause(false);
       accountClosed.current = false;
-      showToast((err as Error)?.message || "Hisobni o'chirib bo'lmadi.");
+      showToast((err as Error)?.message || t("Hisobni o'chirib bo'lmadi.", 'Не удалось удалить аккаунт.', 'Could not delete the account.'));
       throw err;
     }
     // Nothing of this account may stay on the phone either.
@@ -1574,7 +1574,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
 
   const sendConnectionRequest = (personId: string, known?: Person) => {
     if (connectionStates[personId] === 'pending' || connectionStates[personId] === 'connected') {
-      showToast("So'rov allaqachon yuborilgan");
+      showToast(t("So'rov allaqachon yuborilgan", 'Запрос уже отправлен', 'Request already sent'));
       return;
     }
     if (partners.length + outgoingPendingCount >= MAX_PARTNERS) {
@@ -1609,7 +1609,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       'match',
       'matches'
     );
-    showToast(`So'rov yuborildi: ${person?.name || 'Sherigingiz'} 🤝`);
+    showToast(t(`So'rov yuborildi: ${person?.name || 'Sherigingiz'} 🤝`, `Запрос отправлен: ${person?.name || 'партнёр'} 🤝`, `Request sent: ${person?.name || 'your partner'} 🤝`));
   };
 
   const acceptConnectionRequest = (personId: string) => {
@@ -1638,7 +1638,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     }
     track(AnalyticsEvent.FirstPartnerConnected, { personId });
     triggerConfetti();
-    showToast(`${person?.name || 'Sherigingiz'} bilan sheriklik boshlandi! 🎉`);
+    showToast(t(`${person?.name || 'Sherigingiz'} bilan sheriklik boshlandi! 🎉`, `Вы теперь партнёры: ${person?.name || 'новый партнёр'}! 🎉`, `You and ${person?.name || 'your partner'} are partners now! 🎉`));
   };
 
   const rejectConnectionRequest = (personId: string) => {
@@ -1658,7 +1658,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         updatedAt: new Date().toISOString(),
       }).catch(() => {});
     }
-    showToast(`${person?.name || 'Foydalanuvchi'} so'rovi rad etildi.`);
+    showToast(t(`${person?.name || 'Foydalanuvchi'} so'rovi rad etildi.`, `Запрос отклонён: ${person?.name || 'пользователь'}.`, `Request from ${person?.name || 'this user'} declined.`));
   };
 
   const cancelConnectionRequest = (personId: string) => {
@@ -1677,7 +1677,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         updatedAt: new Date().toISOString(),
       }).catch(() => {});
     }
-    showToast(`${person?.name || 'Sherigingiz'}ga yuborilgan so'rov bekor qilindi.`);
+    showToast(t(`${person?.name || 'Sherigingiz'}ga yuborilgan so'rov bekor qilindi.`, `Запрос отменён: ${person?.name || 'партнёр'}.`, `Request to ${person?.name || 'your partner'} cancelled.`));
   };
 
   const endPartnership = (personId: string) => {
@@ -1705,7 +1705,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       }
       return next;
     });
-    showToast('Sheriklik yakunlandi. Yangi sherik tanlashingiz mumkin.');
+    showToast(t('Sheriklik yakunlandi. Yangi sherik tanlashingiz mumkin.', 'Партнёрство завершено. Можно выбрать нового партнёра.', 'Partnership ended. You can pick a new partner.'));
   };
 
   // --- REAL-TIME CLOUD FIRESTORE LISTENERS (Live Goals, Real Users, Requests, Teams & Chat) ---
@@ -1815,8 +1815,12 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
             const key = `${post.id}:${req.userId}`;
             if (initialPostsLoadedRef.current && !seenGoalJoinRequestsRef.current.has(key)) {
               pushNotification(
-                '🙋 Yangi qo‘shilish so‘rovi!',
-                `${req.userName} «${post.title}» maqsadingizga qo‘shilmoqchi.`,
+                t('🙋 Yangi qo‘shilish so‘rovi!', '🙋 Новая заявка на вступление!', '🙋 New join request!'),
+                t(
+                  `${req.userName} «${post.title}» maqsadingizga qo‘shilmoqchi.`,
+                  `${req.userName} хочет присоединиться к вашей цели «${post.title}».`,
+                  `${req.userName} wants to join your goal «${post.title}».`
+                ),
                 'match',
                 'discover'
               );
@@ -2093,7 +2097,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       activePartner.id,
       `📅 Sherik check-in belgilandi: Soat ${time || '20:00'} — "${note || 'Kunlik sarhisob'}"`
     );
-    showToast(`Check-in belgilandi (${time || '20:00'}) ✅`);
+    showToast(t(`Check-in belgilandi (${time || '20:00'}) ✅`, `Check-in назначен (${time || '20:00'}) ✅`, `Check-in scheduled (${time || '20:00'}) ✅`));
   };
 
   const blockUser = (personId: string) => {
@@ -2120,13 +2124,13 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     setBlockedUserIds((prev) => (prev.includes(personId) ? prev : [...prev, personId]));
     setConnectionStates((prev) => ({ ...prev, [personId]: 'none' }));
     setIncomingRequests((prev) => prev.filter((id) => id !== personId));
-    showToast(`${person?.name || 'Foydalanuvchi'} bloklandi.`);
+    showToast(t(`${person?.name || 'Foydalanuvchi'} bloklandi.`, `Заблокировано: ${person?.name || 'пользователь'}.`, `${person?.name || 'User'} blocked.`));
     closeModal();
   };
 
   const unblockUser = (personId: string) => {
     setBlockedUserIds((prev) => prev.filter((id) => id !== personId));
-    showToast('Foydalanuvchi blokdan chiqarildi.');
+    showToast(t('Foydalanuvchi blokdan chiqarildi.', 'Пользователь разблокирован.', 'User unblocked.'));
   };
 
   const reportUser: AppContextType['reportUser'] = (
@@ -2140,21 +2144,21 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (!reporterId || !personId) return;
     submitReportLive({ reporterId, targetUid: personId, targetType: target.type, targetId: target.id, reason })
       .then(() => {
-        showToast(`${person?.name || 'Foydalanuvchi'} bo'yicha shikoyat yuborildi. Ko'rib chiqamiz.`);
+        showToast(t(`${person?.name || 'Foydalanuvchi'} bo'yicha shikoyat yuborildi. Ko'rib chiqamiz.`, `Жалоба отправлена: ${person?.name || 'пользователь'}. Мы её рассмотрим.`, `Report about ${person?.name || 'this user'} sent. We will look into it.`));
       })
       .catch(() => {
-        showToast("Shikoyatni yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.");
+        showToast(t("Shikoyatni yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.", 'Не удалось отправить жалобу. Проверьте интернет и попробуйте ещё раз.', 'Could not send the report. Check your connection and try again.'));
       });
   };
 
   const updateMatchPreferences = (updates: Partial<MatchPreferences>) => {
     setMatchPreferences((prev) => ({ ...prev, ...updates }));
-    showToast('Sherik tanlash mezonlari saqlandi!');
+    showToast(t('Sherik tanlash mezonlari saqlandi!', 'Критерии подбора сохранены!', 'Match preferences saved!'));
   };
 
   const updateSharingPermissions = (updates: Partial<SharingPermissions>) => {
     setSharingPermissions((prev) => ({ ...prev, ...updates }));
-    showToast('Sherik bilan ulashish ruxsatlari yangilandi!');
+    showToast(t('Sherik bilan ulashish ruxsatlari yangilandi!', 'Настройки доступа для партнёра обновлены!', 'Sharing settings updated!'));
   };
 
   // --- GOAL POSTS & COMMUNITY ---
@@ -2486,7 +2490,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (activeThreadId === roomId) {
       setActiveThreadId('');
     }
-    showToast(`«${post.title}» guruhidan chiqdingiz.`);
+    showToast(t(`«${post.title}» guruhidan chiqdingiz.`, `Вы вышли из группы «${post.title}».`, `You left the group «${post.title}».`));
   };
 
   const toggleJoinGoalPost = (postId: string) => {
@@ -2554,7 +2558,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const toggleSaveGoalPost = (postId: string) => {
     setSavedPostIds((prev) => {
       const exists = prev.includes(postId);
-      showToast(exists ? 'Saqlanganlardan olib tashlandi' : "Saqlanganlarga qo'shildi 🔖");
+      showToast(
+        exists
+          ? t('Saqlanganlardan olib tashlandi', 'Удалено из сохранённых', 'Removed from saved')
+          : t("Saqlanganlarga qo'shildi 🔖", 'Добавлено в сохранённые 🔖', 'Saved 🔖')
+      );
       return exists ? prev.filter((id) => id !== postId) : [postId, ...prev];
     });
   };
@@ -2589,9 +2597,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (!isJoined) {
       track(AnalyticsEvent.FirstTeamJoined, { teamId });
       triggerConfetti();
-      showToast(`${team?.name || 'Jamoa'}ga muvaffaqiyatli qo'shildingiz! 🎉`);
+      showToast(t(`${team?.name || 'Jamoa'}ga muvaffaqiyatli qo'shildingiz! 🎉`, `Вы вступили в «${team?.name || 'клуб'}»! 🎉`, `You joined ${team?.name || 'the club'}! 🎉`));
     } else {
-      showToast(`${team?.name || 'Jamoa'}dan chiqdingiz`);
+      showToast(t(`${team?.name || 'Jamoa'}dan chiqdingiz`, `Вы вышли из «${team?.name || 'клуб'}»`, `You left ${team?.name || 'the club'}`));
     }
   };
 
@@ -2657,7 +2665,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     }));
     track(AnalyticsEvent.FirstTeamJoined, { teamId: newTeam.id });
     triggerConfetti();
-    showToast(`"${name}" jamoasi yaratildi!`);
+    showToast(t(`"${name}" jamoasi yaratildi!`, `Клуб «${name}» создан!`, `Club "${name}" created!`));
     closeModal();
   };
 
@@ -2670,14 +2678,14 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         return updated;
       })
     );
-    showToast('Jamoa ma’lumotlari yangilandi!');
+    showToast(t('Jamoa ma’lumotlari yangilandi!', 'Данные клуба обновлены!', 'Club details updated!'));
     closeModal();
   };
 
   const deleteTeam = (teamId: string) => {
     const team = teams.find((tm) => tm.id === teamId);
     if (team?.ownerId && team.ownerId !== user.id) {
-      showToast('Faqat jamoa asoschisi jamoani o‘chira oladi');
+      showToast(t('Faqat jamoa asoschisi jamoani o‘chira oladi', 'Удалить клуб может только его основатель', 'Only the founder can delete the club'));
       return;
     }
     const remaining = teams.filter((tm) => tm.id !== teamId);
@@ -2713,7 +2721,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         };
       })
     );
-    showToast(`${person?.name || 'Sherigingiz'} jamoaga qo'shildi! 🤝`);
+    showToast(t(`${person?.name || 'Sherigingiz'} jamoaga qo'shildi! 🤝`, `Новый участник клуба: ${person?.name || 'ваш партнёр'}! 🤝`, `${person?.name || 'Your partner'} joined the club! 🤝`));
   };
 
   const acceptTeamInvitation = (teamId: string) => {
@@ -2728,7 +2736,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           : t
       )
     );
-    showToast('Jamoa taklifi rad etildi');
+    showToast(t('Jamoa taklifi rad etildi', 'Приглашение в клуб отклонено', 'Club invitation declined'));
   };
 
   const removeTeamMember = (teamId: string, memberId: string) => {
@@ -2739,7 +2747,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           : t
       )
     );
-    showToast("A'zo jamoadan chiqarildi");
+    showToast(t("A'zo jamoadan chiqarildi", 'Участник исключён из клуба', 'Member removed from the club'));
   };
 
   const changeTeamMemberRole = (
@@ -2754,7 +2762,12 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           : t
       )
     );
-    showToast(`A'zo roli "${role}" etib belgilandi`);
+    const label = {
+      owner: t('asoschi', 'основатель', 'founder'),
+      admin: t('admin', 'админ', 'admin'),
+      member: t("a'zo", 'участник', 'member'),
+    }[role];
+    showToast(t(`A'zoning yangi roli: ${label}`, `Новая роль участника: ${label}`, `New member role: ${label}`));
   };
 
   const addTeamTask = (teamId: string, title: string, assignedToId: string) => {
@@ -2777,7 +2790,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           : t
       )
     );
-    showToast("Jamoa vazifasi qo'shildi! ✅");
+    showToast(t("Jamoa vazifasi qo'shildi! ✅", 'Задача клуба добавлена! ✅', 'Club task added! ✅'));
   };
 
   const toggleTeamTask = (teamId: string, taskId: string) => {
@@ -2815,7 +2828,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
     setUser((u) => ({ ...u, xp: u.xp + 40 }));
     triggerConfetti();
-    showToast('Jamoa Challenge kunlik qadami bajarildi! +40 XP 🏆');
+    showToast(t('Jamoa Challenge kunlik qadami bajarildi! +40 XP 🏆', 'Дневной шаг челленджа клуба выполнен! +40 XP 🏆', 'Club challenge step done for today! +40 XP 🏆'));
   };
 
   // --- CHAT & MESSAGING (Real-Time Cloud Firestore Canonical DM Rooms) ---
@@ -2989,7 +3002,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       [threadId]: (prev[threadId] || []).filter((m) => m.id !== messageId),
       [canonicalRoomId]: (prev[canonicalRoomId] || []).filter((m) => m.id !== messageId),
     }));
-    showToast("Xabar o'chirildi");
+    showToast(t("Xabar o'chirildi", 'Сообщение удалено', 'Message deleted'));
   };
 
   const markThreadRead = (threadId: string) => {
@@ -3002,7 +3015,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const toggleMuteThread = (threadId: string) => {
     setMutedThreadIds((prev) => {
       const muted = prev.includes(threadId);
-      showToast(muted ? 'Suhbat ovozi yoqildi 🔔' : 'Suhbat ovozi o‘chirildi 🔕');
+      showToast(
+        muted
+          ? t('Suhbat ovozi yoqildi 🔔', 'Звук чата включён 🔔', 'Chat unmuted 🔔')
+          : t('Suhbat ovozi o‘chirildi 🔕', 'Звук чата выключен 🔕', 'Chat muted 🔕')
+      );
       return muted ? prev.filter((id) => id !== threadId) : [...prev, threadId];
     });
   };
@@ -3030,17 +3047,23 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         time: slotTimes[i % slotTimes.length],
       })),
     }));
-    showToast(
-      `AI Reja vaqti "${
-        slot === 'Morning' ? 'Ertalab' : slot === 'Evening' ? 'Kechqurun' : 'Moslashuvchan'
-      }" rejimiga moslandi ⏰`
-    );
+    const label =
+      slot === 'Morning'
+        ? t('ertalab', 'утро', 'morning')
+        : slot === 'Evening'
+        ? t('kechqurun', 'вечер', 'evening')
+        : t('moslashuvchan', 'гибко', 'flexible');
+    showToast(t(`AI Reja vaqti: ${label} ⏰`, `Время ИИ-плана: ${label} ⏰`, `AI plan time: ${label} ⏰`));
   };
 
   const toggleAIPlanPause = () => {
     setActiveAIPlan((prev) => {
       const nextPaused = !prev.paused;
-      showToast(nextPaused ? "AI Reja vaqtincha to'xtatildi ⏸" : 'AI Reja faollashtirildi ▶️');
+      showToast(
+        nextPaused
+          ? t("AI Reja vaqtincha to'xtatildi ⏸", 'ИИ-план на паузе ⏸', 'AI plan paused ⏸')
+          : t('AI Reja faollashtirildi ▶️', 'ИИ-план снова активен ▶️', 'AI plan resumed ▶️')
+      );
       return { ...prev, paused: nextPaused };
     });
   };
@@ -3050,7 +3073,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       ...prev,
       routines: prev.routines.map((r) => (r.id === routineId ? { ...r, ...updates } : r)),
     }));
-    showToast('AI Reja qadami yangilandi');
+    showToast(t('AI Reja qadami yangilandi', 'Шаг ИИ-плана обновлён', 'AI plan step updated'));
   };
 
   const deleteAIRoutineItem = (routineId: string) => {
@@ -3117,9 +3140,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
 
     if (nextCompletedState) {
-      showToast('Milestone completed! Stats & XP updated • +25 XP');
+      showToast(t('Bosqich bajarildi! +25 XP', 'Этап выполнен! +25 XP', 'Milestone completed! +25 XP'));
     } else {
-      showToast('Milestone marked as pending');
+      showToast(t('Bosqich qayta ochildi', 'Этап снова открыт', 'Milestone reopened'));
     }
   };
 
@@ -3145,7 +3168,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     setGoals((prev) => [newGoal, ...prev]);
     track(AnalyticsEvent.FirstAiPlanGenerated, { goalTitle: plan.goalTitle });
     triggerConfetti();
-    showToast("AI Reja Maqsadlar ro'yxatiga saqlandi! 🎯");
+    showToast(t("AI Reja Maqsadlar ro'yxatiga saqlandi! 🎯", 'ИИ-план сохранён в список целей! 🎯', 'AI plan saved to your goals! 🎯'));
   };
 
   const addTasksForToday = (items: { title: string; minutes: number }[]) => {
@@ -3186,7 +3209,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     setTasks((prev) => [...newTasks, ...prev]);
     track(AnalyticsEvent.FirstAiPlanGenerated, { goalTitle: plan.goalTitle });
     triggerConfetti();
-    showToast("AI reja bugungi vazifalarga qo'shildi! ✅");
+    showToast(t("AI reja bugungi vazifalarga qo'shildi! ✅", 'ИИ-план добавлен в задачи на сегодня! ✅', 'AI plan added to today’s tasks! ✅'));
     setCurrentScreen('home');
   };
 
@@ -3204,7 +3227,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
 
   const updateUser = (updates: Partial<UserProfile>) => {
     setUser((prev) => ({ ...prev, ...updates }));
-    showToast('Profil yangilandi!');
+    showToast(t('Profil yangilandi!', 'Профиль обновлён!', 'Profile updated!'));
   };
 
   // --- DAILY TASKS (Single Source of Truth: Synchronizes Tasks, Goals, XP & Analytics) ---
@@ -3299,7 +3322,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (target) {
       openModal('focus-timer', target);
     } else {
-      showToast('Fokus taymer boshlandi ⏱');
+      showToast(t('Fokus taymer boshlandi ⏱', 'Фокус-таймер запущен ⏱', 'Focus timer started ⏱'));
     }
   };
 
@@ -3524,18 +3547,18 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       isShared,
     };
     setProjects((prev) => [newProj, ...prev]);
-    showToast('Loyiha yaratildi!');
+    showToast(t('Loyiha yaratildi!', 'Проект создан!', 'Project created!'));
     closeModal();
   };
 
   const updateProject = (id: string, updates: Partial<Project>) => {
     setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
-    showToast('Loyiha yangilandi');
+    showToast(t('Loyiha yangilandi', 'Проект обновлён', 'Project updated'));
   };
 
   const deleteProject = (id: string) => {
     setProjects((prev) => prev.filter((p) => p.id !== id));
-    showToast("Loyiha o'chirildi");
+    showToast(t("Loyiha o'chirildi", 'Проект удалён', 'Project deleted'));
     closeModal();
   };
 
@@ -3571,13 +3594,13 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     setGoals((prev) => [newGoal, ...prev]);
     track(AnalyticsEvent.FirstGoalCreated, { title });
     if (isShared) track(AnalyticsEvent.FirstSharedGoalCreated, { title });
-    showToast("Yangi maqsad qo'shildi! 🎯");
+    showToast(t("Yangi maqsad qo'shildi! 🎯", 'Новая цель добавлена! 🎯', 'New goal added! 🎯'));
     closeModal();
   };
 
   const updateGoal = (id: string, updates: Partial<Goal>) => {
     setGoals((prev) => prev.map((g) => (g.id === id ? { ...g, ...updates } : g)));
-    showToast('Maqsad yangilandi');
+    showToast(t('Maqsad yangilandi', 'Цель обновлена', 'Goal updated'));
   };
 
   const deleteGoal = (id: string) => {
@@ -3598,7 +3621,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       prev.map((g) => {
         if (g.id !== id) return g;
         const nextPaused = !g.paused;
-        showToast(nextPaused ? "Maqsad vaqtincha to'xtatildi ⏸" : 'Maqsad davom ettirildi ▶️');
+        showToast(
+          nextPaused
+            ? t("Maqsad vaqtincha to'xtatildi ⏸", 'Цель на паузе ⏸', 'Goal paused ⏸')
+            : t('Maqsad davom ettirildi ▶️', 'Цель снова активна ▶️', 'Goal resumed ▶️')
+        );
         return { ...g, paused: nextPaused };
       })
     );
@@ -3612,7 +3639,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           const progress = Math.round((newSessions / g.totalSessions) * 100);
           if (delta > 0 && newSessions > g.completedSessions) {
             setUser((u) => ({ ...u, xp: u.xp + 20 }));
-            showToast(`"${g.title}" progressi: ${progress}% (+20 XP)`);
+            showToast(t(`"${g.title}" progressi: ${progress}% (+20 XP)`, `Прогресс «${g.title}»: ${progress}% (+20 XP)`, `"${g.title}" progress: ${progress}% (+20 XP)`));
           }
           return { ...g, completedSessions: newSessions, progress };
         }
@@ -3636,7 +3663,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           : g
       )
     );
-    showToast("Bosqich (Milestone) qo'shildi");
+    showToast(t("Bosqich qo'shildi", 'Этап добавлен', 'Milestone added'));
   };
 
   const toggleGoalMilestone = (goalId: string, milestoneId: string) => {
@@ -3671,13 +3698,13 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       id: `ev-${Date.now()}`,
     };
     setCalendarEvents((prev) => [...prev, newEvent]);
-    showToast('Rejaga tadbir qo‘shildi 📅');
+    showToast(t('Rejaga tadbir qo‘shildi 📅', 'Событие добавлено в план 📅', 'Event added to your plan 📅'));
     closeModal();
   };
 
   const deleteCalendarEvent = (id: string) => {
     setCalendarEvents((prev) => prev.filter((e) => e.id !== id));
-    showToast("Tadbir o'chirildi");
+    showToast(t("Tadbir o'chirildi", 'Событие удалено', 'Event deleted'));
   };
 
   const toggleCalendarEvent = (id: string) => {
@@ -3691,7 +3718,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       prev.map((c) => {
         if (c.id !== id) return c;
         const nextJoined = !c.isJoined;
-        showToast(nextJoined ? `${c.name} hamjamiyatiga qo'shildingiz!` : `${c.name}dan chiqdingiz`);
+        showToast(
+          nextJoined
+            ? t(`${c.name} hamjamiyatiga qo'shildingiz!`, `Вы вступили в «${c.name}»!`, `You joined ${c.name}!`)
+            : t(`${c.name}dan chiqdingiz`, `Вы вышли из «${c.name}»`, `You left ${c.name}`)
+        );
         return { ...c, isJoined: nextJoined };
       })
     );
@@ -3726,11 +3757,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     const target = badges.find((b) => b.id === badgeId);
     if (!target) return;
     if (!target.isUnlocked) {
-      showToast('Bu yutuq hali ochilmagan. Vazifalarni bajarishda davom eting!');
+      showToast(t('Bu yutuq hali ochilmagan. Vazifalarni bajarishda davom eting!', 'Это достижение ещё не открыто. Продолжайте выполнять задачи!', 'This achievement is still locked. Keep doing your tasks!'));
       return;
     }
     if (target.isClaimed) {
-      showToast('Bu mukofot allaqachon olingan ✓');
+      showToast(t('Bu mukofot allaqachon olingan ✓', 'Эта награда уже получена ✓', 'You already claimed this reward ✓'));
       return;
     }
     setBadges((prev) =>
@@ -3742,13 +3773,13 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       return { ...u, xp: nextXp, level: nextLevel };
     });
     triggerConfetti();
-    showToast(`+${target.xpReward} XP mukofot qabul qilindi! 🏆`);
+    showToast(t(`+${target.xpReward} XP mukofot qabul qilindi! 🏆`, `Награда получена: +${target.xpReward} XP! 🏆`, `Reward claimed: +${target.xpReward} XP! 🏆`));
     closeModal();
   };
 
   const clearChat = () => {
     setChatMessages(initialChatMessages);
-    showToast('AI suhbat tarixi tozalandi');
+    showToast(t('AI suhbat tarixi tozalandi', 'История чата с ИИ очищена', 'AI chat history cleared'));
   };
 
   // --- NOTIFICATIONS ---
@@ -3760,12 +3791,12 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    showToast("Barcha bildirishnomalar o'qildi");
+    showToast(t("Barcha bildirishnomalar o'qildi", 'Все уведомления прочитаны', 'All notifications marked as read'));
   };
 
   const deleteNotification = (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
-    showToast("Bildirishnoma o'chirildi");
+    showToast(t("Bildirishnoma o'chirildi", 'Уведомление удалено', 'Notification deleted'));
   };
 
   const openNotification = (item: NotificationItem) => {
@@ -3798,7 +3829,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         status: 'active',
       }));
       setUser((u) => ({ ...u, isPro: false }));
-      showToast("Bepul (Free) tarifga o'tildi");
+      showToast(t("Bepul (Free) tarifga o'tildi", 'Вы перешли на бесплатный тариф', 'Switched to the free plan'));
       return;
     }
 
@@ -3809,7 +3840,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       status: prev.paymentConfigured ? 'active' : 'requires_payment_config',
     }));
     showToast(
-      "To'lov tizimi (Stripe / Payme / Click) kalitlari sozlanmagan. Tarif tanlovi saqlandi."
+      t("To'lov hali ulanmagan. Tarif tanlovingiz saqlandi.", 'Оплата пока не подключена. Выбор тарифа сохранён.', 'Payments are not available yet. Your plan choice is saved.')
     );
   };
 
@@ -3818,7 +3849,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       ...prev,
       status: 'cancelled',
     }));
-    showToast('Obuna bekor qilindi. Joriy davr yakunigacha amal qiladi.');
+    showToast(t('Obuna bekor qilindi. Joriy davr yakunigacha amal qiladi.', 'Подписка отменена. Она действует до конца текущего периода.', 'Subscription cancelled. It stays active until the end of the current period.'));
   };
 
   return (

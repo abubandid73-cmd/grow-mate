@@ -188,7 +188,7 @@ export const CreateGoalScreen: React.FC = () => {
       {editingGoalPost && (
         <div className="p-3 rounded-2xl bg-accent-soft border border-accent-soft flex items-center justify-between text-[15px]">
           <span className="font-bold text-accent">
-            ✏️ Maqsad tahrirlanmoqda: {editingGoalPost.title}
+            ✏️ {t('Maqsad tahrirlanmoqda', 'Редактирование цели', 'Editing your post')}: {editingGoalPost.title}
           </span>
           <button
             type="button"
@@ -199,7 +199,7 @@ export const CreateGoalScreen: React.FC = () => {
             }}
             className="text-accent font-bold underline"
           >
-            Yangi yaratish
+            {t('Yangi yaratish', 'Создать новую', 'Start a new one')}
           </button>
         </div>
       )}
@@ -249,7 +249,7 @@ export const CreateGoalScreen: React.FC = () => {
             </label>
             <div className="relative">
               <select
-                aria-label="Kategoriya"
+                aria-label={t('Kategoriya', 'Категория', 'Category')}
                 value={categoryId}
                 onChange={(e) => {
                   const nextCat = e.target.value;
@@ -291,7 +291,7 @@ export const CreateGoalScreen: React.FC = () => {
             </label>
             <div className="relative">
               <select
-                aria-label="Sub kategoriya"
+                aria-label={t('Sub kategoriya', 'Подкатегория', 'Sub-category')}
                 value={categoryId === 'other' ? 'other' : subcategoryId}
                 onChange={(e) => {
                   setSubcategoryId(e.target.value);
@@ -406,14 +406,14 @@ export const CreateGoalScreen: React.FC = () => {
           </label>
           <div className="relative">
             <select
-              aria-label="Format"
+              aria-label={t('Format', 'Формат', 'Format')}
               value={format}
               onChange={(e) => setFormat(e.target.value as GoalFormat)}
               className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
             >
-              <option value="online">Online</option>
-              <option value="offline">Offline</option>
-              <option value="hybrid">{t('Aralash (Hybrid)', 'Гибрид', 'Hybrid')}</option>
+              <option value="online">{t('Onlayn', 'Онлайн', 'Online')}</option>
+              <option value="offline">{t('Oflayn', 'Офлайн', 'Offline')}</option>
+              <option value="hybrid">{t('Aralash', 'Гибрид', 'Hybrid')}</option>
             </select>
             <ChevronDown
               size={16}
@@ -424,11 +424,11 @@ export const CreateGoalScreen: React.FC = () => {
 
         <div className="space-y-1.5">
           <label className="block px-1 text-[12px] font-semibold text-muted">
-            {t('Jins (Gender)', 'Пол (Gender)', 'Gender')}
+            {t('Jins', 'Пол', 'Gender')}
           </label>
           <div className="relative">
             <select
-              aria-label="Gender"
+              aria-label={t('Jins', 'Пол', 'Gender')}
               value={gender}
               onChange={(e) => setGender(e.target.value as GenderPreference)}
               className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
@@ -452,7 +452,7 @@ export const CreateGoalScreen: React.FC = () => {
         </label>
         <div className="relative">
           <select
-            aria-label="Hudud"
+            aria-label={t('Hudud', 'Регион', 'Location')}
             value={location}
             onChange={(e) => {
               setLocation(e.target.value);

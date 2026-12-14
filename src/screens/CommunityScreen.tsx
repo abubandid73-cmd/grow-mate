@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { CommunityIllustration } from '../components/common/CommunityIllustration';
 
 export const CommunityScreen: React.FC = () => {
-  const { communities, toggleJoinCommunity, friends, openModal, showToast } = useApp();
+  const { t, communities, toggleJoinCommunity, friends, openModal, showToast } = useApp();
 
   return (
     <div className="pb-24 px-4 pt-1 space-y-3.5 max-w-md mx-auto">
@@ -27,7 +27,7 @@ export const CommunityScreen: React.FC = () => {
             if (firstUnjoined) {
               toggleJoinCommunity(firstUnjoined.id);
             } else {
-              showToast("You've joined all trending communities! 🔥");
+              showToast(t("Barcha hamjamiyatlarga qo'shilgansiz! 🔥", 'Вы уже во всех сообществах! 🔥', "You've joined all the communities! 🔥"));
             }
           }}
           className="w-full bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 active:scale-95 text-white font-bold text-[15px] py-3 rounded-2xl shadow-md shadow-emerald-500/25 transition-all flex items-center justify-center gap-1.5"
@@ -42,7 +42,7 @@ export const CommunityScreen: React.FC = () => {
         <div className="flex items-center justify-between px-1">
           <h3 className="font-bold text-ink text-sm tracking-tight">Popular Communities</h3>
           <button
-            onClick={() => showToast('Displaying top ranked global communities!')}
+            onClick={() => showToast(t('Eng faol hamjamiyatlar ko‘rsatilmoqda', 'Показаны самые активные сообщества', 'Showing the most active communities'))}
             className="text-[15px] font-semibold text-muted hover:text-emerald-600 flex items-center gap-0.5"
           >
             <span>View all</span>
