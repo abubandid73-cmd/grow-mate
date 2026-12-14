@@ -34,6 +34,21 @@ export interface PushContent {
   thread?: string;
 }
 
+export type Lang = 'uz' | 'ru' | 'en';
+export const toLang = (lang: unknown): Lang => (lang === 'ru' || lang === 'en' ? lang : 'uz');
+
+/** What to push before it is known which languages the other person's phones use. */
+export interface EventContent extends Pick<PushContent, 'screen' | 'thread'> {
+  text: Record<Lang, { title: string; body: string }>;
+}
+
+/** A person's own words are the same in every language. */
+const asWritten = (title: string, body: string): EventContent['text'] => ({
+  uz: { title, body },
+  ru: { title, body },
+  en: { title, body },
+});
+
 function preview(text: string): string {
   return text.length > 120 ? `${text.slice(0, 117)}…` : text;
 }
@@ -45,7 +60,7 @@ export async function resolveEvent(
   kind: NotifyKind,
   otherUid: string,
   extra: { date?: string; messageId?: string }
-): Promise<{ content: PushContent; dedupeKey: string } | { error: string }> {
+): Promise<{ content: EventContent; dedupeKey: string } | { error: string }> {
   if (!otherUid || otherUid === me) return { error: 'BAD_TARGET' };
   const myProfile = await db.doc(`users/${me}`).get();
   const myName = String(myProfile.get('name') || 'Grow Mate').split(' ')[0];
@@ -56,7 +71,14 @@ export async function resolveEvent(
   if (kind === 'request') {
     if (r.status !== 'pending' || r.fromUid !== me || r.toUid !== otherUid) return { error: 'NO_SUCH_REQUEST' };
     return {
-      content: { title: '📩 Yangi sheriklik so‘rovi', body: `${myName} sizga sheriklik so‘rovi yubordi.`, screen: 'matches' },
+      content: {
+        text: {
+          uz: { title: '📩 Yangi sheriklik so‘rovi', body: `${myName} sizga sheriklik so‘rovi yubordi.` },
+          ru: { title: '📩 Новый запрос на партнёрство', body: `${myName} предлагает вам стать партнёрами.` },
+          en: { title: '📩 New partner request', body: `${myName} sent you a partner request.` },
+        },
+        screen: 'matches',
+      },
       dedupeKey: `request:${reqId}:${r.updatedAt || r.createdAt || ''}`,
     };
   }
@@ -67,7 +89,15 @@ export async function resolveEvent(
   if (kind === 'accepted') {
     if (r.toUid !== me || r.fromUid !== otherUid) return { error: 'NOT_ACCEPTED_BY_YOU' };
     return {
-      content: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!`, screen: 'chat', thread: me },
+      content: {
+        text: {
+          uz: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!` },
+          ru: { title: '🤝 Запрос принят', body: `Вы с ${myName} теперь партнёры!` },
+          en: { title: '🤝 Request accepted', body: `${myName} accepted your request. You're partners now!` },
+        },
+        screen: 'chat',
+        thread: me,
+      },
       dedupeKey: `accepted:${reqId}:${r.updatedAt || ''}`,
     };
   }
@@ -78,7 +108,15 @@ export async function resolveEvent(
     const checkIn = await db.doc(`users/${me}/checkins/${date}`).get();
     if (!checkIn.exists) return { error: 'NO_SUCH_CHECKIN' };
     return {
-      content: { title: '✅ Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!`, screen: 'chat', thread: me },
+      content: {
+        text: {
+          uz: { title: '✅ Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!` },
+          ru: { title: '✅ Чек-ин партнёра', body: `Новый чек-ин: ${myName}. Подтвердите его!` },
+          en: { title: '✅ Your partner checked in', body: `${myName} sent today's check-in. Confirm it!` },
+        },
+        screen: 'chat',
+        thread: me,
+      },
       dedupeKey: `checkin:${me}:${date}`,
     };
   }
@@ -91,7 +129,7 @@ export async function resolveEvent(
     if (!msg.exists || msg.get('authorId') !== me) return { error: 'NO_SUCH_MESSAGE' };
     const text = String(msg.get('text') || '');
     return {
-      content: { title: myName, body: preview(text), screen: 'chat', thread: me },
+      content: { text: asWritten(myName, preview(text)), screen: 'chat', thread: me },
       dedupeKey: `message:${room}:${messageId}`,
     };
   }
@@ -108,7 +146,7 @@ export async function resolveGroupMessage(
   me: string,
   roomId: string,
   messageId: string
-): Promise<{ content: PushContent; dedupeKey: string; to: string[] } | { error: string }> {
+): Promise<{ content: EventContent; dedupeKey: string; to: string[] } | { error: string }> {
   if (!/^grp__[A-Za-z0-9]+$/.test(roomId)) return { error: 'BAD_ROOM' };
   if (!messageId || messageId.includes('/')) return { error: 'BAD_MESSAGE' };
   const room = await db.doc(`chat_rooms/${roomId}`).get();
@@ -118,19 +156,31 @@ export async function resolveGroupMessage(
   if (!msg.exists || msg.get('authorId') !== me) return { error: 'NO_SUCH_MESSAGE' };
   const myProfile = await db.doc(`users/${me}`).get();
   const myName = String(myProfile.get('name') || 'Grow Mate').split(' ')[0];
-  const groupName = String(room.get('name') || 'Guruh');
+  const groupName = String(room.get('name') || 'Grow Mate');
   return {
-    content: { title: groupName, body: preview(`${myName}: ${String(msg.get('text') || '')}`), screen: 'chat', thread: roomId },
+    content: { text: asWritten(groupName, preview(`${myName}: ${String(msg.get('text') || '')}`)), screen: 'chat', thread: roomId },
     dedupeKey: `group:${roomId}:${messageId}`,
     to: memberIds.filter((id) => id !== me),
   };
 }
 
-/** Sends to every registered device of `uid`. */
-export async function pushToUser(db: Firestore, uid: string, content: PushContent): Promise<number> {
+/** Device tokens by the language of the app on that phone (phones from before 1.14 have none: Uzbek). */
+export function tokensByLang(devices: { token: string; lang?: unknown }[]): Map<Lang, string[]> {
+  const out = new Map<Lang, string[]>();
+  for (const d of devices) {
+    if (!d.token) continue;
+    const lang = toLang(d.lang);
+    out.set(lang, [...(out.get(lang) || []), d.token]);
+  }
+  return out;
+}
+
+/** Sends to every registered device of `uid`, each in its own language. */
+export async function pushToUser(db: Firestore, uid: string, { text, ...rest }: EventContent): Promise<number> {
   const devices = await db.collection(`users/${uid}/devices`).get();
-  const tokens = devices.docs.map((d) => String(d.get('token') || d.id)).filter(Boolean);
-  return pushToTokens(db, uid, tokens, content);
+  const groups = tokensByLang(devices.docs.map((d) => ({ token: String(d.get('token') || d.id), lang: d.get('lang') })));
+  const counts = await Promise.all([...groups].map(([lang, tokens]) => pushToTokens(db, uid, tokens, { ...text[lang], ...rest })));
+  return counts.reduce((a, b) => a + b, 0);
 }
 
 /** Sends to these devices of `uid`; forgets tokens FCM says are dead. */
