@@ -1,22 +1,29 @@
-import React from 'react';
-import { Check, Crown, Send } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Send } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { TierIcon } from '../common/TierBadge';
+import { Segmented } from '../ui';
 
-/** "1/3" and a bar; also on the invite window. */
-export const ReferralProgress: React.FC = () => {
-  const { t, referral } = useApp();
-  const needed = referral?.needed || 3;
+type Paid = 'pro' | 'ultra';
+
+/** "1/3" and a bar towards PRO, or towards ULTRA; also on the invite window. */
+export const ReferralProgress: React.FC<{ towards?: Paid }> = ({ towards }) => {
+  const { t, referral, tier } = useApp();
+  const goal = towards || (tier === 'free' ? 'pro' : 'ultra');
+  const needed = goal === 'ultra' ? referral?.ultraNeeded || 10 : referral?.needed || 3;
   const count = Math.min(referral?.count || 0, needed);
   return (
     <div className="p-5 rounded-[20px] bg-surface-2">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[15px] font-semibold text-muted">{t('Taklif qilgan do‘stlaringiz', 'Приглашённые друзья', 'Friends you invited')}</p>
+        <p className="text-[15px] font-semibold text-muted">
+          {t(`${goal.toUpperCase()} uchun do‘stlar`, `Друзья для ${goal.toUpperCase()}`, `Friends for ${goal.toUpperCase()}`)}
+        </p>
         <p className="text-[24px] leading-none font-extrabold tabular">
           {referral ? count : '–'}
           <span className="text-[17px] text-muted">/{needed}</span>
         </p>
       </div>
-      <div className="mt-3.5 flex gap-2" aria-hidden>
+      <div className="mt-3.5 flex gap-1.5" aria-hidden>
         {Array.from({ length: needed }, (_, i) => (
           <span key={i} className={`h-2.5 flex-1 rounded-full ${i < count ? 'bg-accent' : 'bg-surface-3'}`} />
         ))}
@@ -25,51 +32,78 @@ export const ReferralProgress: React.FC = () => {
   );
 };
 
-/** What PRO gives, and how to get it: by inviting friends, not for money. */
+/** What PRO and ULTRA give, and how to get them: by inviting friends, not for money. */
 export const ProSheet: React.FC = () => {
-  const { t, user, openModal } = useApp();
-  // Only what really works: task XP, boosted posts, and the filter in Matches.
-  const perks = [
-    t('Har bir vazifa uchun 2 barobar XP', 'Вдвое больше XP за каждую задачу', 'Double XP for every task'),
-    t('Yangi e’lonlaringiz TOP’da va PRO belgisi bilan chiqadi', 'Ваши новые объявления в ТОПе и со значком PRO', 'Your new posts go to the TOP with a PRO mark'),
-    t('Sheriklarni yoshi bo‘yicha tanlash', 'Подбор партнёров по возрасту', 'Choose partners by age'),
-  ];
+  const { t, tier, referral, openModal } = useApp();
+  const [shown, setShown] = useState<Paid>(tier === 'free' ? 'pro' : 'ultra');
+  const perDay = referral?.aiPerDay || { free: 10, pro: 50, ultra: 150 };
+  const needed = shown === 'ultra' ? referral?.ultraNeeded || 10 : referral?.needed || 3;
+  const mine = tier === shown || (tier === 'ultra' && shown === 'pro');
+  // Only what really works.
+  const perks: Record<Paid, string[]> = {
+    pro: [
+      t('Yangi e’lonlaringiz ro‘yxat boshida, TOP belgisi bilan chiqadi', 'Ваши новые объявления стоят первыми, с меткой ТОП', 'Your new posts come first, marked TOP'),
+      t('Sheriklarni yoshi bo‘yicha tanlaysiz', 'Подбор партнёров по возрасту', 'Choose partners by age'),
+      t('Profilingizda oltin PRO belgisi', 'Золотой значок PRO в профиле', 'A gold PRO badge on your profile'),
+    ],
+    ultra: [
+      t('Savollaringizga avval kuchliroq AI modeli javob beradi', 'Сначала отвечает более сильная модель AI', 'A stronger AI model answers you first'),
+      t('PRO’dagi hamma narsa', 'Всё, что есть в PRO', 'Everything in PRO'),
+      t('Profilingizda ULTRA olmosi', 'Алмаз ULTRA в профиле', 'The ULTRA gem on your profile'),
+    ],
+  };
   return (
     <div className="pt-1 pb-2">
-      <div className="flex items-center gap-4">
-        <span className="w-14 h-14 shrink-0 rounded-full bg-amber-soft text-amber flex items-center justify-center">
-          <Crown size={26} />
-        </span>
-        <p className="text-[16px] leading-relaxed text-muted">
-          {user.isPro
-            ? t('PRO sizda ochiq va doim shunday qoladi.', 'PRO у вас открыт навсегда.', 'You have PRO, for good.')
-            : t(
-                'PRO sotilmaydi. 3 ta do‘stingizni taklif qiling, u sizga butunlay ochiladi.',
-                'PRO не продаётся. Пригласите 3 друзей, и он откроется навсегда.',
-                'PRO is not for sale. Invite 3 friends and it is yours for good.'
-              )}
-        </p>
+      <Segmented<Paid>
+        value={shown}
+        onChange={setShown}
+        options={[
+          { id: 'pro', label: 'PRO' },
+          { id: 'ultra', label: 'ULTRA' },
+        ]}
+      />
+
+      <div className="mt-5 flex items-center gap-4">
+        <TierIcon key={shown} tier={shown} size={64} />
+        <div className="min-w-0">
+          <p className="text-[30px] leading-none font-extrabold tabular">{perDay[shown]}</p>
+          <p className="mt-1.5 text-[15px] leading-snug text-muted">
+            {t(
+              `AI murabbiyga kuniga xabar. Bepulda ${perDay.free} ta.`,
+              `сообщений AI-коучу в день. Бесплатно: ${perDay.free}.`,
+              `messages a day to the AI coach. Free: ${perDay.free}.`
+            )}
+          </p>
+        </div>
       </div>
 
       <ul className="mt-5 space-y-3">
-        {perks.map((p) => (
-          <li key={p} className="flex items-start gap-3 text-[16px] font-semibold">
+        {perks[shown].map((p) => (
+          <li key={p} className="flex items-start gap-3 text-[16px] leading-snug font-semibold">
             <Check size={20} strokeWidth={3} className="mt-0.5 shrink-0 text-accent" />
             <span>{p}</span>
           </li>
         ))}
       </ul>
 
-      {!user.isPro && (
+      {mine ? (
+        <p className="mt-6 p-5 rounded-[20px] bg-accent-soft text-accent text-[16px] font-bold">
+          {t(
+            `${shown.toUpperCase()} sizda ochiq va doim shunday qoladi.`,
+            `${shown.toUpperCase()} у вас открыт навсегда.`,
+            `You have ${shown.toUpperCase()}, for good.`
+          )}
+        </p>
+      ) : (
         <>
           <div className="mt-6">
-            <ReferralProgress />
+            <ReferralProgress towards={shown} />
           </div>
           <p className="mt-3 text-[14px] leading-snug text-muted">
             {t(
-              'Do‘stingiz ilovaga birinchi marta kirib, havolangizni ochsa yoki kodingizni yozsa, hisobga olinadi.',
-              'Друг засчитывается, если он впервые в приложении и открыл вашу ссылку или ввёл ваш код.',
-              'A friend counts when they are new to the app and open your link or enter your code.'
+              `Sotilmaydi: ${needed} ta do‘st qo‘shilsa, butunlay ochiladi. Do‘stingiz ilovada yangi bo‘lishi va havolangizni ochishi yoki kodingizni yozishi kerak.`,
+              `Не продаётся: откроется навсегда, когда придут друзья (${needed}). Друг должен быть новым в приложении и открыть вашу ссылку или ввести ваш код.`,
+              `Not for sale: it opens for good when ${needed} friends join. A friend must be new to the app and open your link or enter your code.`
             )}
           </p>
           <button

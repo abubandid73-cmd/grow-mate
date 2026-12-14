@@ -4,7 +4,7 @@ import { SITE_URL } from '../services/inviteCode';
 import { STORAGE_KEY, forgetAccount, loadAccount, loadPhone, moveOldData, saveAccount } from '../services/accountStorage';
 import { AccountData } from '../services/accountMerge';
 import { useAccountSync } from './useAccountSync';
-import { ReferralStatus, loadReferralStatus, rememberReferral, sendReferral } from '../services/referral';
+import { ReferralStatus, isHigher, loadReferralStatus, rememberReferral, sendReferral, tierFrom } from '../services/referral';
 import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/invite';
 import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
 import {
@@ -15,6 +15,7 @@ import {
   NotificationSettings,
   SharingPermissions,
   SubscriptionState,
+  Tier,
   Task,
   Project,
   Goal,
@@ -306,6 +307,8 @@ interface AppContextType {
   accountLoading: boolean;
   /** Friends invited so far and PRO; null until the server has answered. */
   referral: ReferralStatus | null;
+  /** This account's tier: free, PRO or ULTRA. */
+  tier: Tier;
   completeGoalSetup: (data: {
     categories: string[];
     goalTitle: string;
@@ -431,6 +434,7 @@ function personFromLiveUser(u: LiveFirestoreUser, idx: number): Person {
     verified: u.verified,
     growth: u.growth,
     trust: u.trust,
+    tier: u.tier,
     online: u.online,
   };
 }
@@ -1497,7 +1501,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t('Isbot tasdiqlandi', 'Подтверждено', 'Proof verified'));
   };
 
-  // --- PRO FOR INVITED FRIENDS ---
+  // --- PRO AND ULTRA FOR INVITED FRIENDS ---
+  const tier = tierFrom(user);
   const [referral, setReferral] = useState<ReferralStatus | null>(null);
   const refreshReferral = () => {
     loadReferralStatus()
@@ -1517,11 +1522,14 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (activeModal === 'pro' || activeModal === 'invite-friend') refreshReferral();
   }, [activeModal]);
   useEffect(() => {
-    if (!referral?.pro || user.isPro) return;
-    setUser((prev) => ({ ...prev, isPro: true }));
+    const opened = referral?.tier;
+    // Only ever up: what was opened stays open.
+    if (!opened || opened === 'free' || !isHigher(opened, tier)) return;
+    setUser((prev) => ({ ...prev, isPro: true, tier: opened }));
     triggerConfetti();
-    showToast(t('👑 PRO ochildi! Rahmat, do‘stlaringiz keldi', '👑 PRO открыт! Спасибо, друзья пришли', '👑 PRO unlocked! Thanks for bringing friends'));
-  }, [referral?.pro, user.isPro]);
+    const [icon, name] = opened === 'ultra' ? ['💎', 'ULTRA'] : ['👑', 'PRO'];
+    showToast(t(`${icon} ${name} ochildi! Rahmat, do‘stlaringiz keldi`, `${icon} ${name} открыт! Спасибо, друзья пришли`, `${icon} ${name} unlocked! Thanks for bringing friends`));
+  }, [referral?.tier, tier]);
   // The code this person came with, when the server has not heard of it yet.
   useEffect(() => {
     if (!isAuthenticated || needsGoalSetup || isOffline) return;
@@ -2027,7 +2035,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     upsertUserProfileLive(user).catch(() => {
       syncUserProfileToFirestore(user);
     });
-  }, [isAuthenticated, accountReady, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro]);
+  }, [isAuthenticated, accountReady, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro, user.tier]);
 
   const refreshRecommendations = () => {
     syncFromFirestore();
@@ -2134,6 +2142,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       authorAvatar: user.avatar,
       authorTitle: user.customTitle,
       authorIsPro: user.isPro,
+      authorTier: tierFrom(user),
       boosted: user.isPro,
       memberIds: [myUid],
       pendingRequests: [],
@@ -2769,7 +2778,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
     setUser((u) => ({ ...u, xp: u.xp + 40 }));
     triggerConfetti();
-    showToast(t('Jamoa Challenge kunlik qadami bajarildi! +40 XP 🏆', 'Дневной шаг челленджа клуба выполнен! +40 XP 🏆', 'Club challenge step done for today! +40 XP 🏆'));
+    showToast(t('Jamoa Challenge kunlik qadami bajarildi! 🏆', 'Дневной шаг челленджа клуба выполнен! 🏆', 'Club challenge step done for today! 🏆'));
   };
 
   // --- CHAT & MESSAGING (Real-Time Cloud Firestore Canonical DM Rooms) ---
@@ -3054,7 +3063,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
 
     if (nextCompletedState) {
-      showToast(t('Bosqich bajarildi! +25 XP', 'Этап выполнен! +25 XP', 'Milestone completed! +25 XP'));
+      showToast(t('Bosqich bajarildi!', 'Этап выполнен!', 'Milestone completed!'));
     } else {
       showToast(t('Bosqich qayta ochildi', 'Этап снова открыт', 'Milestone reopened'));
     }
@@ -3156,7 +3165,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     const targetTask = tasks.find((tk) => tk.id === id);
     if (!targetTask) return;
 
-    const xpReward = user.isPro ? 50 : 25;
+    const xpReward = 25;
     const nextState = !targetTask.completed;
     const xpDelta = nextState ? xpReward : -xpReward;
     const sessionDelta = nextState ? 1 : -1;
@@ -3214,9 +3223,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       triggerConfetti();
       showToast(
         t(
-          `Vazifa bajarildi! +${xpReward} XP${user.isPro ? ' (2x PRO Bonus)' : ''}`,
-          `Задача выполнена! +${xpReward} XP${user.isPro ? ' (2x PRO Бонус)' : ''}`,
-          `Task completed! +${xpReward} XP${user.isPro ? ' (2x PRO Bonus)' : ''}`
+          'Vazifa bajarildi!',
+          'Задача выполнена!',
+          'Task completed!'
         ),
         () => toggleTask(id)
       );
@@ -3273,9 +3282,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     triggerConfetti();
     showToast(
       t(
-        `⏱️ ${minutes} daqiqalik Fokus sessiya yakunlandi! +${bonusXp} XP`,
-        `⏱️ Фокус-сессия (${minutes} мин) завершена! +${bonusXp} XP`,
-        `⏱️ ${minutes}m Focus session completed! +${bonusXp} XP`
+        `⏱️ ${minutes} daqiqalik Fokus sessiya yakunlandi!`,
+        `⏱️ Фокус-сессия (${minutes} мин) завершена!`,
+        `⏱️ ${minutes}m Focus session completed!`
       )
     );
     closeModal();
@@ -3517,6 +3526,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         needsGoalSetup,
         accountLoading,
         referral,
+        tier,
         completeGoalSetup,
         skipGoalSetup,
         tasks,

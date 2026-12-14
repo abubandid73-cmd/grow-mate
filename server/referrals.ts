@@ -4,15 +4,15 @@ import { Firestore, getFirestore } from 'firebase-admin/firestore';
 import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
 import { EventContent, pushToUser } from './push';
 import { rateLimit } from './rateLimit';
+import { AI_PER_DAY, FRIENDS_FOR_PRO, FRIENDS_FOR_ULTRA, Tier, tierForFriends, tierOf } from './tiers';
 
 /**
- * PRO is not sold: it is given for good to whoever brings FRIENDS_FOR_PRO new people. A friend
- * counts once, when their account is new and they used the invite code (src/services/referral.ts).
+ * PRO and ULTRA are not sold: they are given for good to whoever brings enough new people
+ * (server/tiers.ts). A friend counts once, when their account is new and they used the invite code (src/services/referral.ts).
  * Only the server writes here; the rules give apps no access to these collections:
  *   referrals/{friendUid}        who invited this person
- *   referral_status/{ownerUid}   how many came, and PRO
+ *   referral_status/{ownerUid}   how many came, and what that opened
  */
-export const FRIENDS_FOR_PRO = 3;
 /** Someone who has used the app for longer is not brought by the invite. */
 const NEW_ACCOUNT_DAYS = 7;
 
@@ -20,7 +20,7 @@ const claimLimiter = rateLimit({ name: 'referral_claim', windowMs: 60 * 60 * 100
 const statusLimiter = rateLimit({ name: 'referral_status', windowMs: 10 * 60 * 1000, max: 120 });
 
 export type ClaimResult =
-  | { counted: true; ownerUid: string; count: number; justUnlocked: boolean }
+  | { counted: true; ownerUid: string; count: number; unlocked?: Exclude<Tier, 'free'> }
   | { counted: false; reason: 'NOT_FOUND' | 'OWN_CODE' | 'NOT_NEW' | 'ALREADY_COUNTED' };
 
 export async function claimReferral(
@@ -43,31 +43,51 @@ export async function claimReferral(
     if (seen.exists) return { counted: false, reason: 'ALREADY_COUNTED' };
     const at = new Date(now).toISOString();
     const count = Number(before.get('count') || 0) + 1;
-    const justUnlocked = count >= FRIENDS_FOR_PRO && before.get('pro') !== true;
+    const tier = tierForFriends(count);
+    const unlocked = tier !== 'free' && before.get(tier) !== true ? tier : undefined;
     tx.create(mine, { inviterUid: ownerUid, createdAt: at });
-    tx.set(status, { count, updatedAt: at, ...(justUnlocked ? { pro: true, proSince: at } : {}) }, { merge: true });
-    return { counted: true, ownerUid, count, justUnlocked };
+    tx.set(status, { count, updatedAt: at, ...(unlocked ? { [unlocked]: true, [`${unlocked}Since`]: at } : {}) }, { merge: true });
+    return { counted: true, ownerUid, count, ...(unlocked ? { unlocked } : {}) };
   });
 }
 
-export async function referralStatus(db: Firestore, uid: string): Promise<{ count: number; needed: number; pro: boolean }> {
-  const snap = await db.doc(`referral_status/${uid}`).get();
-  return { count: Number(snap.get('count') || 0), needed: FRIENDS_FOR_PRO, pro: snap.get('pro') === true };
+export interface ReferralStatus {
+  count: number;
+  /** Friends for PRO, and whether it is open: the two fields app 1.26 knows. */
+  needed: number;
+  pro: boolean;
+  tier: Tier;
+  ultraNeeded: number;
+  aiPerDay: Record<Tier, number>;
 }
 
-export function referralText(friend: string, count: number, justUnlocked: boolean): EventContent['text'] {
-  if (justUnlocked) {
+export async function referralStatus(db: Firestore, uid: string): Promise<ReferralStatus> {
+  const [snap, tier] = await Promise.all([db.doc(`referral_status/${uid}`).get(), tierOf(db, uid)]);
+  return {
+    count: Number(snap.get('count') || 0),
+    needed: FRIENDS_FOR_PRO,
+    pro: tier !== 'free',
+    tier,
+    ultraNeeded: FRIENDS_FOR_ULTRA,
+    aiPerDay: AI_PER_DAY,
+  };
+}
+
+export function referralText(friend: string, count: number, unlocked?: 'pro' | 'ultra'): EventContent['text'] {
+  if (unlocked) {
+    const [icon, name, friends] = unlocked === 'ultra' ? ['💎', 'ULTRA', FRIENDS_FOR_ULTRA] : ['👑', 'PRO', FRIENDS_FOR_PRO];
     return {
-      uz: { title: '👑 PRO ochildi!', body: `${friend} ham qo‘shildi. ${FRIENDS_FOR_PRO} ta do‘st taklif qildingiz, PRO endi sizniki.` },
-      ru: { title: '👑 PRO открыт!', body: `${friend} теперь в Grow Mate. Вы пригласили ${FRIENDS_FOR_PRO} друзей, PRO теперь ваш.` },
-      en: { title: '👑 PRO unlocked!', body: `${friend} joined too. You invited ${FRIENDS_FOR_PRO} friends, so PRO is yours.` },
+      uz: { title: `${icon} ${name} ochildi!`, body: `${friend} ham qo‘shildi. ${friends} ta do‘st taklif qildingiz, ${name} endi sizniki.` },
+      ru: { title: `${icon} ${name} открыт!`, body: `${friend} теперь в Grow Mate. Приглашено друзей: ${friends}, ${name} теперь ваш.` },
+      en: { title: `${icon} ${name} unlocked!`, body: `${friend} joined too. You invited ${friends} friends, so ${name} is yours.` },
     };
   }
-  const left = count < FRIENDS_FOR_PRO ? ` ${count}/${FRIENDS_FOR_PRO}` : '';
+  const next = count < FRIENDS_FOR_PRO ? ['PRO', FRIENDS_FOR_PRO] : count < FRIENDS_FOR_ULTRA ? ['ULTRA', FRIENDS_FOR_ULTRA] : null;
+  const left = (words: string) => (next ? ` ${words.replace('%', String(next[0]))} ${count}/${next[1]}` : '');
   return {
-    uz: { title: '🎉 Do‘stingiz qo‘shildi', body: `${friend} taklifingiz bilan Grow Mate’ga kirdi.${left && ` PRO uchun:${left}`}` },
-    ru: { title: '🎉 Ваш друг в Grow Mate', body: `Новый участник по вашему приглашению: ${friend}.${left && ` До PRO:${left}`}` },
-    en: { title: '🎉 Your friend joined', body: `${friend} came to Grow Mate with your invite.${left && ` Towards PRO:${left}`}` },
+    uz: { title: '🎉 Do‘stingiz qo‘shildi', body: `${friend} taklifingiz bilan Grow Mate’ga kirdi.${left('% uchun:')}` },
+    ru: { title: '🎉 Ваш друг в Grow Mate', body: `Новый участник по вашему приглашению: ${friend}.${left('До %:')}` },
+    en: { title: '🎉 Your friend joined', body: `${friend} came to Grow Mate with your invite.${left('Towards %:')}` },
   };
 }
 
@@ -81,7 +101,7 @@ export function registerReferralRoutes(app: Express) {
       const result = await claimReferral(db, me, String(req.body?.code || ''), Date.parse(account.metadata.creationTime));
       if (!result.counted) return res.json(result);
       const name = String((await db.doc(`users/${me}`).get()).get('name') || 'Grow Mate').split(' ')[0];
-      pushToUser(db, result.ownerUid, { text: referralText(name, result.count, result.justUnlocked), screen: 'home' }).catch((err) =>
+      pushToUser(db, result.ownerUid, { text: referralText(name, result.count, result.unlocked), screen: 'home' }).catch((err) =>
         console.warn('[referral] push failed:', err)
       );
       return res.json({ counted: true });

@@ -1,10 +1,10 @@
 {
-  "build": 28,
-  "version": "1.26",
+  "build": 29,
+  "version": "1.27",
   "minBuild": 0,
   "notes": {
-    "uz": "3 ta do‘stingizni taklif qiling va PRO’ni bepul oching. Sozlamalarda yordam markazi ham paydo bo‘ldi.",
-    "ru": "Пригласите 3 друзей и откройте PRO бесплатно. В настройках появился центр поддержки.",
-    "en": "Invite 3 friends and get PRO for free. Settings now have a help page too."
+    "uz": "PRO kuchaydi va ULTRA qo‘shildi: AI murabbiyga ko‘proq xabar, profilda jonli belgi. Do‘st taklif qilib oching.",
+    "ru": "PRO стал лучше, появился ULTRA: больше сообщений AI-коучу и живой значок в профиле. Откройте, пригласив друзей.",
+    "en": "A better PRO and a new ULTRA: more AI coach messages and a live badge on your profile. Invite friends to open them."
   }
 }

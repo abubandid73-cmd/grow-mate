@@ -410,3 +410,85 @@ textarea.gm-input {
   color: var(--ink) !important;
   font-weight: 700;
 }
+
+/* PRO and ULTRA. Only transform and opacity move, so it stays light on cheap phones. */
+.tier-pro {
+  --tier-a: #fde68a;
+  --tier-b: #f59e0b;
+  --tier-c: #b45309;
+  --tier-ink: #3b2203;
+  --tier-text: var(--amber);
+}
+.tier-ultra {
+  --tier-a: #a5f3fc;
+  --tier-b: #818cf8;
+  --tier-c: #34d399;
+  --tier-ink: #101736;
+  --tier-text: #6366f1;
+}
+.dark-mode .tier-ultra {
+  --tier-text: #a5b4fc;
+}
+.tier-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.tier-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, var(--tier-c), var(--tier-a), var(--tier-b), var(--tier-c) 55%, var(--tier-a) 75%, var(--tier-c));
+  animation: tier-turn 5s linear infinite;
+}
+.tier-ultra .tier-ring {
+  animation-duration: 3.4s;
+}
+.tier-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  color: var(--tier-ink);
+  background: linear-gradient(140deg, var(--tier-a), var(--tier-b));
+}
+.tier-icon::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.85) 50%, transparent 62%);
+  transform: translateX(-120%);
+  animation: tier-shine 3.6s ease-in-out infinite;
+}
+.tier-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--tier-text);
+}
+@keyframes tier-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tier-shine {
+  0%,
+  55% {
+    transform: translateX(-120%);
+  }
+  85%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tier-ring,
+  .tier-icon::after {
+    animation: none;
+  }
+}

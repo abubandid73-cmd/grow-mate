@@ -11,6 +11,19 @@ export interface CoachTurn {
   plan?: CoachPlan;
 }
 
+/** Messages left today; the server keeps the count (server/tiers.ts). */
+export interface AiUsage {
+  limit: number;
+  left: number;
+}
+
+const toUsage = (u: any): AiUsage | undefined =>
+  Number.isFinite(u?.limit) && Number.isFinite(u?.left) ? { limit: u.limit, left: u.left } : undefined;
+
+export async function loadAiUsage(): Promise<AiUsage | undefined> {
+  return toUsage(await callApi('/api/ai/usage', {}));
+}
+
 export interface CoachPlan {
   title: string;
   dailyMinutes: number;
@@ -31,14 +44,14 @@ export function planProfileKey(growth: GrowthProfile): string {
 
 /**
  * Sends the chat to the AI coach. Only the chat and the goal profile go to the server.
- * Resolves to 'off' when the server has no AI set up, to 'busy' when the hourly limit is hit,
+ * Resolves to 'off' when the server has no AI set up, to 'busy' when a limit is hit,
  * and to null when the AI did not answer.
  */
 export async function askCoach(
   turns: CoachTurn[],
   growth: GrowthProfile | undefined,
   language: PlanLanguage
-): Promise<{ reply: string; plan?: CoachPlan } | 'off' | 'busy' | null> {
+): Promise<{ reply: string; plan?: CoachPlan; usage?: AiUsage } | 'off' | 'busy' | null> {
   const minutesPerDay = growth ? PACES.find((p) => p.id === growth.pace)?.minutesPerDay : undefined;
   try {
     const data = await callApi('/api/ai/chat', {
@@ -60,7 +73,7 @@ export async function askCoach(
         : undefined,
     });
     if (typeof data?.reply !== 'string' || !data.reply) return null;
-    return { reply: data.reply, plan: data.plan };
+    return { reply: data.reply, plan: data.plan, usage: toUsage(data.usage) };
   } catch (err) {
     const code = (err as Error)?.message;
     if (code === 'AI_NOT_CONFIGURED') return 'off';

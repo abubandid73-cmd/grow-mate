@@ -18,7 +18,8 @@ import {
 } from 'firebase/firestore';
 import { TEST_USER, firebaseAuth, firestoreDb, syncGoalPostToFirestore } from './firebase';
 import { say } from './lang';
-import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage } from '../types';
+import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage, Tier } from '../types';
+import { tierFrom as tierOfProfile } from './referral';
 
 export function getGoalGroupThreadId(postId: string): string {
   return `post_group__${postId}`;
@@ -64,6 +65,7 @@ export interface LiveFirestoreUser {
   commitmentLevel: string;
   language: string;
   isPro?: boolean;
+  tier?: Tier;
   verified?: boolean;
   online?: boolean;
   updatedAt?: string;
@@ -265,6 +267,7 @@ function userFromDoc(d: Record<string, any>, docId: string): LiveFirestoreUser |
     commitmentLevel: d.commitmentLevel || 'consistent',
     language: d.language || "O'zbek",
     isPro: Boolean(d.isPro),
+    tier: tierOfProfile(d),
     verified: true,
     online: true,
     updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : undefined,
@@ -346,6 +349,7 @@ export async function upsertUserProfileLive(user: {
   level?: number;
   availability?: string;
   isPro?: boolean;
+  tier?: Tier;
 }): Promise<void> {
   const uid = user.uid || user.id;
   if (!uid) return;
@@ -365,6 +369,7 @@ export async function upsertUserProfileLive(user: {
       level: Number(user.level || 1),
       availability: user.availability || '60 daqiqa / kun',
       isPro: Boolean(user.isPro),
+      tier: tierOfProfile(user),
       updatedAt: new Date().toISOString(),
     }),
     { merge: true }

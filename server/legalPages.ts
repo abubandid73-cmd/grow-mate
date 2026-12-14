@@ -60,7 +60,8 @@ function privacyHtml(): string {
   <li><b>Faollik:</b> kunlik check-in’lar, streak, ball, ishonch darajasi.</li>
   <li><b>Isbotlar:</b> check-in uchun yuborgan foto, skrinshot yoki ovozli yozuvingiz. Mikrofon faqat siz ovoz yozishni boshlaganingizda ishlatiladi.</li>
   <li><b>Rejalaringiz:</b> vazifalar, maqsadlar, AI reja va ilova sozlamalari. Ilovani qayta o‘rnatsangiz yoki boshqa telefondan kirsangiz, ular qaytib chiqishi uchun hisobingizda saqlanadi.</li>
-  <li><b>Takliflar:</b> sizni kim taklif qilgani va nechta do‘stingiz qo‘shilgani (PRO shu asosda ochiladi).</li>
+  <li><b>Takliflar:</b> sizni kim taklif qilgani va nechta do‘stingiz qo‘shilgani (PRO va ULTRA shu asosda ochiladi).</li>
+  <li><b>AI murabbiy:</b> bugun nechta xabar yozganingiz (kunlik limit uchun). Suhbatning o‘zi serverimizda saqlanmaydi.</li>
   <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va sheriklik so‘rovlari.</li>
   <li><b>Bildirishnomalar:</b> telefoningizning bildirishnoma identifikatori, eslatma vaqti, til, vaqt mintaqasi va ilova oxirgi ochilgan vaqt.</li>
   <li><b>Shikoyatlar:</b> boshqa foydalanuvchi ustidan yuborgan shikoyatingiz.</li>
@@ -112,7 +113,8 @@ function privacyHtml(): string {
   <li><b>Activity:</b> daily check-ins, streaks, points and trust level.</li>
   <li><b>Proofs:</b> photos, screenshots or voice recordings you attach to a check-in. The microphone is used only while you record.</li>
   <li><b>Your plans:</b> tasks, goals, AI plan and app settings. They are kept in your account so they come back when you reinstall the app or use another phone.</li>
-  <li><b>Invites:</b> who invited you and how many friends joined with your invite (this is how PRO is unlocked).</li>
+  <li><b>Invites:</b> who invited you and how many friends joined with your invite (this is how PRO and ULTRA are unlocked).</li>
+  <li><b>AI coach:</b> how many messages you sent today (for the daily limit). Our server does not keep the chat itself.</li>
   <li><b>Communication:</b> chat messages, goal posts, comments, teams and partner requests.</li>
   <li><b>Notifications:</b> your phone's notification ID, reminder time, language, time zone and when the app was last opened.</li>
   <li><b>Reports:</b> reports you file about other users.</li>

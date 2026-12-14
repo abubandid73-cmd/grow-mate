@@ -32,6 +32,8 @@ import { useApp } from '../../context/AppContext';
 import { InviteFriendSheet, InviteSheet } from './InviteSheets';
 import { TasksSheet } from './TasksSheet';
 import { ProSheet } from './ProSheet';
+import { TierAvatar, TierLabel } from '../common/TierBadge';
+import { tierFrom } from '../../services/referral';
 import { AboutSheet, SupportSheet } from './HelpSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
@@ -283,7 +285,7 @@ export const ModalContainer: React.FC = () => {
               {activeModal === 'notifications' && t('Bildirishnomalar', 'Уведомления', 'Notifications')}
               {activeModal === 'edit-profile' && t('Profilni tahrirlash', 'Редактировать профиль', 'Edit Profile')}
               {activeModal === 'support' && t('Yordam markazi', 'Центр поддержки', 'Help & support')}
-              {activeModal === 'pro' && t('Grow Mate PRO', 'Grow Mate PRO', 'Grow Mate PRO')}
+              {activeModal === 'pro' && t('PRO va ULTRA', 'PRO и ULTRA', 'PRO and ULTRA')}
               {activeModal === 'about' && t('Ilova haqida', 'О приложении', 'About Grow Mate')}
               {activeModal === 'settings' && t('Sozlamalar va Tizim', 'Настройки и система', 'Settings & System')}
             </h2>
@@ -767,14 +769,19 @@ export const ModalContainer: React.FC = () => {
           {activeModal === 'partner-profile' && modalPayload && (
             <div className="pt-1 pb-1 space-y-5">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 shrink-0 rounded-full bg-surface-2 overflow-hidden flex items-center justify-center text-[24px] font-extrabold text-ink">
-                  {modalPayload.avatar && !String(modalPayload.avatar).includes('unsplash') ? (
-                    <img src={modalPayload.avatar} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    (modalPayload.name || '?').charAt(0).toUpperCase()
-                  )}
-                </div>
+                {tierFrom(modalPayload) !== 'free' ? (
+                  <TierAvatar tier={tierFrom(modalPayload)} name={modalPayload.name || '?'} seed={modalPayload.id} size={64} />
+                ) : (
+                  <div className="w-16 h-16 shrink-0 rounded-full bg-surface-2 overflow-hidden flex items-center justify-center text-[24px] font-extrabold text-ink">
+                    {modalPayload.avatar && !String(modalPayload.avatar).includes('unsplash') ? (
+                      <img src={modalPayload.avatar} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      (modalPayload.name || '?').charAt(0).toUpperCase()
+                    )}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
+                  <TierLabel tier={tierFrom(modalPayload)} className="block leading-none mb-1" />
                   <h3 className="text-[20px] font-extrabold text-ink leading-tight truncate">
                     {modalPayload.name}
                     {modalPayload.age ? `, ${modalPayload.age}` : ''}

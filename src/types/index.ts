@@ -92,6 +92,9 @@ export interface FirestoreUserDoc {
   authProvider: 'google' | 'telegram' | 'phone';
 }
 
+/** Opened by inviting friends (server/tiers.ts). */
+export type Tier = 'free' | 'pro' | 'ultra';
+
 export interface UserProfile {
   id: string;
   uid?: string;
@@ -108,7 +111,9 @@ export interface UserProfile {
   authProvider?: 'google' | 'telegram' | 'phone';
   bio: string;
   consistencyDays: number;
+  /** True for PRO and ULTRA; `tier` says which (absent before 1.27). */
   isPro: boolean;
+  tier?: Tier;
   customTitle?: string;
   age?: number;
   location?: string;
@@ -172,6 +177,7 @@ export interface GoalCategory {
 }
 
 export interface Person {
+  tier?: Tier;
   id: string;
   name: string;
   username?: string;
@@ -247,6 +253,7 @@ export interface GoalPost {
   authorAvatar?: string;
   authorTitle?: string;
   authorIsPro?: boolean;
+  authorTier?: Tier;
   boosted?: boolean;
   createdAt: string;
   description: string;

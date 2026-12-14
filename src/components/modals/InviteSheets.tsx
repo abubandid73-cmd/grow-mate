@@ -68,7 +68,7 @@ export const InviteSheet: React.FC<{ person: Person }> = ({ person }) => {
 
 /** My own link to send, and a field for a code someone gave me. */
 export const InviteFriendSheet: React.FC = () => {
-  const { t, user, showToast, openInvite, closeModal } = useApp();
+  const { t, user, tier, referral, showToast, openInvite, closeModal } = useApp();
   const uid = user.uid || user.id;
   const [code, setCode] = useState('');
   const [failed, setFailed] = useState(false);
@@ -110,11 +110,13 @@ export const InviteFriendSheet: React.FC = () => {
           'Send the link to a friend or a group. Whoever opens it sends you a request, and you accept it.'
         )}
       </p>
-      {!user.isPro && (
+      {tier !== 'ultra' && (
         <div className="mt-5">
           <ReferralProgress />
           <p className="mt-2.5 text-[14px] leading-snug text-muted">
-            {t('3 ta yangi do‘st qo‘shilsa, sizga PRO butunlay ochiladi.', 'Когда придут 3 новых друга, PRO откроется навсегда.', 'When 3 new friends join, PRO is yours for good.')}
+            {tier === 'free'
+              ? t(`${referral?.needed || 3} ta yangi do‘st qo‘shilsa, sizga PRO butunlay ochiladi.`, `Новых друзей для PRO: ${referral?.needed || 3}. Он откроется навсегда.`, `When ${referral?.needed || 3} new friends join, PRO is yours for good.`)
+              : t(`${referral?.ultraNeeded || 10} ta yangi do‘st qo‘shilsa, sizga ULTRA butunlay ochiladi.`, `Новых друзей для ULTRA: ${referral?.ultraNeeded || 10}. Он откроется навсегда.`, `When ${referral?.ultraNeeded || 10} new friends join, ULTRA is yours for good.`)}
           </p>
         </div>
       )}
