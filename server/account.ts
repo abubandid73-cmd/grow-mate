@@ -9,7 +9,8 @@ const deleteLimiter = rateLimit({ name: 'account_delete', windowMs: 60 * 60 * 10
 /**
  * Deletes everything Grow Mate stores about one user (Google Play account-deletion policy):
  *  - users/{uid} with its check-ins and proofs
- *  - their invite links, partner requests, their own goal posts and teams
+ *  - their invite links, who invited them and whom they invited,
+ *    partner requests, their own goal posts and teams
  *  - 1:1 chat rooms they are in, and their messages in group rooms
  *  - their name, comments, likes and join requests inside other people's posts and teams
  *  - finally the Firebase Auth user
@@ -20,6 +21,9 @@ export async function deleteUserData(db: Firestore, uid: string): Promise<void> 
 
   const invites = await db.collection('invites').where('uid', '==', uid).get();
   await Promise.all(invites.docs.map((d) => d.ref.delete()));
+  // The person who invited them keeps the count, which names nobody.
+  const invited = await db.collection('referrals').where('inviterUid', '==', uid).get();
+  await Promise.all([db.doc(`referrals/${uid}`), db.doc(`referral_status/${uid}`), ...invited.docs.map((d) => d.ref)].map((ref) => ref.delete()));
 
   const requests = await Promise.all([
     db.collection('connection_requests').where('fromUid', '==', uid).get(),

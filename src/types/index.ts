@@ -14,13 +14,7 @@ export type ScreenType =
   | 'teams'
   | 'chat'
   | 'onboarding'
-  | 'achievements'
-  | 'calendar'
-  | 'projects'
-  | 'tasks'
-  | 'community'
   | 'checkin'
-  | 'premium'
   | 'matches';
 
 export type WallpaperType = 'ios18' | 'aurora' | 'sunset' | 'crystal';
@@ -131,6 +125,8 @@ export interface UserProfile {
 }
 
 export interface MatchPreferences {
+  /** Set when the person saves the filter: the first values are only a suggestion. */
+  ageFilterOn?: boolean;
   goalsFocus: string;
   minAge: number;
   maxAge: number;

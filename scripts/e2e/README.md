@@ -17,6 +17,8 @@ Nothing touches the real Firebase project.
 8. Tasks window: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/tasks.mjs /tmp/gm-shots`
 9. Account data on the server (reinstall, two phones, no internet, two accounts): `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/account.mjs /tmp/gm-shots`
 10. Messages in three languages: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/language.mjs /tmp/gm-shots`
+11. Counting invited friends on the server: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/referrals.ts`
+12. PRO for invites, age filter, help and about: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/pro.mjs /tmp/gm-shots`
 
 Test sign-in: in the dev server only, `?testUid=<uid>&testName=<name>` signs in as that user against the
 emulator (`TEST_USER` in `src/services/firebase.ts`). Production builds drop this code.

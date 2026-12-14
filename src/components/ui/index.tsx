@@ -3,13 +3,12 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, Loader2 } from 'lucide-react';
 
-export type GlowTone = 'green' | 'blue' | 'amber' | 'wine';
+export type GlowTone = 'green' | 'blue' | 'amber';
 
 const GLOW_A: Record<GlowTone, string> = {
   green: 'var(--glow-green)',
   blue: 'var(--glow-blue)',
   amber: 'var(--glow-amber)',
-  wine: 'var(--glow-wine)',
 };
 
 /** Soft colored light at the top of a screen, as in the reference design. */

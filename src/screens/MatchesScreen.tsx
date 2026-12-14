@@ -26,12 +26,16 @@ export const MatchesScreen: React.FC = () => {
     navigateBack,
     user,
     openModal,
+    matchPreferences,
   } = useApp();
 
   const visible = people.filter((p) => !blockedUserIds.includes(p.id) && connectionStates[p.id] !== 'connected');
   const incoming = visible.filter((p) => incomingRequests.includes(p.id));
+  // PRO: the age filter. People who have not given their age are still shown.
+  const byAge = user.isPro && matchPreferences.ageFilterOn;
+  const rightAge = (age: number) => !byAge || !age || (age >= matchPreferences.minAge && age <= matchPreferences.maxAge);
   const suggestions = visible
-    .filter((p) => !incomingRequests.includes(p.id) && (p.matchScore || 0) > 0)
+    .filter((p) => !incomingRequests.includes(p.id) && (p.matchScore || 0) > 0 && rightAge(p.age))
     .slice(0, MAX_SUGGESTIONS);
   const anyPending = suggestions.some((p) => connectionStates[p.id] === 'pending');
   const outgoingPending = Object.entries(connectionStates).filter(

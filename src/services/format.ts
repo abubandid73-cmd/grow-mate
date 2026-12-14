@@ -49,10 +49,6 @@ export function relativeDay(key: string, today: string, lang: Lang): string {
   return dayMonth(key, lang);
 }
 
-export function formatUzs(amount: number): string {
-  return amount.toLocaleString('ru-RU').replace(/,/g, ' ');
-}
-
 export function minutesToHours(minutes: number): string {
   const h = minutes / 60;
   return Number.isInteger(h) ? String(h) : h.toFixed(1);

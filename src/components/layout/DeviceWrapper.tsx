@@ -16,21 +16,13 @@ import { AnalyticsScreen } from '../../screens/AnalyticsScreen';
 import { ProfileScreen } from '../../screens/ProfileScreen';
 import { OnboardingScreen } from '../../screens/OnboardingScreen';
 import { GoalOnboardingQuiz } from '../../screens/GoalOnboardingQuiz';
-import { AchievementsScreen } from '../../screens/AchievementsScreen';
-import { CalendarScreen } from '../../screens/CalendarScreen';
-import { ProjectsScreen } from '../../screens/ProjectsScreen';
 import { CheckInScreen } from '../../screens/CheckInScreen';
-import { PremiumScreen } from '../../screens/PremiumScreen';
 import { MatchesScreen } from '../../screens/MatchesScreen';
 import { CommunityHubScreen } from '../../screens/CommunityHubScreen';
 
 /** Older screens that don't draw their own header get a back button from the shell. */
 const LEGACY_SCREENS: Partial<Record<ScreenType, React.FC>> = {
   create: CreateGoalScreen,
-  achievements: AchievementsScreen,
-  calendar: CalendarScreen,
-  tasks: CalendarScreen,
-  projects: ProjectsScreen,
 };
 
 const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
@@ -41,11 +33,9 @@ const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
   ai: AiAssistantScreen,
   aicoach: AiCoachScreen,
   checkin: CheckInScreen,
-  premium: PremiumScreen,
   matches: MatchesScreen,
   discover: CommunityHubScreen,
   teams: CommunityHubScreen,
-  community: CommunityHubScreen,
 };
 
 export const DeviceWrapper: React.FC = () => {
@@ -99,7 +89,7 @@ export const DeviceWrapper: React.FC = () => {
   return (
     <div className="h-[100dvh] w-full bg-bg text-ink flex justify-center overflow-hidden">
       <div className="relative w-full max-w-[480px] h-full flex flex-col overflow-hidden">
-        <main key={['discover', 'teams', 'community'].includes(currentScreen) ? 'community' : currentScreen} className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+        <main key={['discover', 'teams'].includes(currentScreen) ? 'community' : currentScreen} className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
           {content}
         </main>
         <BottomNavigation />
