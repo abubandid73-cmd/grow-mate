@@ -1,6 +1,6 @@
 import { Firestore, getFirestore } from 'firebase-admin/firestore';
 import { getAdminApp } from './firebaseAdmin';
-import { PushContent, pushToTokens } from './push';
+import { Lang, PushContent, pushToTokens, toLang } from './push';
 
 /**
  * Evening reminder: "you have not checked in today". Each phone keeps its own choice in
@@ -16,8 +16,6 @@ const GRACE_MIN = 30;
 /** No nagging: phones where the app was not opened for this long are left alone. */
 const INACTIVE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-type Lang = 'uz' | 'ru' | 'en';
 
 export interface ReminderDevice {
   uid: string;
@@ -50,7 +48,7 @@ export function dayBefore(date: string): string {
 
 /** `partner`: first name of a partner who already checked in today. */
 export function reminderText(lang: string | undefined, partner: string, onStreak: boolean): { title: string; body: string } {
-  const l: Lang = lang === 'ru' || lang === 'en' ? lang : 'uz';
+  const l: Lang = toLang(lang);
   const title = { uz: '🌱 Bugun check-in qilmadingiz', ru: '🌱 Сегодня ещё нет чек-ина', en: '🌱 No check-in yet today' }[l];
   if (partner) {
     return {

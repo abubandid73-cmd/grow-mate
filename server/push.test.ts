@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pairRequestId, resolveEvent, resolveGroupMessage } from './push';
+import { pairRequestId, resolveEvent, resolveGroupMessage, tokensByLang } from './push';
 
 /** Minimal stand-in for the Admin Firestore: only `doc(path).get()`. */
 function fakeDb(docs: Record<string, Record<string, unknown>>) {
@@ -24,7 +24,7 @@ describe('resolveEvent', () => {
   it('pushes a pending request only from its real sender', async () => {
     const db = fakeDb({ ...users, [req]: { status: 'pending', fromUid: A, toUid: B, createdAt: 't1' } });
     const ok = await resolveEvent(db, A, 'request', B, {});
-    expect('content' in ok && ok.content.body).toContain('Aziz');
+    expect('content' in ok && ok.content.text.uz.body).toContain('Aziz');
     expect(await resolveEvent(db, B, 'request', A, {})).toEqual({ error: 'NO_SUCH_REQUEST' });
   });
 
@@ -51,7 +51,7 @@ describe('resolveEvent', () => {
     expect('content' in (await resolveEvent(db, A, 'checkin', B, { date: '2026-12-10' }))).toBe(true);
     expect(await resolveEvent(db, A, 'checkin', B, { date: '2026-12-09' })).toEqual({ error: 'NO_SUCH_CHECKIN' });
     const msg = await resolveEvent(db, A, 'message', B, { messageId: 'm1' });
-    expect('content' in msg && msg.content.body).toBe('salom');
+    expect('content' in msg && msg.content.text.ru.body).toBe('salom');
     expect(await resolveEvent(db, A, 'message', B, { messageId: 'm2' })).toEqual({ error: 'NO_SUCH_MESSAGE' });
   });
 
@@ -88,7 +88,7 @@ describe('resolveGroupMessage', () => {
   it('pushes a member\'s own message to every other member', async () => {
     const ev = await resolveGroupMessage(db, A, room, 'm1');
     expect('to' in ev && ev.to).toEqual([B, C]);
-    expect('content' in ev && ev.content).toMatchObject({ title: 'Ingliz', body: 'Aziz: salom hammaga', thread: room });
+    expect('content' in ev && ev.content).toMatchObject({ text: { uz: { title: 'Ingliz', body: 'Aziz: salom hammaga' } }, thread: room });
   });
 
   it('refuses outsiders, other people\'s messages and bad room ids', async () => {
@@ -96,5 +96,30 @@ describe('resolveGroupMessage', () => {
     expect(await resolveGroupMessage(db, A, room, 'm2')).toEqual({ error: 'NO_SUCH_MESSAGE' });
     expect(await resolveGroupMessage(db, A, 'dm__aaa__bbb', 'm1')).toEqual({ error: 'BAD_ROOM' });
     expect(await resolveGroupMessage(db, A, 'grp__x/../y', 'm1')).toEqual({ error: 'BAD_ROOM' });
+  });
+});
+
+describe('push languages', () => {
+  it('says each event in Uzbek, Russian and English, with the name', async () => {
+    const pending = fakeDb({ ...users, [req]: { status: 'pending', fromUid: A, toUid: B } });
+    const accepted = fakeDb({ ...users, [req]: { status: 'accepted', fromUid: B, toUid: A }, [`users/${A}/checkins/2026-12-10`]: { uid: A } });
+    for (const ev of [
+      await resolveEvent(pending, A, 'request', B, {}),
+      await resolveEvent(accepted, A, 'accepted', B, {}),
+      await resolveEvent(accepted, A, 'checkin', B, { date: '2026-12-10' }),
+    ]) {
+      if (!('content' in ev)) throw new Error(ev.error);
+      const { uz, ru, en } = ev.content.text;
+      expect(new Set([uz.title, ru.title, en.title]).size).toBe(3);
+      for (const t of [uz, ru, en]) expect(t.body).toContain('Aziz');
+      expect(ru.body).toMatch(/[а-я]/);
+    }
+  });
+
+  it('sorts phones by language; unknown or missing means Uzbek', () => {
+    const groups = tokensByLang([
+      { token: 'a', lang: 'ru' }, { token: 'b' }, { token: 'c', lang: 'xx' }, { token: 'd', lang: 'ru' }, { token: '', lang: 'en' },
+    ]);
+    expect(Object.fromEntries(groups)).toEqual({ ru: ['a', 'd'], uz: ['b', 'c'] });
   });
 });
