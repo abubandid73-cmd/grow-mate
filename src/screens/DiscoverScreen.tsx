@@ -16,9 +16,8 @@ import {
   Bell,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { uzbekRegions } from '../services/initialData';
 import { GoalPost } from '../types';
-import { canonicalRegion, regionLabel } from '../services/regions';
+import { REGION_NAMES, canonicalRegion, regionLabel } from '../services/regions';
 
 const AVATAR_BADGE_COLORS = [
   'bg-amber-400 text-white',
@@ -83,7 +82,7 @@ export const DiscoverScreen: React.FC = () => {
   }, [customCategories, t]);
 
   const allRegions = useMemo(() => {
-    const set = new Set<string>([...uzbekRegions, ...customLocations.map(canonicalRegion)]);
+    const set = new Set<string>([...REGION_NAMES, ...customLocations.map(canonicalRegion)]);
     goalPosts.forEach((p) => {
       if (p.location) set.add(canonicalRegion(p.location));
     });

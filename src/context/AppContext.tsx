@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
 import { SITE_URL } from '../services/inviteCode';
+import { TaskStore, openTaskStore } from '../services/tasks';
 import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/invite';
 import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
 import {
@@ -323,6 +324,7 @@ interface AppContextType {
   addTask: (task: Omit<Task, 'id'>) => void;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
+  moveTaskToToday: (id: string) => void;
 
   projects: Project[];
   addProject: (project: { title: string; description: string; icon: string; color: string; isShared?: boolean }) => void;
@@ -575,7 +577,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   );
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
-  const [tasks, setTasks] = useState<Task[]>(() => loadJson('tasks', initialTasks));
+  // Each account keeps its own list, so a second account on this phone never sees the first one's tasks.
+  const [taskStore, setTaskStore] = useState<TaskStore>(() =>
+    openTaskStore(loadJson('tasksByUser', null), loadJson('tasks', initialTasks), user.uid || user.id)
+  );
+  const taskOwner = user.uid || user.id;
+  const tasks = taskStore[taskOwner] || initialTasks;
+  const setTasks = (next: Task[] | ((prev: Task[]) => Task[])) =>
+    setTaskStore((prev) => ({
+      ...prev,
+      [taskOwner]: typeof next === 'function' ? next(prev[taskOwner] || initialTasks) : next,
+    }));
   const [projects, setProjects] = useState<Project[]>(() => loadJson('projects', initialProjects));
   const [goals, setGoals] = useState<Goal[]>(() => loadJson('goals', initialGoals));
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() =>
@@ -796,7 +808,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       mutedThreads: mutedThreadIds,
       interests,
       activeAIPlan,
-      tasks,
+      tasksByUser: taskStore,
       projects,
       goals,
       events: calendarEvents,
@@ -836,7 +848,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     mutedThreadIds,
     interests,
     activeAIPlan,
-    tasks,
+    taskStore,
     projects,
     goals,
     calendarEvents,
@@ -1235,6 +1247,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         if (key.startsWith(STORAGE_KEY)) localStorage.removeItem(key);
       }
     } catch {}
+    setTasks([]);
     setUser(initialUser);
     setIsAuthenticated(false);
     setNeedsGoalSetup(false);
@@ -3374,6 +3387,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast(t('Vazifa yangilandi', 'Задача обновлена', 'Task updated'));
   };
 
+  const moveTaskToToday = (id: string) => {
+    const from = tasks.find((tk) => tk.id === id)?.date;
+    if (!from) return;
+    const setDate = (date: string) => setTasks((prev) => prev.map((tk) => (tk.id === id ? { ...tk, date } : tk)));
+    setDate(today);
+    showToast(t("Vazifa bugunga o'tkazildi", 'Задача перенесена на сегодня', 'Moved to today'), () => setDate(from));
+  };
+
   const deleteTask = (id: string) => {
     const deletedTask = tasks.find((tk) => tk.id === id);
     setTasks((prev) => prev.filter((tk) => tk.id !== id));
@@ -3876,6 +3897,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         addTask,
         updateTask,
         deleteTask,
+        moveTaskToToday,
         projects,
         addProject,
         updateProject,

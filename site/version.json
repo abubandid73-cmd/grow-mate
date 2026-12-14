@@ -1,10 +1,10 @@
 {
-  "build": 24,
-  "version": "1.22",
+  "build": 25,
+  "version": "1.23",
   "minBuild": 0,
   "notes": {
-    "uz": "Hudud nomlari endi o‘zbekcha, sherik tanlash ham aniqroq.",
-    "ru": "Названия регионов теперь на языке приложения, подбор партнёров стал точнее.",
-    "en": "Region names follow the app's language, and partner matching is more accurate."
+    "uz": "Vazifalar kunlar bo‘yicha tartiblandi: bugungi, qolib ketgan va tarix. Endi barcha viloyatlarni tanlash mumkin.",
+    "ru": "Задачи разложены по дням: сегодня, не сделано и история. Теперь можно выбрать любую область.",
+    "en": "Tasks are sorted by day: today, left undone and history. You can now pick any region."
   }
 }

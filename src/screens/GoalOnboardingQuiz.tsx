@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { GoalArea, Pace, TimeSlot } from '../types';
-import { AREAS, CITIES, PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
+import { AREAS, PACES, TIME_SLOTS, areaById, pick } from '../services/areas';
+import { REGION_NAMES, canonicalRegion, regionLabel } from '../services/regions';
 import { BackButton, PrimaryButton, Screen, StepDots } from '../components/ui';
 
 const OptionPill: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode }> = ({
@@ -38,7 +39,10 @@ export const GoalOnboardingQuiz: React.FC = () => {
   const [timeSlot, setTimeSlot] = useState<TimeSlot>(user.growth?.timeSlot || 'morning');
   const [pace, setPace] = useState<Pace>(user.growth?.pace || 'medium');
   const [weakArea, setWeakArea] = useState(user.growth?.weakArea || '');
-  const [city, setCity] = useState(user.location && CITIES.includes(user.location) ? user.location : 'Toshkent');
+  const [city, setCity] = useState(() => {
+    const mine = canonicalRegion(user.location);
+    return REGION_NAMES.includes(mine) ? mine : 'Toshkent';
+  });
   const [saving, setSaving] = useState(false);
 
   const info = areaById(area || undefined);
@@ -193,10 +197,10 @@ export const GoalOnboardingQuiz: React.FC = () => {
             ))}
           </Field>
 
-          <Field label={t('Shahar', 'Город', 'City')}>
-            {CITIES.map((c) => (
+          <Field label={t('Hudud', 'Регион', 'Region')}>
+            {REGION_NAMES.map((c) => (
               <OptionPill key={c} active={city === c} onClick={() => setCity(c)}>
-                {c}
+                {regionLabel(c, language)}
               </OptionPill>
             ))}
           </Field>

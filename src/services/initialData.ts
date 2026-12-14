@@ -149,15 +149,6 @@ export const interestCatalog: { id: string; label: { uz: string; en: string } }[
   { id: 'Karyera', label: { uz: 'Karyera', en: 'Career' } },
 ];
 
-export const uzbekRegions = [
-  'Toshkent',
-  "Farg'ona",
-  'Samarqand',
-  'Buxoro',
-  'Namangan',
-  'Andijon',
-];
-
 // All lists start empty (0 friends/partners, 0 posts, 0 teams, 0 tasks, 0 goals)
 export const initialPeople: Person[] = [];
 export const initialGoalPosts: GoalPost[] = [];

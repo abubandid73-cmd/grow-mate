@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Target, Plus, ChevronDown, AlignLeft, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { goalCategories, uzbekRegions } from '../services/initialData';
+import { goalCategories } from '../services/initialData';
 import { GenderPreference, GoalFormat } from '../types';
-import { canonicalRegion, regionLabel } from '../services/regions';
+import { REGION_NAMES, canonicalRegion, regionLabel } from '../services/regions';
 
 export const CreateGoalScreen: React.FC = () => {
   const {
@@ -34,7 +34,7 @@ export const CreateGoalScreen: React.FC = () => {
   const [gender, setGender] = useState<GenderPreference>('any');
   const [location, setLocation] = useState(() => {
     const mine = canonicalRegion(user.location);
-    return uzbekRegions.includes(mine) ? mine : uzbekRegions[0];
+    return REGION_NAMES.includes(mine) ? mine : REGION_NAMES[0];
   });
   const [customLocation, setCustomLocation] = useState('');
   const [daysPreset, setDaysPreset] = useState<number | 'other'>(30);
@@ -73,7 +73,7 @@ export const CreateGoalScreen: React.FC = () => {
       }
       setFormat(editingGoalPost.format);
       setGender(editingGoalPost.gender);
-      if (uzbekRegions.includes(canonicalRegion(editingGoalPost.location))) {
+      if (REGION_NAMES.includes(canonicalRegion(editingGoalPost.location))) {
         setLocation(canonicalRegion(editingGoalPost.location));
       } else {
         setLocation('other');
@@ -460,7 +460,7 @@ export const CreateGoalScreen: React.FC = () => {
             }}
             className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
           >
-            {uzbekRegions.map((reg) => (
+            {REGION_NAMES.map((reg) => (
               <option key={reg} value={reg}>
                 {regionLabel(reg, language)}
               </option>
