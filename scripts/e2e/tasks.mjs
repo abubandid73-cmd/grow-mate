@@ -7,6 +7,7 @@ const OUT = process.argv[2] || 'e2e-shots';
 mkdirSync(OUT, { recursive: true });
 const APP = process.env.APP_URL || 'http://127.0.0.1:5174/';
 const K = 'growmate_clean_zero_v2_';
+const A = (uid) => `growmate_clean_zero_v2@${uid}_`;
 const day = (back) => {
   const d = new Date(Date.now() - back * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -27,13 +28,13 @@ try {
     await p.goto(`${APP}?testUid=${uid}&testName=${name}`, 1500);
     await p.eval(`(() => {
       localStorage.setItem('${K}growth_setup_${uid}', 'done');
-      const u = JSON.parse(localStorage.getItem('${K}user') || '{}');
+      const u = JSON.parse(localStorage.getItem('${A(uid)}user') || '{}');
       u.growth = { area: 'ielts', levelFrom: '5.5', levelTo: '7.0', timeSlot: 'morning', pace: 'medium',
         plannedWeekdays: [0,1,2,3,4,5,6], weeklyTargetMinutes: 420, trustSince: '${day(0)}' };
-      localStorage.setItem('${K}user', JSON.stringify(u));
+      localStorage.setItem('${A(uid)}user', JSON.stringify(u));
     })()`);
   };
-  const stored = () => p.eval(`JSON.parse(localStorage.getItem('${K}tasksByUser') || '{}')`);
+  const stored = () => p.eval(`({ aaa_me: JSON.parse(localStorage.getItem('${A('aaa_me')}tasks') || '[]') })`);
   const sheet = () => p.eval(`document.querySelector('.fixed.inset-0 .overflow-y-auto')?.innerText || ''`);
 
   await open('aaa_me', 'Aziz');
@@ -43,9 +44,13 @@ try {
     task('Vocabulary takrorlash', 3), task('Reading 2 ta matn', 2, true), task('Mock imtihon', -2),
     { ...task('Sanasi xato', 0), id: `task-${Date.now() - 4 * 86_400_000}`, date: '2026-11-01' },
   ];
-  await p.eval(`(() => { localStorage.removeItem('${K}tasksByUser'); localStorage.setItem('${K}tasks', ${JSON.stringify(JSON.stringify(old))}); })()`);
-  // The page saves its own state, so put the old list in again before the app starts.
-  await p.onNewDocument(`if (!localStorage.getItem('e2e_old')) { localStorage.setItem('e2e_old', '1'); localStorage.removeItem('${K}tasksByUser'); localStorage.setItem('${K}tasks', ${JSON.stringify(JSON.stringify(old))}); }`);
+  // Put in before the app starts, because a running app saves its own state.
+  await p.onNewDocument(`if (!localStorage.getItem('e2e_old')) {
+    localStorage.setItem('e2e_old', '1');
+    localStorage.setItem('${K}user', localStorage.getItem('${A('aaa_me')}user'));
+    for (const k of Object.keys(localStorage)) if (k.startsWith('growmate_clean_zero_v2@')) localStorage.removeItem(k);
+    localStorage.setItem('${K}tasks', ${JSON.stringify(JSON.stringify(old))});
+  }`);
   await p.reload(4000);
   await p.click('Vazifalar');
   await p.shot(`${OUT}/tk-1-today.png`);

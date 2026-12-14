@@ -4,7 +4,7 @@ import { Express, Request, Response } from 'express';
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
-const UPDATED = '2026-12-13';
+const UPDATED = '2026-12-14';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -59,6 +59,7 @@ function privacyHtml(): string {
   <li><b>Profil:</b> o‘zingiz kiritgan yosh, shahar, rasm, bio, maqsadlar va qulay vaqt.</li>
   <li><b>Faollik:</b> kunlik check-in’lar, streak, ball, ishonch darajasi.</li>
   <li><b>Isbotlar:</b> check-in uchun yuborgan foto, skrinshot yoki ovozli yozuvingiz. Mikrofon faqat siz ovoz yozishni boshlaganingizda ishlatiladi.</li>
+  <li><b>Rejalaringiz:</b> vazifalar, maqsadlar, AI reja va ilova sozlamalari. Ilovani qayta o‘rnatsangiz yoki boshqa telefondan kirsangiz, ular qaytib chiqishi uchun hisobingizda saqlanadi.</li>
   <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va sheriklik so‘rovlari.</li>
   <li><b>Bildirishnomalar:</b> telefoningizning bildirishnoma identifikatori, eslatma vaqti, til, vaqt mintaqasi va ilova oxirgi ochilgan vaqt.</li>
   <li><b>Shikoyatlar:</b> boshqa foydalanuvchi ustidan yuborgan shikoyatingiz.</li>
@@ -79,6 +80,7 @@ function privacyHtml(): string {
 <ul>
   <li><b>Hamma foydalanuvchilar:</b> profilingiz (ism, rasm, yosh, shahar, bio, maqsadlar, streak), maqsad e’lonlari, jamoalar va guruh chatlari.</li>
   <li><b>Faqat tasdiqlangan sherigingiz:</b> check-in’laringiz va isbotlaringiz.</li>
+  <li><b>Faqat o‘zingiz:</b> vazifalaringiz, AI rejangiz va ilova sozlamalaringiz.</li>
   <li><b>Faqat ikki tomon:</b> shaxsiy (1:1) chat va sheriklik so‘rovlari.</li>
 </ul>
 
@@ -89,7 +91,7 @@ function privacyHtml(): string {
 <p>AI murabbiy bilan suhbatda yozganlaringiz va maqsad profilingiz (soha, hozirgi va maqsad daraja, kunlik vaqt, kunlar soni, zaif tomon) javob va reja tuzish uchun Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, sherik bilan chatlaringiz, check-in va isbotlaringiz yuborilmaydi. Suhbat faqat telefoningizda saqlanadi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin, shuning uchun suhbatda shaxsiy ma’lumot yozmang.</p>
 
 <h2>Qancha saqlanadi va o‘chirish</h2>
-<p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
+<p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, vazifalar, AI reja, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
 
 <h2>Bolalar</h2>
 <p>Grow Mate 13 yoshdan kichiklar uchun mo‘ljallanmagan va ulardan ataylab ma’lumot yig‘maymiz.</p>
@@ -108,6 +110,7 @@ function privacyHtml(): string {
   <li><b>Profile:</b> age, city, photo, bio, goals and availability that you enter.</li>
   <li><b>Activity:</b> daily check-ins, streaks, points and trust level.</li>
   <li><b>Proofs:</b> photos, screenshots or voice recordings you attach to a check-in. The microphone is used only while you record.</li>
+  <li><b>Your plans:</b> tasks, goals, AI plan and app settings. They are kept in your account so they come back when you reinstall the app or use another phone.</li>
   <li><b>Communication:</b> chat messages, goal posts, comments, teams and partner requests.</li>
   <li><b>Notifications:</b> your phone's notification ID, reminder time, language, time zone and when the app was last opened.</li>
   <li><b>Reports:</b> reports you file about other users.</li>
@@ -121,6 +124,7 @@ function privacyHtml(): string {
 <ul>
   <li><b>All users:</b> your profile (name, photo, age, city, bio, goals, streak), goal posts, teams and group chats.</li>
   <li><b>Only your accepted partner:</b> your check-ins and proofs.</li>
+  <li><b>Only you:</b> your tasks, AI plan and app settings.</li>
   <li><b>Only the two people involved:</b> 1:1 chats and partner requests.</li>
 </ul>
 
@@ -131,7 +135,7 @@ function privacyHtml(): string {
 <p>What you write in the AI coach chat and your goal profile (area, current and target level, minutes a day, number of days, weak spot) are sent to Google Gemini to answer you and write your plan. Your name, ID, partner chats, check-ins and proofs are not sent. The chat is kept only on your phone. Google may use these requests to improve its services, so do not write personal details in the chat.</p>
 
 <h2>Retention and deletion</h2>
-<p>We keep your data while your account exists. Deleting your account immediately removes your profile, check-ins, proofs, partner requests, posts, teams, private chats and your messages in group chats. Reports filed by or about you may be kept for up to 12 months for safety. How to delete: <a href="/delete-account">/delete-account</a>.</p>
+<p>We keep your data while your account exists. Deleting your account immediately removes your profile, tasks, AI plan, check-ins, proofs, partner requests, posts, teams, private chats and your messages in group chats. Reports filed by or about you may be kept for up to 12 months for safety. How to delete: <a href="/delete-account">/delete-account</a>.</p>
 
 <h2>Children</h2>
 <p>Grow Mate is not intended for children under 13, and we do not knowingly collect their data.</p>
@@ -164,7 +168,7 @@ function deleteAccountHtml(): string {
 </ol>
 ${byEmail}
 <h2>Nima o‘chiriladi</h2>
-<p>Profil, check-in’lar, foto va ovozli isbotlar, sheriklik so‘rovlari, maqsad e’lonlari, jamoalar, shaxsiy chatlar, guruhlardagi xabarlaringiz, boshqalarning e’lonlaridagi izoh va like’laringiz, kirish hisobi.</p>
+<p>Profil, vazifalar, AI reja, check-in’lar, foto va ovozli isbotlar, sheriklik so‘rovlari, maqsad e’lonlari, jamoalar, shaxsiy chatlar, guruhlardagi xabarlaringiz, boshqalarning e’lonlaridagi izoh va like’laringiz, kirish hisobi.</p>
 <h2>Nima saqlanib qolishi mumkin</h2>
 <p>Siz yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha.</p>
 
@@ -179,7 +183,7 @@ ${byEmail}
 </ol>
 ${byEmailEn}
 <h2>What is deleted</h2>
-<p>Your profile, check-ins, photo and voice proofs, partner requests, goal posts, teams, private chats, your messages in group chats, your comments and likes on other posts, and your sign-in account.</p>
+<p>Your profile, tasks, AI plan, check-ins, photo and voice proofs, partner requests, goal posts, teams, private chats, your messages in group chats, your comments and likes on other posts, and your sign-in account.</p>
 <h2>What may be kept</h2>
 <p>Reports filed by or about you, for up to 12 months, for safety.</p>
 <p class="muted"><a href="/privacy">Privacy Policy</a></p>

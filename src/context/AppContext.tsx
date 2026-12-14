@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef, ReactNode } from 'react';
 import confetti from 'canvas-confetti';
 import { SITE_URL } from '../services/inviteCode';
-import { TaskStore, openTaskStore } from '../services/tasks';
+import { STORAGE_KEY, forgetAccount, loadAccount, loadPhone, moveOldData, saveAccount } from '../services/accountStorage';
+import { AccountData } from '../services/accountMerge';
+import { useAccountSync } from './useAccountSync';
 import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/invite';
 import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
 import {
@@ -303,6 +305,7 @@ interface AppContextType {
   setIsOffline: (val: boolean) => void;
 
   needsGoalSetup: boolean;
+  accountLoading: boolean;
   completeGoalSetup: (data: {
     categories: string[];
     goalTitle: string;
@@ -388,7 +391,6 @@ interface AppContextType {
   };
 
   triggerConfetti: () => void;
-  resetAllData: () => void;
   toastMessage: string | null;
   showToast: (msg: string, undoAction?: () => void) => void;
   canUndo: boolean;
@@ -438,8 +440,6 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'growmate_clean_zero_v2';
-
 /** How many partners someone may have at once. */
 export const MAX_PARTNERS = 3;
 const EMPTY_CHECKINS: CheckIn[] = [];
@@ -466,20 +466,42 @@ function personFromLiveUser(u: LiveFirestoreUser, idx: number): Person {
   };
 }
 
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(`${STORAGE_KEY}_${key}`);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
+/** Said by the new screen after the account changes, because the old one is gone by then. */
+let toastAfterSwitch = '';
+
+/** What of the profile is the person's own data; the rest comes from sign-in or is computed. */
+function profileSection(user: UserProfile): Partial<UserProfile> {
+  const { id, uid, avatar, email, phoneNumber, createdAt, authProvider, verified, streak, ...own } = user;
+  return own;
 }
 
+/** Each account has its own state: signing in as someone else starts the app's state over. */
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [account, setAccount] = useState(() => {
+    moveOldData();
+    return { uid: savedSessionUid(), turn: 0 };
+  });
+  return (
+    <AccountProvider
+      key={`${account.uid}#${account.turn}`}
+      accountUid={account.uid}
+      switchAccount={(uid) => setAccount((prev) => ({ uid, turn: prev.turn + 1 }))}
+    >
+      {children}
+    </AccountProvider>
+  );
+};
+
+const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: string) => void; children: ReactNode }> = ({
+  accountUid,
+  switchAccount,
+  children,
+}) => {
+  const loadJson = <T,>(key: string, fallback: T): T => loadAccount(accountUid, key, fallback);
   // Start from the session saved on the phone, so a signed-in user never sees the sign-in
   // page flash while auth is restored (subscribeToAuthChanges confirms it right after).
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(savedSessionUid()));
-  const [currentScreen, setCurrentScreenState] = useState<ScreenType>(() => (savedSessionUid() ? 'home' : 'onboarding'));
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => Boolean(accountUid));
+  const [currentScreen, setCurrentScreenState] = useState<ScreenType>(() => (accountUid ? 'home' : 'onboarding'));
   const [previousScreen, setPreviousScreen] = useState<ScreenType>('home');
 
   useEffect(() => {
@@ -518,7 +540,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     Record<string, { phoneNumber: string; createdAt: number }>
   >({});
 
-  const [user, setUser] = useState<UserProfile>(() => loadJson('user', initialUser));
+  const [user, setUser] = useState<UserProfile>(() =>
+    loadJson('user', accountUid ? { ...initialUser, id: accountUid } : initialUser)
+  );
   const [rawPeople, setRawPeople] = useState<Person[]>(() => loadJson('people', initialPeople));
   const [activePartnerId, setActivePartnerId] = useState<string>(() =>
     loadJson('activePartnerId', '')
@@ -577,17 +601,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   );
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
-  // Each account keeps its own list, so a second account on this phone never sees the first one's tasks.
-  const [taskStore, setTaskStore] = useState<TaskStore>(() =>
-    openTaskStore(loadJson('tasksByUser', null), loadJson('tasks', initialTasks), user.uid || user.id)
-  );
-  const taskOwner = user.uid || user.id;
-  const tasks = taskStore[taskOwner] || initialTasks;
-  const setTasks = (next: Task[] | ((prev: Task[]) => Task[])) =>
-    setTaskStore((prev) => ({
-      ...prev,
-      [taskOwner]: typeof next === 'function' ? next(prev[taskOwner] || initialTasks) : next,
-    }));
+  const [tasks, setTasks] = useState<Task[]>(() => loadJson('tasks', initialTasks));
   const [projects, setProjects] = useState<Project[]>(() => loadJson('projects', initialProjects));
   const [goals, setGoals] = useState<Goal[]>(() => loadJson('goals', initialGoals));
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() =>
@@ -620,7 +634,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const toastTimerRef = useRef<number | null>(null);
 
   const [language, setLanguageState] = useState<'uz' | 'ru' | 'en'>(() =>
-    loadJson('language', 'uz')
+    loadPhone('language', 'uz')
   );
   const setLanguage = (lang: 'uz' | 'ru' | 'en') => {
     setLanguageState(lang);
@@ -652,7 +666,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Same as the auth callback below decides, so a user who has not done the goal quiz yet
   // does not see Home for a moment first.
   const [needsGoalSetup, setNeedsGoalSetup] = useState<boolean>(() => {
-    const uid = savedSessionUid();
+    const uid = accountUid;
     if (!uid) return false;
     try {
       return localStorage.getItem(`${STORAGE_KEY}_growth_setup_${uid}`) !== 'done';
@@ -667,7 +681,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setCustomCategories((prev) => {
       if (prev.includes(clean)) return prev;
       const next = [...prev, clean];
-      localStorage.setItem(`${STORAGE_KEY}_customCategories`, JSON.stringify(next));
       return next;
     });
   };
@@ -678,7 +691,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setCustomSubcategories((prev) => {
       if (prev.includes(clean)) return prev;
       const next = [...prev, clean];
-      localStorage.setItem(`${STORAGE_KEY}_customSubcategories`, JSON.stringify(next));
       return next;
     });
   };
@@ -689,16 +701,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setCustomLocations((prev) => {
       if (prev.includes(clean)) return prev;
       const next = [...prev, clean];
-      localStorage.setItem(`${STORAGE_KEY}_customLocations`, JSON.stringify(next));
       return next;
     });
   };
 
   const [wallpaper, setWallpaper] = useState<WallpaperType>(() =>
-    loadJson('wallpaper', 'ios18')
+    loadPhone('wallpaper', 'ios18')
   );
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() =>
-    loadJson('themePreference', 'system')
+    loadPhone('themePreference', 'system')
   );
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -786,10 +797,87 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   }, [rawPeople, interests, user.location, user.age, user.availability, user.growth]);
 
-  // Persist state to this device only. Shared data lives in Firestore under per-user rules.
+  // --- THIS ACCOUNT'S DATA ON THE SERVER ---
+  // What should come back after a reinstall or on another phone. Notifications, the AI coach chat
+  // and the reminder time stay on this phone; posts, chats and partners have their own collections.
+  const accountData = useMemo<AccountData>(
+    () => ({
+      profile: profileSection(user),
+      tasks,
+      goals,
+      projects,
+      events: calendarEvents,
+      badges,
+      aiPlan: activeAIPlan,
+      interests,
+      matchPreferences,
+      sharingPermissions,
+      blocked: blockedUserIds,
+      savedPosts: savedPostIds,
+      mutedThreads: mutedThreadIds,
+      customCategories,
+      customSubcategories,
+      customLocations,
+      subscription,
+      extras: { streakFreezes, aiBonusCredits },
+    }),
+    [
+      user, tasks, goals, projects, calendarEvents, badges, activeAIPlan, interests, matchPreferences, sharingPermissions,
+      blockedUserIds, savedPostIds, mutedThreadIds, customCategories, customSubcategories, customLocations, subscription,
+      streakFreezes, aiBonusCredits,
+    ]
+  );
+  const applyAccountData = (d: AccountData) => {
+    const put = <T,>(name: string, set: (value: T) => void) => {
+      if (d[name] !== undefined) set(d[name] as T);
+    };
+    put<Partial<UserProfile>>('profile', (p) => setUser((prev) => ({ ...prev, ...p })));
+    put('tasks', setTasks);
+    put('goals', setGoals);
+    put('projects', setProjects);
+    put('events', setCalendarEvents);
+    put('badges', setBadges);
+    put('aiPlan', setActiveAIPlan);
+    put('interests', setInterests);
+    put('matchPreferences', setMatchPreferences);
+    put('sharingPermissions', setSharingPermissions);
+    put('blocked', setBlockedUserIds);
+    put('savedPosts', setSavedPostIds);
+    put('mutedThreads', setMutedThreadIds);
+    put('customCategories', setCustomCategories);
+    put('customSubcategories', setCustomSubcategories);
+    put('customLocations', setCustomLocations);
+    put('subscription', setSubscription);
+    put<{ streakFreezes: number; aiBonusCredits: number }>('extras', (x) => {
+      setStreakFreezes(x.streakFreezes ?? 1);
+      setAiBonusCredits(x.aiBonusCredits ?? 0);
+    });
+  };
+  const [savedBase] = useState<AccountData | null>(() => loadJson('syncBase', null));
+  const accountSync = useAccountSync({
+    uid: accountUid,
+    active: isAuthenticated && Boolean(accountUid) && user.uid === accountUid,
+    data: accountData,
+    savedBase,
+    apply: applyAccountData,
+  });
+  // A phone that has never seen this account must not publish its empty profile over the real one.
+  const [knownHere] = useState(() => Boolean(savedBase || user.growth));
+  const accountReady = knownHere || accountSync.synced;
+  const [waitedEnough, setWaitedEnough] = useState(false);
   useEffect(() => {
+    if (!isAuthenticated || accountReady) return;
+    const id = window.setTimeout(() => setWaitedEnough(true), 8000);
+    return () => window.clearTimeout(id);
+  }, [isAuthenticated, accountReady]);
+  /** Asking for the goal again would be wrong while the saved one may still arrive. */
+  const accountLoading = needsGoalSetup && !accountReady && !waitedEnough;
+  const accountClosed = useRef(false);
+
+  // The same on this phone, so the app opens at once and works without internet.
+  useEffect(() => {
+    if (accountClosed.current) return;
     const stateSnapshot = {
-      isAuthenticated,
       user,
       people: rawPeople,
       activePartnerId,
@@ -808,7 +896,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       mutedThreads: mutedThreadIds,
       interests,
       activeAIPlan,
-      tasksByUser: taskStore,
+      tasks,
       projects,
       goals,
       events: calendarEvents,
@@ -817,49 +905,38 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       weeklyAnalytics,
       chat: chatMessages,
       notifications,
-      wallpaper,
+      customCategories,
+      customSubcategories,
+      customLocations,
+      streakFreezes,
+      aiBonusCredits,
     };
-
-    Object.entries(stateSnapshot).forEach(([k, v]) => {
-      try {
-        localStorage.setItem(`${STORAGE_KEY}_${k}`, JSON.stringify(v));
-      } catch {
-        // storage quota fallback
-      }
-    });
-
+    Object.entries(stateSnapshot).forEach(([k, v]) => saveAccount(accountUid, k, v));
+    // Last: if the app is closed halfway, an older base only means merging once more.
+    if (accountSync.version > 0) saveAccount(accountUid, 'syncBase', accountSync.base.current);
   }, [
-    isAuthenticated,
-    user,
+    accountData,
+    accountSync.version,
     rawPeople,
     activePartnerId,
     connectionStates,
     incomingRequests,
-    blockedUserIds,
-    matchPreferences,
-    sharingPermissions,
     notificationSettings,
-    subscription,
     goalPosts,
-    savedPostIds,
     teams,
     joinedTeamIds,
     threadMessages,
-    mutedThreadIds,
-    interests,
-    activeAIPlan,
-    taskStore,
-    projects,
-    goals,
-    calendarEvents,
     communities,
-    badges,
     weeklyAnalytics,
     chatMessages,
     notifications,
-    wallpaper,
     isOffline,
   ]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${STORAGE_KEY}_wallpaper`, JSON.stringify(wallpaper));
+    } catch {}
+  }, [wallpaper]);
 
   const toggleDynamicIsland = () => {
     setIsDynamicIslandExpanded((prev) => !prev);
@@ -1023,6 +1100,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setCurrentScreenState('onboarding');
         return;
       }
+      if (fbUser.uid !== accountUid) {
+        accountClosed.current = true;
+        toastAfterSwitch = t(
+          `Xush kelibsiz, ${fbUser.name}! 🚀`,
+          `Добро пожаловать, ${fbUser.name}! 🚀`,
+          `Welcome to Grow Mate, ${fbUser.name}! 🚀`
+        );
+        switchAccount(fbUser.uid);
+        return;
+      }
 
       const handle = `@${(fbUser.name || 'user')
         .toLowerCase()
@@ -1033,8 +1120,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ...prev,
         id: fbUser.uid,
         uid: fbUser.uid,
-        name: fbUser.name,
-        username: handle,
+        // After the first sign-in the name is what the person set in their profile.
+        name: prev.uid === fbUser.uid ? prev.name : fbUser.name,
+        username: prev.uid === fbUser.uid ? prev.username : handle,
         email: fbUser.email || '',
         phoneNumber: fbUser.phoneNumber || undefined,
         avatar:
@@ -1055,6 +1143,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
 
     return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!toastAfterSwitch) return;
+    showToast(toastAfterSwitch);
+    toastAfterSwitch = '';
   }, []);
 
   const completeRealAuth = (fbUser: {
@@ -1117,6 +1211,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       localStorage.setItem(`${STORAGE_KEY}_growth_setup_${uid}`, 'done');
     } catch {}
   };
+
+  // The goal came back from the server: nothing to ask.
+  useEffect(() => {
+    if (isAuthenticated && accountReady && needsGoalSetup && user.growth) markGoalSetupDone(accountUid);
+  }, [isAuthenticated, accountReady, needsGoalSetup, user.growth]);
 
   const skipGoalSetup = () => {
     const uid = user.uid || user.id;
@@ -1215,45 +1314,38 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const logout = () => {
-    const uid = user.uid || user.id;
-    // Drop this phone's push token while still signed in (rules need the auth).
-    disablePush()
+    // While still signed in (rules need the auth): save what is not saved yet, but do not wait long,
+    // and drop this phone's push token.
+    Promise.race([accountSync.flush(), new Promise<void>((done) => window.setTimeout(done, 2500))])
+      .then(disablePush)
       .catch(() => {})
       .finally(() => realFirebaseSignOut().catch(() => {}));
     setIsAuthenticated(false);
     setNeedsGoalSetup(false);
-    try {
-      localStorage.setItem(`${STORAGE_KEY}_isAuthenticated`, JSON.stringify(false));
-      if (uid) {
-        localStorage.removeItem(`${STORAGE_KEY}_growth_setup_${uid}`);
-      }
-    } catch {}
     closeModal();
     setCurrentScreen('onboarding');
-    showToast('Logged out successfully.');
+    showToast(t('Hisobdan chiqdingiz', 'Вы вышли из аккаунта', 'You are signed out'));
   };
 
   const deleteAccount = async () => {
+    // Nothing may be written again once the server has deleted the account.
+    accountSync.pause(true);
+    accountClosed.current = true;
     try {
       await disablePush().catch(() => {});
       await deleteAccountOnServer();
     } catch (err) {
+      accountSync.pause(false);
+      accountClosed.current = false;
       showToast((err as Error)?.message || "Hisobni o'chirib bo'lmadi.");
       throw err;
     }
     // Nothing of this account may stay on the phone either.
     try {
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(STORAGE_KEY)) localStorage.removeItem(key);
-      }
+      forgetAccount(accountUid);
     } catch {}
-    setTasks([]);
-    setUser(initialUser);
-    setIsAuthenticated(false);
-    setNeedsGoalSetup(false);
-    closeModal();
-    setCurrentScreen('onboarding');
-    showToast(t("Hisobingiz o'chirildi.", 'Аккаунт удалён.', 'Your account was deleted.'));
+    toastAfterSwitch = t("Hisobingiz o'chirildi.", 'Аккаунт удалён.', 'Your account was deleted.');
+    switchAccount('');
   };
 
   // --- PARTNERS & MATCHING ---
@@ -1372,9 +1464,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   }, [personalStreak]);
 
   useEffect(() => {
-    if (!isAuthenticated || isOffline || !myUidForGrowth || !user.growth) return;
+    if (!isAuthenticated || isOffline || !myUidForGrowth || !user.growth || !accountReady) return;
     updateGrowthProfileLive(myUidForGrowth, user.growth, trust.score).catch(() => {});
-  }, [isAuthenticated, isOffline, myUidForGrowth, user.growth, trust.score]);
+  }, [isAuthenticated, isOffline, myUidForGrowth, user.growth, trust.score, accountReady]);
 
   const saveGrowthProfile = (growth: GrowthProfile, goalTitle: string, location?: string) => {
     setUser((prev) => ({ ...prev, growth, location: location || prev.location }));
@@ -1926,11 +2018,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   useEffect(() => {
-    if (!isAuthenticated || (!user.uid && !user.id)) return;
+    if (!isAuthenticated || !accountReady || (!user.uid && !user.id)) return;
     upsertUserProfileLive(user).catch(() => {
       syncUserProfileToFirestore(user);
     });
-  }, [isAuthenticated, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro]);
+  }, [isAuthenticated, accountReady, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro]);
 
   const leaderboardUsers = useMemo(() => {
     const map = new Map<
@@ -3239,7 +3331,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (itemId === 'streak_freeze') {
       setStreakFreezes((prev) => {
         const next = prev + 1;
-        localStorage.setItem(`${STORAGE_KEY}_streakFreezes`, JSON.stringify(next));
         return next;
       });
       triggerConfetti();
@@ -3282,7 +3373,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } else if (itemId === 'ai_credits') {
       setAiBonusCredits((prev) => {
         const next = prev + 3;
-        localStorage.setItem(`${STORAGE_KEY}_aiBonusCredits`, JSON.stringify(next));
         return next;
       });
       triggerConfetti();
@@ -3731,45 +3821,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('Obuna bekor qilindi. Joriy davr yakunigacha amal qiladi.');
   };
 
-  const resetAllData = () => {
-    localStorage.clear();
-    setIsAuthenticated(true);
-    setUser(initialUser);
-    setRawPeople(initialPeople);
-    setActivePartnerId('p-anvar');
-    setConnectionStates({
-      'p-anvar': 'connected',
-      'p-madina': 'connected',
-      'p-astral': 'pending',
-      'p-kris': 'none',
-      'p-doston': 'none',
-    });
-    setIncomingRequests(['p-astral']);
-    setBlockedUserIds([]);
-    setMatchPreferences(initialMatchPreferences);
-    setSharingPermissions(initialSharingPermissions);
-    setNotificationSettings(initialNotificationSettings);
-    setSubscription(initialSubscription);
-    setTasks(initialTasks);
-    setProjects(initialProjects);
-    setGoals(initialGoals);
-    setCalendarEvents(initialCalendarEvents);
-    setCommunities(initialCommunities);
-    setBadges(initialBadges);
-    setWeeklyAnalytics(initialWeeklyAnalytics);
-    setChatMessages(initialChatMessages);
-    setNotifications(initialNotifications);
-    setGoalPosts(initialGoalPosts);
-    setTeams(initialTeams);
-    setJoinedTeamIds(['team-ielts', 'team-data']);
-    setSavedPostIds(['gp-1', 'gp-2']);
-    setThreadMessages(initialThreadMessages);
-    setMutedThreadIds([]);
-    setActiveAIPlan(defaultAIPlan);
-    showToast("Barcha ma'lumotlar boshlang'ich holatga qaytarildi");
-    closeModal();
-  };
-
   return (
     <AppContext.Provider
       value={{
@@ -3889,6 +3940,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsOffline,
         isCloudConnected,
         needsGoalSetup,
+        accountLoading,
         completeGoalSetup,
         skipGoalSetup,
         tasks,
@@ -3945,7 +3997,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         closeModal,
         todayProgress,
         triggerConfetti,
-        resetAllData,
         toastMessage,
         showToast,
         canUndo,

@@ -26,11 +26,11 @@ try {
   const p = await browser.newPhone('Aziz', { width: 411, height: 914 });
   const setUser = (extra) => p.eval(`(() => {
     localStorage.setItem('growmate_clean_zero_v2_growth_setup_aaa_me', 'done');
-    const u = JSON.parse(localStorage.getItem('growmate_clean_zero_v2_user') || '{}');
+    const u = JSON.parse(localStorage.getItem('growmate_clean_zero_v2@aaa_me_user') || '{}');
     u.growth = { area: 'ielts', levelFrom: '5.5', levelTo: '7.0', timeSlot: 'morning', pace: 'medium',
       plannedWeekdays: [0,1,2,3,4,5,6], weeklyTargetMinutes: 420, trustSince: new Date().toISOString().slice(0, 10) };
     Object.assign(u, ${JSON.stringify(extra)});
-    localStorage.setItem('growmate_clean_zero_v2_user', JSON.stringify(u));
+    localStorage.setItem('growmate_clean_zero_v2@aaa_me_user', JSON.stringify(u));
   })()`);
   await p.goto(`${APP}?testUid=aaa_me&testName=Aziz`, 1500);
   await setUser({});

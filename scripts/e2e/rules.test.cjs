@@ -4,7 +4,7 @@ const path = require('node:path');
 const { readFileSync } = require('node:fs');
 const { createRequire } = require('node:module');
 
-const projectDir = process.argv[2];
+const projectDir = path.resolve(process.argv[2] || '.');
 const req = createRequire(path.join(projectDir, 'package.json'));
 const { initializeApp } = req('firebase/app');
 const {
@@ -54,6 +54,14 @@ async function expectDenied(name, fn) {
   };
   const other = (id, extra) => ({ ...group, roomId: id, ...extra });
   const msg = (id, author) => ({ id, authorId: author, text: 'salom', createdAt: now });
+
+  const state = { sections: { tasks: '[]' }, updatedAt: now };
+  await expectOk('owner saves own data', () => setDoc(doc(a, 'users', A, 'private', 'state'), state));
+  await expectOk('owner reads own data', () => getDoc(doc(a, 'users', A, 'private', 'state')));
+  await expectDenied('nobody else reads it', () => getDoc(doc(b, 'users', A, 'private', 'state')));
+  await expectDenied('nobody else writes it', () => setDoc(doc(b, 'users', A, 'private', 'state'), state));
+  await expectDenied('no other document there', () => setDoc(doc(a, 'users', A, 'private', 'more'), state));
+  await expectDenied('no extra fields in own data', () => setDoc(doc(a, 'users', A, 'private', 'state'), { ...state, x: 1 }));
 
   await expectOk('owner creates a group', () => setDoc(doc(a, 'chat_rooms', G), group));
   await expectDenied('cannot create a group owned by someone else', () => setDoc(doc(x, 'chat_rooms', 'grp__t2'), other('grp__t2', { ownerId: A, memberIds: [A, X] })));
