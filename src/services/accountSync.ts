@@ -28,7 +28,7 @@ async function fromPublicProfile(uid: string, local: AccountData): Promise<Accou
     ...local,
     profile: {
       ...mine, growth: p.growth, xp: p.xp, level: p.level, nextLevelXp: p.level * 100, bio: p.bio, location: p.location,
-      availability: p.availability, isPro: Boolean(p.isPro), ...(p.age ? { age: p.age } : {}),
+      availability: p.availability, isPro: Boolean(p.isPro), tier: p.tier, ...(p.age ? { age: p.age } : {}),
     },
   };
 }

@@ -1,4 +1,4 @@
-// PRO for inviting friends, the age filter, help and about (see README.md).
+// PRO and ULTRA for inviting friends, the AI limit, the age filter, help and about (see README.md).
 //   node --experimental-websocket scripts/e2e/pro.mjs <screenshot dir>
 import { mkdirSync } from 'node:fs';
 import { launch, sleep } from './cdp.mjs';
@@ -16,7 +16,18 @@ const API = `window.gmTestApi = async (path, body) => {
   const log = JSON.parse(localStorage.getItem('e2e_api') || '[]'); log.push([path, body]); localStorage.setItem('e2e_api', JSON.stringify(log));
   if (localStorage.getItem('e2e_offline')) throw new Error('offline');
   const n = Number(localStorage.getItem('e2e_count') || 0);
-  return path.endsWith('/status') ? { count: n, needed: 3, pro: n >= 3 } : { counted: true };
+  const tier = n >= 10 ? 'ultra' : n >= 3 ? 'pro' : 'free';
+  const limit = { free: 10, pro: 50, ultra: 150 }[tier];
+  const used = () => Number(localStorage.getItem('e2e_used') || 0);
+  if (path === '/api/ai/usage') return { tier, limit, left: Math.max(0, limit - used()) };
+  if (path === '/api/ai/chat') {
+    if (used() >= limit) throw new Error('RATE_LIMITED');
+    localStorage.setItem('e2e_used', String(used() + 1));
+    return { reply: 'Javob ' + used(), usage: { tier, limit, left: limit - used() } };
+  }
+  return path.endsWith('/status')
+    ? { count: n, needed: 3, pro: n >= 3, tier, ultraNeeded: 10, aiPerDay: { free: 10, pro: 50, ultra: 150 } }
+    : { counted: true };
 };`;
 const asked = (p, end) => p.eval(`JSON.parse(localStorage.getItem('e2e_api') || '[]').filter((x) => x[0].endsWith('${end}')).map((x) => x[1])`);
 const sheet = (p) => p.eval(`document.querySelector('.fixed.inset-0 .overflow-y-auto')?.innerText || ''`);
@@ -32,13 +43,34 @@ try {
   await p.onNewDocument(API);
   await p.goto(`${APP}?testUid=u_dil&testName=Dilnoza`, 1500);
   await p.eval(`localStorage.setItem('e2e_count', '1')`);
+  // Free: 10 messages a day, 8 of them used.
+  await p.eval(`localStorage.setItem('e2e_used', '8')`);
   await p.reload(5000);
+  const say = async (text) => { await p.type('input[maxlength="1200"]', text); await p.click('Yuborish', 900); };
+  await p.click('Rejam');
+  await p.click('shablon reja');
+  check('coach shows what is left', (await p.text()).includes('Bugun: 2/10 xabar'), (await p.text()).slice(0, 200));
+  await say('Birinchi savol');
+  check('and counts down', (await p.text()).includes('Bugun: 1/10 xabar'));
+  await say('Ikkinchi savol');
+  await p.shot(`${OUT}/pro-0-limit.png`);
+  let t0 = await p.text();
+  check('at the limit it says so and offers PRO', t0.includes('Bugungi 10 ta xabar tugadi') && t0.includes('PRO bilan kuniga 50 ta'), t0.slice(-400));
+  await say('Uchinchi savol');
+  check('nothing more is sent', (await asked(p, '/chat')).length === 2);
+  await p.click('PRO’ni bepul ochish');
+  check('the button opens the PRO window', (await sheet(p)).includes('AI murabbiyga kuniga xabar'));
+  await p.reload(4000);
   await p.click('Profil');
   check('profile shows the progress', (await p.text()).includes('PRO’ni bepul oching · 1/3'), await p.text());
   await p.click('PRO’ni bepul');
   await p.shot(`${OUT}/pro-1.png`);
   let text = await sheet(p);
-  check('PRO window: 1/3, nothing about money', /1\s*\/3/.test(text) && !/so'm|\$|Payme|Click/.test(text), text);
+  check('PRO window: 1/3, nothing about money', /1\s*\/3/.test(text) && !/so'm|\$|Payme|Click|XP/.test(text), text);
+  await p.click('ULTRA');
+  await p.shot(`${OUT}/pro-1b-ultra.png`);
+  text = await sheet(p);
+  check('ULTRA: 150 messages, 1/10', text.includes('150') && /1\s*\/10/.test(text), text);
   await p.click('Do‘stni taklif qilish');
   await p.shot(`${OUT}/pro-2-invite.png`);
   check('invite window has the progress too', /1\s*\/3/.test(await sheet(p)));
@@ -49,13 +81,28 @@ try {
   await sleep(700);
   await p.shot(`${OUT}/pro-3-unlocked.png`);
   check('PRO unlocks with a message', (await p.text()).includes('PRO ochildi!'));
-  check('profile says so', (await p.text()).includes('Grow Mate PRO: ochiq'));
+  check('profile says so', (await p.text()).includes('ULTRA’ni bepul oching · 3/10') && (await p.eval(`!!document.querySelector('.tier-avatar.tier-pro')`)));
   await sleep(2500);
   const doc = await (await fetch(`${BASE}/users/u_dil`, { headers: { Authorization: 'Bearer owner' } })).json();
   check('others see PRO', doc.fields.isPro?.booleanValue === true);
   await p.reload(4000);
   await p.click('Profil');
-  check('still PRO after a restart, without a second message', (await p.text()).includes('PRO: ochiq') && !(await p.text()).includes('PRO ochildi!'));
+  check('still PRO after a restart, without a second message', (await p.text()).includes('ULTRA’ni bepul') && !(await p.text()).includes('PRO ochildi!'));
+
+  await p.shot(`${OUT}/pro-3b-badge-pro.png`);
+  const moving = await p.eval(`(() => { const r = document.querySelector('.tier-ring'); const a = getComputedStyle(r).transform; return new Promise((ok) => setTimeout(() => ok(a !== getComputedStyle(r).transform), 300)); })()`);
+  check('the badge moves', moving);
+  // Ten friends.
+  await p.eval(`localStorage.setItem('e2e_count', '10'); document.dispatchEvent(new Event('visibilitychange'))`);
+  await sleep(3500);
+  check('ULTRA opens', (await p.text()).includes('ULTRA sizda ochiq') && (await p.eval(`!!document.querySelector('.tier-avatar.tier-ultra')`)), await p.text());
+  await p.shot(`${OUT}/pro-3c-badge-ultra.png`);
+  const doc2 = await (await fetch(`${BASE}/users/u_dil`, { headers: { Authorization: 'Bearer owner' } })).json();
+  check('others see ULTRA', doc2.fields.tier?.stringValue === 'ultra', JSON.stringify(doc2.fields.tier));
+  await p.click('ULTRA sizda');
+  await p.shot(`${OUT}/pro-3d-have-ultra.png`);
+  check('the window says it is open', (await sheet(p)).includes('ULTRA sizda ochiq va doim'));
+  await p.click('Yopish');
 
   // The age filter really filters (everyone in the seed is 22).
   await p.click('Sherik');

@@ -5,8 +5,9 @@ import { TrustEvent } from '../types';
 import { TRUST_MAX, TRUST_RULES } from '../services/growth';
 import { relativeDay } from '../services/format';
 import { areaById, pick } from '../services/areas';
-import { Avatar, IconButton, Screen, Segmented } from '../components/ui';
+import { IconButton, Screen, Segmented } from '../components/ui';
 import { regionLabel } from '../services/regions';
+import { TierAvatar, TierLabel } from '../components/common/TierBadge';
 import { planText } from '../services/planTexts';
 
 const RING = 128;
@@ -50,7 +51,7 @@ const DeltaPill: React.FC<{ delta: number }> = ({ delta }) => (
 );
 
 export const ProfileScreen: React.FC = () => {
-  const { t, language, referral, user, today, trust, myCheckIns, setCurrentScreen, openModal, logout, isPartnerConnected } = useApp();
+  const { t, language, referral, tier, user, today, trust, myCheckIns, setCurrentScreen, openModal, logout, isPartnerConnected } = useApp();
   const [tab, setTab] = useState<'history' | 'rules'>('history');
 
   const level =
@@ -109,9 +110,13 @@ export const ProfileScreen: React.FC = () => {
     },
     {
       icon: Crown,
-      label: user.isPro
-        ? t('Grow Mate PRO: ochiq', 'Grow Mate PRO: открыт', 'Grow Mate PRO: unlocked')
-        : t('PRO’ni bepul oching', 'Откройте PRO бесплатно', 'Get PRO for free') + (referral ? ` · ${Math.min(referral.count, referral.needed)}/${referral.needed}` : ''),
+      label:
+        tier === 'ultra'
+          ? t('ULTRA sizda ochiq', 'ULTRA открыт', 'You have ULTRA')
+          : (tier === 'pro'
+              ? t('ULTRA’ni bepul oching', 'Откройте ULTRA бесплатно', 'Get ULTRA for free')
+              : t('PRO’ni bepul oching', 'Откройте PRO бесплатно', 'Get PRO for free')) +
+            (referral ? ` · ${referral.count}/${tier === 'pro' ? referral.ultraNeeded : referral.needed}` : ''),
       onClick: () => openModal('pro'),
     },
     { icon: Send, label: t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend'), onClick: () => openModal('invite-friend') },
@@ -196,8 +201,9 @@ export const ProfileScreen: React.FC = () => {
       </section>
 
       <section className="gm-card mt-6 p-5 flex items-center gap-4">
-        <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={60} />
+        <TierAvatar tier={tier} name={user.name || 'A'} seed={user.uid || user.id} size={60} />
         <div className="flex-1 min-w-0">
+          <TierLabel tier={tier} className="block leading-none mb-1" />
           <p className="text-[20px] font-extrabold truncate">{user.name}</p>
           <p className="text-[15px] text-muted truncate">
             {pick(areaById(user.growth?.area).label, language)}

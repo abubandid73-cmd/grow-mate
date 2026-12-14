@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { loadAccount, saveAccount } from '../services/accountStorage';
-import { askCoach, CoachPlan, CoachTurn, planFromCoach, takeCoachDraft } from '../services/aiPlan';
+import { AiUsage, askCoach, loadAiUsage, CoachPlan, CoachTurn, planFromCoach, takeCoachDraft } from '../services/aiPlan';
 
 function loadTurns(uid: string): CoachTurn[] {
   try {
@@ -14,7 +14,7 @@ function loadTurns(uid: string): CoachTurn[] {
 }
 
 export const AiCoachScreen: React.FC = () => {
-  const { t, language, user, today, setActiveAIPlan, setCurrentScreen, navigateBack, showToast } = useApp();
+  const { t, language, user, tier, referral, today, setActiveAIPlan, setCurrentScreen, navigateBack, openModal, showToast } = useApp();
   const uid = user.uid || user.id;
   const planLanguage = language === 'ru' || language === 'en' ? language : 'uz';
 
@@ -34,6 +34,13 @@ export const AiCoachScreen: React.FC = () => {
   const [input, setInput] = useState('');
   const [state, setState] = useState<'idle' | 'thinking' | 'failed' | 'off' | 'busy'>('idle');
   const bottomRef = useRef<HTMLDivElement>(null);
+  // Messages left today; unknown (offline, old server) never blocks anything here.
+  const [usage, setUsage] = useState<AiUsage | undefined>(undefined);
+  const refreshUsage = () => loadAiUsage().then(setUsage).catch(() => {});
+  useEffect(() => {
+    void refreshUsage();
+  }, [tier]);
+  const noneLeft = usage?.left === 0;
 
   useEffect(() => {
     saveAccount(uid, 'aiCoachChat', turns.slice(-40));
@@ -45,15 +52,17 @@ export const AiCoachScreen: React.FC = () => {
     const answer = await askCoach(next, user.growth, planLanguage);
     if (answer === 'off' || answer === 'busy' || !answer) {
       setState(answer === 'off' ? 'off' : answer === 'busy' ? 'busy' : 'failed');
+      if (answer === 'busy') void refreshUsage();
       return;
     }
     setTurns([...next, { role: 'ai', text: answer.reply, plan: answer.plan }]);
+    if (answer.usage) setUsage(answer.usage);
     setState('idle');
   };
 
   const send = () => {
     const text = input.trim();
-    if (!text || state === 'thinking') return;
+    if (!text || state === 'thinking' || noneLeft) return;
     const next = [...turns, { role: 'user' as const, text }];
     setTurns(next);
     setInput('');
@@ -89,6 +98,8 @@ export const AiCoachScreen: React.FC = () => {
     setCurrentScreen('ai');
   };
 
+  const nextTier = tier === 'free' ? 'PRO' : 'ULTRA';
+  const nextLimit = tier === 'free' ? referral?.aiPerDay.pro || 50 : referral?.aiPerDay.ultra || 150;
   const lastIsUser = turns[turns.length - 1]?.role === 'user';
 
   return (
@@ -109,7 +120,9 @@ export const AiCoachScreen: React.FC = () => {
           </span>
           <div className="flex-1 min-w-0">
             <p className="text-[20px] font-extrabold truncate">{t('AI murabbiy', 'AI-коуч', 'AI coach')}</p>
-            <p className="text-[13px] text-muted truncate">Google Gemini</p>
+            <p className="text-[13px] text-muted truncate tabular">
+              {usage ? t(`Bugun: ${usage.left}/${usage.limit} xabar`, `Сегодня: ${usage.left}/${usage.limit}`, `Today: ${usage.left}/${usage.limit} left`) : 'Google Gemini'}
+            </p>
           </div>
           <button
             type="button"
@@ -192,12 +205,34 @@ export const AiCoachScreen: React.FC = () => {
             </div>
           </div>
         )}
-        {(state === 'failed' || state === 'busy' || state === 'off') && (
+        {noneLeft && state !== 'thinking' && (
+          <div className="gm-card p-5">
+            <p className="text-[17px] font-extrabold">
+              {t(`Bugungi ${usage!.limit} ta xabar tugadi`, `Сообщения на сегодня закончились (${usage!.limit})`, `That was today's ${usage!.limit} messages`)}
+            </p>
+            <p className="mt-1 text-[15px] leading-snug text-muted">
+              {t('Yarim tunda yana ochiladi.', 'Лимит обновится в полночь.', 'You get a new set at midnight.')}
+              {tier !== 'ultra' &&
+                ' ' +
+                  t(
+                    `${nextTier} bilan kuniga ${nextLimit} ta yozasiz.`,
+                    `С ${nextTier} можно писать ${nextLimit} в день.`,
+                    `With ${nextTier} you can send ${nextLimit} a day.`
+                  )}
+            </p>
+            {tier !== 'ultra' && (
+              <button type="button" onClick={() => openModal('pro')} className="mt-4 w-full h-12 rounded-full gm-btn-secondary text-[16px] font-bold">
+                {t(`${nextTier}’ni bepul ochish`, `Открыть ${nextTier} бесплатно`, `Get ${nextTier} for free`)}
+              </button>
+            )}
+          </div>
+        )}
+        {(state === 'failed' || (state === 'busy' && !noneLeft) || state === 'off') && (
           <div className="rounded-[20px] p-4 bg-surface border border-line text-[15px] text-muted">
             {state === 'off'
               ? t('AI hozircha ulanmagan.', 'AI пока не подключён.', 'AI is not set up yet.')
               : state === 'busy'
-              ? t("Bir soatlik limit tugadi. Birozdan keyin yozing.", 'Лимит на час исчерпан. Напишите чуть позже.', 'Hourly limit reached. Try again a bit later.')
+              ? t('Juda ko‘p xabar yubordingiz. Birozdan keyin yozing.', 'Слишком много сообщений подряд. Напишите чуть позже.', 'Too many messages in a row. Try again a bit later.')
               : t('AI hozir javob bermadi.', 'AI сейчас не ответил.', 'AI did not answer.')}
             {state === 'failed' && lastIsUser && (
               <button type="button" onClick={retry} className="ml-2 font-bold text-accent">
@@ -222,7 +257,7 @@ export const AiCoachScreen: React.FC = () => {
           <button
             type="button"
             onClick={send}
-            disabled={!input.trim() || state === 'thinking'}
+            disabled={!input.trim() || state === 'thinking' || noneLeft}
             aria-label={t('Yuborish', 'Отправить', 'Send')}
             className="w-14 h-14 shrink-0 rounded-full gm-pill-accent !shadow-none flex items-center justify-center disabled:opacity-60"
           >

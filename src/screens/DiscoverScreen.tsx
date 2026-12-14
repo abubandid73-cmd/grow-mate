@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { GoalPost } from '../types';
+import { tierFrom } from '../services/referral';
+import { TierLabel } from '../components/common/TierBadge';
 import { REGION_NAMES, canonicalRegion, regionLabel } from '../services/regions';
 
 const AVATAR_BADGE_COLORS = [
@@ -132,7 +134,7 @@ export const DiscoverScreen: React.FC = () => {
         age: user.age || 20,
         avatar: user.avatar,
         title: user.customTitle || post.authorTitle,
-        isPro: user.isPro || post.authorIsPro,
+        tier: tierFrom(user),
       };
     }
     if (post.authorName) {
@@ -141,7 +143,7 @@ export const DiscoverScreen: React.FC = () => {
         age: post.authorAge || 20,
         avatar: post.authorAvatar,
         title: post.authorTitle,
-        isPro: post.authorIsPro,
+        tier: tierFrom({ tier: post.authorTier, isPro: post.authorIsPro }),
       };
     }
     const found = people.find((p) => p.id === post.authorId);
@@ -150,7 +152,7 @@ export const DiscoverScreen: React.FC = () => {
       age: found?.age || 20,
       avatar: found?.avatar,
       title: post.authorTitle,
-      isPro: post.authorIsPro,
+      tier: tierFrom({ tier: post.authorTier, isPro: post.authorIsPro }),
     };
   };
 
@@ -178,11 +180,7 @@ export const DiscoverScreen: React.FC = () => {
     dateFilter !== 'all' ||
     Boolean(searchQuery.trim());
 
-  const maxSlots = user.isPro ? 5 : 2;
-  const usedSlots = Math.min(
-    maxSlots,
-    goalPosts.filter((p) => (p.memberIds || []).some((id) => isSameUser(id))).length
-  );
+  const joinedCount = goalPosts.filter((p) => (p.memberIds || []).some((id) => isSameUser(id))).length;
 
   const resetAllFilters = () => {
     setSelectedCategory('all');
@@ -316,7 +314,7 @@ export const DiscoverScreen: React.FC = () => {
             <span className="text-muted tabular">{filteredPosts.length}</span>
           </h2>
           <span className="text-[13px] font-semibold text-muted tabular">
-            {t(`${usedSlots}/${maxSlots} joy band`, `${usedSlots}/${maxSlots} слотов`, `${usedSlots}/${maxSlots} slots`)}
+            {joinedCount > 0 && t(`${joinedCount} tasida qatnashasiz`, `Вы участвуете: ${joinedCount}`, `You are in ${joinedCount}`)}
           </span>
         </div>
 
@@ -531,7 +529,7 @@ export const DiscoverScreen: React.FC = () => {
                       <p className="text-[15px] font-bold text-ink truncate leading-tight">
                         {author.name}
                         {author.age ? `, ${author.age}` : ''}
-                        {author.isPro && <span className="ml-1.5 text-[12px] font-extrabold text-amber">PRO</span>}
+                        <TierLabel tier={author.tier} className="ml-1.5" />
                       </p>
                       <p className="text-[13px] font-medium text-dim leading-tight mt-0.5">
                         {formatRelativeTime(post.createdAt)}

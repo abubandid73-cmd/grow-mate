@@ -23,7 +23,7 @@ export async function deleteUserData(db: Firestore, uid: string): Promise<void> 
   await Promise.all(invites.docs.map((d) => d.ref.delete()));
   // The person who invited them keeps the count, which names nobody.
   const invited = await db.collection('referrals').where('inviterUid', '==', uid).get();
-  await Promise.all([db.doc(`referrals/${uid}`), db.doc(`referral_status/${uid}`), ...invited.docs.map((d) => d.ref)].map((ref) => ref.delete()));
+  await Promise.all([db.doc(`referrals/${uid}`), db.doc(`referral_status/${uid}`), db.doc(`ai_usage/${uid}`), ...invited.docs.map((d) => d.ref)].map((ref) => ref.delete()));
 
   const requests = await Promise.all([
     db.collection('connection_requests').where('fromUid', '==', uid).get(),

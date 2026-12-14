@@ -52,11 +52,14 @@ straight in the app; it lists the signing key of our APK. On Google Play, also a
 Play Console, App signing, or links stop opening the Play version directly. `invites` needs `firestore.rules` deployed
 before app 1.15.
 
-## PRO for invited friends
+## PRO and ULTRA for invited friends
 
-PRO is not sold. `server/referrals.ts` counts a friend once, when their sign-in account is under 7 days old and they came
-with an invite code; the third one unlocks PRO for good. `referrals/{friendUid}` and `referral_status/{ownerUid}` are
-written by the server only (the rules give apps no access). Deploy the server before app 1.26.
+Neither is sold. `server/referrals.ts` counts a friend once, when their sign-in account is under 7 days old and they came
+with an invite code; 3 friends open PRO and 10 open ULTRA, for good. `server/tiers.ts` has these numbers and the AI coach
+messages a day (free 10, PRO 50, ULTRA 150; a day ends at midnight in Tashkent). The app shows what the server says, so
+changing them needs no new app. ULTRA asks `GEMINI_MODEL_ULTRA` first (default `gemini-3.5-flash`). All users share the
+daily quota of the one Gemini key: when it is used up, nobody gets answers, whatever their tier.
+`referrals`, `referral_status` and `ai_usage` are written by the server only (the rules give apps no access).
 
 ## Evening reminder
 

@@ -1,5 +1,7 @@
 import { Express, Request, Response } from 'express';
-import { requireAuth } from './firebaseAdmin';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getAdminApp, requireAuth } from './firebaseAdmin';
+import { AiUsage, aiUsage, returnAiMessage, takeAiMessage } from './tiers';
 
 /**
  * AI coach chat, answered by Google Gemini. The user explains in their own words what they want;
@@ -195,6 +197,12 @@ export function geminiModels(env = process.env.GEMINI_MODEL): string[] {
   return list.length ? list : DEFAULT_MODELS;
 }
 
+/** ULTRA asks the stronger model first (GEMINI_MODEL_ULTRA); it is slower, so the quick ones stay behind it. */
+export function ultraModels(env = process.env.GEMINI_MODEL_ULTRA): string[] {
+  const best = env?.trim() || 'gemini-3.5-flash';
+  return [best, ...geminiModels().filter((m) => m !== best)];
+}
+
 class GeminiError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -204,6 +212,8 @@ class GeminiError extends Error {
 // The app waits 60 s for an answer, so all models together get a bit less than that.
 const TOTAL_BUDGET_MS = 52_000;
 const MIN_TRY_MS = 10_000;
+/** The strong model may not use up the time of the ones behind it. */
+const ULTRA_FIRST_TRY_MS = 34_000;
 
 async function askGemini(model: string, req: ChatRequest, timeoutMs: number): Promise<string> {
   const controller = new AbortController();
@@ -235,8 +245,8 @@ async function askGemini(model: string, req: ChatRequest, timeoutMs: number): Pr
   }
 }
 
-// Per-user limit: the free Gemini tier allows only so many requests a day, so one user cannot use them up.
-const PER_USER = { windowMs: 60 * 60 * 1000, max: 40 };
+// The daily share is in tiers.ts. This one stops a runaway app: failed answers are given back there, but count here.
+const PER_USER = { windowMs: 60 * 60 * 1000, max: 60 };
 const userHits = new Map<string, { count: number; resetAt: number }>();
 function overUserLimit(uid: string): number {
   const now = Date.now();
@@ -260,13 +270,25 @@ export function registerAiRoutes(app: Express) {
       return res.status(429).json({ error: 'RATE_LIMITED' });
     }
 
+    const db = getFirestore(getAdminApp()!);
+    let usage: (AiUsage & { ok: boolean }) | null = null;
+    try {
+      usage = await takeAiMessage(db, uid);
+    } catch (err) {
+      // Better an uncounted answer than none because of our own bookkeeping.
+      console.warn('[ai] could not count the message:', (err as Error)?.message || err);
+    }
+    // Apps up to 1.26 know only this code; newer ones then ask /api/ai/usage.
+    if (usage && !usage.ok) return res.status(429).json({ error: 'RATE_LIMITED', daily: true });
+
     const deadline = Date.now() + TOTAL_BUDGET_MS;
-    for (const model of geminiModels()) {
-      const left = deadline - Date.now();
+    const ultra = usage?.tier === 'ultra';
+    for (const [i, model] of (ultra ? ultraModels() : geminiModels()).entries()) {
+      const left = ultra && i === 0 ? ULTRA_FIRST_TRY_MS : deadline - Date.now();
       if (left < MIN_TRY_MS) break;
       try {
         const answer = parseCoachAnswer(await askGemini(model, chat, left));
-        if (answer) return res.json({ ...answer, model });
+        if (answer) return res.json({ ...answer, model, ...(usage ? { usage: { tier: usage.tier, limit: usage.limit, left: usage.left } } : {}) });
         console.warn(`[ai] ${model} answer did not fit the chat shape`);
       } catch (err) {
         console.warn('[ai] Gemini request failed:', (err as Error)?.message || err);
@@ -274,6 +296,16 @@ export function registerAiRoutes(app: Express) {
         if (err instanceof GeminiError && [400, 401, 403].includes(err.status)) break;
       }
     }
+    if (usage) await returnAiMessage(db, uid).catch((err) => console.warn('[ai] could not return the message:', err?.message || err));
     return res.status(502).json({ error: 'AI_UNAVAILABLE' });
+  });
+
+  app.post('/api/ai/usage', requireAuth, async (req: Request, res: Response) => {
+    try {
+      return res.json(await aiUsage(getFirestore(getAdminApp()!), (req as any).firebaseUser.uid));
+    } catch (err) {
+      console.error('[ai] usage failed:', err);
+      return res.status(500).json({ error: 'AI_USAGE_FAILED' });
+    }
   });
 }
