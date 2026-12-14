@@ -80,6 +80,4 @@ export const PACES: { id: Pace; label: L; minutesPerDay: number }[] = [
   { id: 'intense', label: { uz: 'Jadal temp', ru: 'Интенсивный темп', en: 'Intense pace' }, minutesPerDay: 120 },
 ];
 
-export const CITIES = ['Toshkent', 'Samarqand', 'Buxoro', "Farg'ona", 'Namangan', 'Andijon', 'Nukus', 'Qarshi'];
-
 export const pick = (l: L, lang: 'uz' | 'ru' | 'en') => l[lang];

@@ -13,6 +13,8 @@ Nothing touches the real Firebase project.
 4. App: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/run.mjs /tmp/gm-shots`
 5. Startup (slow CPU, frame by frame): `node --experimental-websocket scripts/e2e/startup.mjs`
 6. Goal post window: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/goalPost.mjs /tmp/gm-shots`
+7. Region pickers and the toast: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/regions.mjs /tmp/gm-shots`
+8. Tasks window: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/tasks.mjs /tmp/gm-shots`
 
 Test sign-in: in the dev server only, `?testUid=<uid>&testName=<name>` signs in as that user against the
 emulator (`TEST_USER` in `src/services/firebase.ts`). Production builds drop this code.

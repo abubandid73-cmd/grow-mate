@@ -18,17 +18,18 @@ export const Toast: React.FC = () => {
       {toastMessage && (
         <div
           className={`fixed inset-x-0 z-[70] flex justify-center px-4 pointer-events-none ${
-            atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : 'bottom-24'
+            atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : 'bottom-[calc(max(14px,env(safe-area-inset-bottom))+102px)]'
           }`}
         >
           <motion.div
+            data-toast
             initial={away}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={away}
             transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-            className="bg-invert text-invert-ink px-4 py-2.5 rounded-full shadow-[0_12px_36px_rgba(0,0,0,0.45)] flex items-center gap-2.5 text-[14px] font-semibold max-w-full pointer-events-auto"
+            className="bg-surface-2 text-ink border border-line-strong px-4 py-3 rounded-full shadow-[0_10px_28px_rgba(0,0,0,0.28)] flex items-center gap-2.5 text-[14px] font-semibold max-w-full pointer-events-auto"
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-accent shrink-0" />
             <span className="truncate min-w-0">{toastMessage}</span>
             {canUndo && (
               <button

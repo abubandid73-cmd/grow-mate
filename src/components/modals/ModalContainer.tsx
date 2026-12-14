@@ -30,12 +30,14 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { InviteFriendSheet, InviteSheet } from './InviteSheets';
-import { REMINDER_TIMES, goalCategories, reminderTimeOf, uzbekRegions } from '../../services/initialData';
+import { TasksSheet } from './TasksSheet';
+import { REMINDER_TIMES, goalCategories, reminderTimeOf } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
 import { apiPageUrl, openExternalPage } from '../../services/firebase';
 import { timeAgo } from '../../services/format';
+import { time24 } from '../../services/tasks';
 import { WallpaperType, TaskPriority, AIPlanRoutineItem, MatchPreferences } from '../../types';
-import { canonicalRegion, regionLabel } from '../../services/regions';
+import { REGION_NAMES, canonicalRegion, regionLabel } from '../../services/regions';
 
 export const ModalContainer: React.FC = () => {
   const {
@@ -43,9 +45,8 @@ export const ModalContainer: React.FC = () => {
     closeModal,
     modalPayload,
     openModal,
-    tasks,
     addTask,
-    toggleTask,
+    today,
     startTask,
     updateTask,
     deleteTask,
@@ -140,14 +141,10 @@ export const ModalContainer: React.FC = () => {
   const [taskTitle, setTaskTitle] = useState('');
   const [taskDuration, setTaskDuration] = useState('30 min');
   const [customTaskDuration, setCustomTaskDuration] = useState('');
-  const [taskTime, setTaskTime] = useState('05:00 PM');
-  const [taskDate, setTaskDate] = useState('2026-11-01');
+  const [taskTime, setTaskTime] = useState('');
+  const [taskDate, setTaskDate] = useState(today);
   const [taskPriority, setTaskPriority] = useState<TaskPriority>('medium');
   const [taskShared, setTaskShared] = useState(true);
-
-  // All-tasks filter/sort states
-  const [allTasksFilter, setAllTasksFilter] = useState<'all' | 'pending' | 'completed'>('all');
-  const [allTasksSort, setAllTasksSort] = useState<'priority' | 'date'>('priority');
 
   // Team create / edit states
   const [teamName, setTeamName] = useState('');
@@ -161,7 +158,8 @@ export const ModalContainer: React.FC = () => {
   // Profile edit states
   const [editName, setEditName] = useState(user.name);
   const [editUsername, setEditUsername] = useState(user.username);
-  const [editLocation, setEditLocation] = useState(user.location || "Farg'ona, Farg'ona");
+  const [editLocation, setEditLocation] = useState('');
+  const [customEditLocation, setCustomEditLocation] = useState('');
   const [editBio, setEditBio] = useState(user.bio);
   const [editAge, setEditAge] = useState(String(user.age || 18));
   const [editAvailability, setEditAvailability] = useState(user.availability || '60 daqiqa / kun');
@@ -184,7 +182,7 @@ export const ModalContainer: React.FC = () => {
 
   // Calendar event form state
   const [eventTitle, setEventTitle] = useState('');
-  const [eventDate, setEventDate] = useState('2026-11-01');
+  const [eventDate, setEventDate] = useState(today);
   const [eventTime, setEventTime] = useState('18:00');
   const [eventDuration, setEventDuration] = useState('45 min');
   const [customEventDuration, setCustomEventDuration] = useState('');
@@ -229,12 +227,29 @@ export const ModalContainer: React.FC = () => {
     if (activeModal !== 'settings') setConfirmDelete(false);
   }, [activeModal]);
 
+  // A new task starts empty and for today, whatever was edited before.
+  useEffect(() => {
+    if (activeModal !== 'quick-add') return;
+    setTaskTitle('');
+    setTaskDuration('30 min');
+    setCustomTaskDuration('');
+    setTaskTime('');
+    setTaskDate(today);
+    setTaskPriority('medium');
+    setTaskShared(true);
+    // Only on opening: midnight must not clear a half-written task.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeModal]);
+
   // Sync modal payload into local form state when modal opens
   useEffect(() => {
     if (activeModal === 'edit-profile') {
       setEditName(user.name);
       setEditUsername(user.username);
-      setEditLocation(user.location || "Farg'ona, Farg'ona");
+      const mine = canonicalRegion(user.location);
+      const known = !mine || REGION_NAMES.includes(mine);
+      setEditLocation(known ? mine || 'Toshkent' : 'other');
+      setCustomEditLocation(known ? '' : mine);
       setEditBio(user.bio);
       setEditAge(String(user.age || 18));
       setEditAvailability(user.availability || '60 daqiqa / kun');
@@ -251,8 +266,8 @@ export const ModalContainer: React.FC = () => {
         setTaskDuration('30 min');
         setCustomTaskDuration('');
       }
-      setTaskTime(modalPayload.time || '05:00 PM');
-      setTaskDate(modalPayload.date || '2026-11-01');
+      setTaskTime(time24(modalPayload.time));
+      setTaskDate(modalPayload.date || today);
       setTaskPriority(modalPayload.priority || 'medium');
       setTaskShared(Boolean(modalPayload.isSharedWithPartner));
     } else if (activeModal === 'edit-team' && modalPayload) {
@@ -267,7 +282,7 @@ export const ModalContainer: React.FC = () => {
       } else {
         setTeamCategory('education');
       }
-      if (uzbekRegions.includes(canonicalRegion(modalPayload.location))) {
+      if (REGION_NAMES.includes(canonicalRegion(modalPayload.location))) {
         setTeamLocation(canonicalRegion(modalPayload.location));
         setCustomTeamLocation('');
       } else if (modalPayload.location) {
@@ -363,9 +378,9 @@ export const ModalContainer: React.FC = () => {
               {activeModal === 'invite-member' && t("Jamoaga a'zo taklif qilish", 'Пригласить в клуб', 'Invite Member')}
               {activeModal === 'schedule-checkin' && t('Check-in belgilash', 'Назначить Check-in', 'Schedule Check-in')}
               {activeModal === 'report-block' && t('Xavfsizlik va Shikoyat', 'Безопасность и жалоба', 'Report & Block')}
-              {activeModal === 'quick-add' && t("Bugungi vazifa qo'shish", 'Добавить задачу на сегодня', 'Add Daily Task')}
+              {activeModal === 'quick-add' && t('Yangi vazifa', 'Новая задача', 'New task')}
               {activeModal === 'task-detail' && t('Vazifani tahrirlash', 'Редактировать задачу', 'Edit Task')}
-              {activeModal === 'all-tasks' && t('Barcha vazifalar', 'Все задачи', 'All Tasks')}
+              {activeModal === 'all-tasks' && t('Vazifalar', 'Задачи', 'Tasks')}
               {activeModal === 'add-event' && t("Kalendarga tadbir qo'shish", 'Добавить событие', 'Add Calendar Event')}
               {activeModal === 'add-project' && t('Yangi loyiha yaratish', 'Создать проект', 'Create New Project')}
               {activeModal === 'project-options' && t('Loyiha boshqaruvi', 'Управление проектом', 'Manage Project')}
@@ -1223,7 +1238,7 @@ export const ModalContainer: React.FC = () => {
                   onChange={(e) => setTeamLocation(e.target.value)}
                   className="w-full gm-input"
                 >
-                  {uzbekRegions.map((r) => (
+                  {REGION_NAMES.map((r) => (
                     <option key={r} value={r}>
                       {regionLabel(r, language)}
                     </option>
@@ -1566,10 +1581,9 @@ export const ModalContainer: React.FC = () => {
                     {t('Vaqt', 'Время', 'Time')}
                   </label>
                   <input
-                    type="text"
+                    type="time"
                     value={taskTime}
                     onChange={(e) => setTaskTime(e.target.value)}
-                    placeholder="05:00 PM"
                     className="w-full gm-input"
                   />
                 </div>
@@ -1608,7 +1622,7 @@ export const ModalContainer: React.FC = () => {
                         title: taskTitle.trim(),
                         duration: finalDuration,
                         date: taskDate,
-                        time: taskTime,
+                        time: taskTime || undefined,
                         priority: taskPriority,
                         isSharedWithPartner: taskShared,
                       });
@@ -1619,7 +1633,7 @@ export const ModalContainer: React.FC = () => {
                         duration: finalDuration,
                         completed: false,
                         date: taskDate,
-                        time: taskTime,
+                        time: taskTime || undefined,
                         priority: taskPriority,
                         category: 'study',
                         isSharedWithPartner: taskShared,
@@ -1651,107 +1665,7 @@ export const ModalContainer: React.FC = () => {
           )}
 
           {/* 7B. ALL TASKS MANAGER MODAL */}
-          {activeModal === 'all-tasks' && (
-            <div className="py-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1">
-                  {(['all', 'pending', 'completed'] as const).map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setAllTasksFilter(f)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize ${
-                        allTasksFilter === f
-                          ? 'bg-accent text-accent-ink'
-                          : 'bg-surface-2 text-muted'
-                      }`}
-                    >
-                      {f === 'all' ? 'Barchasi' : f === 'pending' ? 'Faol' : 'Bajarilgan'}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  onClick={() =>
-                    setAllTasksSort((prev) => (prev === 'priority' ? 'date' : 'priority'))
-                  }
-                  className="text-[11px] font-bold text-accent bg-accent-soft px-2.5 py-1 rounded-full"
-                >
-                  Saralash: {allTasksSort === 'priority' ? 'Muhimlik' : 'Sana'}
-                </button>
-              </div>
-
-              <div className="space-y-2 max-h-72 overflow-y-auto no-scrollbar">
-                {tasks
-                  .filter((t) =>
-                    allTasksFilter === 'all'
-                      ? true
-                      : allTasksFilter === 'completed'
-                      ? t.completed
-                      : !t.completed
-                  )
-                  .sort((a, b) => {
-                    if (allTasksSort === 'priority') {
-                      const rank = { high: 3, medium: 2, low: 1 };
-                      return (rank[b.priority || 'medium'] || 2) - (rank[a.priority || 'medium'] || 2);
-                    }
-                    return a.date.localeCompare(b.date);
-                  })
-                  .map((t) => (
-                    <div
-                      key={t.id}
-                      onClick={() => toggleTask(t.id)}
-                      className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between gap-2 cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${
-                            t.completed
-                              ? 'bg-accent text-accent-ink'
-                              : 'border border-line-strong text-transparent'
-                          }`}
-                        >
-                          <Check size={12} />
-                        </div>
-                        <div className="min-w-0">
-                          <p
-                            className={`text-[15px] font-bold truncate ${
-                              t.completed ? 'line-through text-muted' : 'text-ink'
-                            }`}
-                          >
-                            {t.title}
-                          </p>
-                          <p className="text-[10px] text-muted">
-                            {t.duration} • {t.date}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => openModal('task-detail', t)}
-                          className="p-1.5 rounded-lg text-muted hover:text-ink"
-                        >
-                          <Edit3 size={13} />
-                        </button>
-                        <button
-                          onClick={() => deleteTask(t.id)}
-                          className="p-1.5 rounded-lg text-coral"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-
-              <button
-                onClick={() => openModal('quick-add')}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold flex items-center justify-center gap-1.5"
-              >
-                <Plus size={15} />
-                <span>Yangi vazifa qo'shish</span>
-              </button>
-            </div>
-          )}
+          {activeModal === 'all-tasks' && <TasksSheet />}
 
           {/* 7C. ADD CALENDAR EVENT MODAL */}
           {activeModal === 'add-event' && (
@@ -2099,7 +2013,7 @@ export const ModalContainer: React.FC = () => {
                   onChange={(e) => setGoalLocation(e.target.value)}
                   className="w-full gm-input"
                 >
-                  {uzbekRegions.map((reg) => (
+                  {REGION_NAMES.map((reg) => (
                     <option key={reg} value={reg}>
                       {regionLabel(reg, language)}
                     </option>
@@ -2638,13 +2552,19 @@ export const ModalContainer: React.FC = () => {
                   <label className="gm-label" htmlFor="ep-location">
                     {t('Hudud', 'Регион', 'Location')}
                   </label>
-                  <input
+                  <select
                     id="ep-location"
-                    type="text"
                     value={editLocation}
                     onChange={(e) => setEditLocation(e.target.value)}
                     className="w-full gm-input"
-                  />
+                  >
+                    {REGION_NAMES.map((r) => (
+                      <option key={r} value={r}>
+                        {regionLabel(r, language)}
+                      </option>
+                    ))}
+                    <option value="other">{t('Boshqa hudud…', 'Другой регион…', 'Other location…')}</option>
+                  </select>
                 </div>
                 <div>
                   <label className="gm-label" htmlFor="ep-time">
@@ -2659,6 +2579,17 @@ export const ModalContainer: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {editLocation === 'other' && (
+                <input
+                  id="ep-location-other"
+                  type="text"
+                  value={customEditLocation}
+                  onChange={(e) => setCustomEditLocation(e.target.value)}
+                  placeholder={t('Hudud nomini yozing', 'Введите регион', 'Type your region')}
+                  className="w-full gm-input"
+                />
+              )}
 
               <div>
                 <label className="gm-label" htmlFor="ep-bio">Bio</label>
@@ -2678,7 +2609,7 @@ export const ModalContainer: React.FC = () => {
                   updateUser({
                     name: editName.trim() || user.name,
                     username: editUsername.trim() || user.username,
-                    location: editLocation.trim() || user.location,
+                    location: (editLocation === 'other' ? canonicalRegion(customEditLocation) : editLocation) || user.location,
                     bio: editBio.trim(),
                     age: Number(editAge) || user.age,
                     availability: editAvailability,
