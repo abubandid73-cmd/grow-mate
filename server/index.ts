@@ -4,6 +4,7 @@ import { registerTelegramAuthRoutes } from './telegramBot';
 import { registerAccountRoutes } from './account';
 import { registerLegalPages } from './legalPages';
 import { registerPushRoutes } from './push';
+import { registerReferralRoutes } from './referrals';
 import { startReminders } from './reminders';
 import { geminiConfigured, registerAiRoutes } from './aiPlan';
 import fs from 'fs';
@@ -44,6 +45,7 @@ registerTelegramAuthRoutes(app);
 registerAccountRoutes(app);
 registerLegalPages(app);
 registerPushRoutes(app);
+registerReferralRoutes(app);
 registerAiRoutes(app);
 startReminders();
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarChart3, ChevronRight, LogOut, Pencil, Send, Settings, UserPlus } from 'lucide-react';
+import { BarChart3, ChevronRight, Crown, LogOut, Pencil, Send, Settings, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TrustEvent } from '../types';
 import { TRUST_MAX, TRUST_RULES } from '../services/growth';
@@ -50,7 +50,7 @@ const DeltaPill: React.FC<{ delta: number }> = ({ delta }) => (
 );
 
 export const ProfileScreen: React.FC = () => {
-  const { t, language, user, today, trust, myCheckIns, setCurrentScreen, openModal, logout, isPartnerConnected } = useApp();
+  const { t, language, referral, user, today, trust, myCheckIns, setCurrentScreen, openModal, logout, isPartnerConnected } = useApp();
   const [tab, setTab] = useState<'history' | 'rules'>('history');
 
   const level =
@@ -106,6 +106,13 @@ export const ProfileScreen: React.FC = () => {
       icon: UserPlus,
       label: isPartnerConnected ? t('Boshqa sheriklar', 'Другие партнёры', 'Other partners') : t('Sherik topish', 'Найти партнёра', 'Find a partner'),
       onClick: () => setCurrentScreen('matches'),
+    },
+    {
+      icon: Crown,
+      label: user.isPro
+        ? t('Grow Mate PRO: ochiq', 'Grow Mate PRO: открыт', 'Grow Mate PRO: unlocked')
+        : t('PRO’ni bepul oching', 'Откройте PRO бесплатно', 'Get PRO for free') + (referral ? ` · ${Math.min(referral.count, referral.needed)}/${referral.needed}` : ''),
+      onClick: () => openModal('pro'),
     },
     { icon: Send, label: t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend'), onClick: () => openModal('invite-friend') },
     { icon: BarChart3, label: t('Analitika', 'Аналитика', 'Analytics'), onClick: () => setCurrentScreen('analytics') },

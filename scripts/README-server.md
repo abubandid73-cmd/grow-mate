@@ -52,6 +52,12 @@ straight in the app; it lists the signing key of our APK. On Google Play, also a
 Play Console, App signing, or links stop opening the Play version directly. `invites` needs `firestore.rules` deployed
 before app 1.15.
 
+## PRO for invited friends
+
+PRO is not sold. `server/referrals.ts` counts a friend once, when their sign-in account is under 7 days old and they came
+with an invite code; the third one unlocks PRO for good. `referrals/{friendUid}` and `referral_status/{ownerUid}` are
+written by the server only (the rules give apps no access). Deploy the server before app 1.26.
+
 ## Evening reminder
 
 `server/reminders.ts` runs inside the API and checks every minute who has not checked in. It is on only with

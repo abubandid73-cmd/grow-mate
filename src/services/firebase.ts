@@ -767,6 +767,12 @@ export async function openExternalPage(url: string): Promise<void> {
  */
 /** Authenticated JSON POST to the Grow Mate API. */
 export async function callApi(path: string, body: unknown): Promise<any> {
+  if (TEST_USER) {
+    // Test users have no account on the API; a check may bring its own answers.
+    const answer = (window as any).gmTestApi;
+    if (!answer) throw new Error('NOT_SIGNED_IN');
+    return answer(path, body);
+  }
   const headers = await getAuthHeaders();
   if (!headers.Authorization) throw new Error('NOT_SIGNED_IN');
   const { res } = await fetchAuthBackend(path, {

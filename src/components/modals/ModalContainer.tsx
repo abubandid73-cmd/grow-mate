@@ -7,7 +7,6 @@ import {
   Clock,
   Users,
   Bookmark,
-  Trophy,
   Trash2,
   ShieldAlert,
   Sparkles,
@@ -22,6 +21,7 @@ import {
   LogOut,
   KeyRound,
   HelpCircle,
+  Info,
   Monitor,
   Sun,
   Moon,
@@ -31,12 +31,14 @@ import {
 import { useApp } from '../../context/AppContext';
 import { InviteFriendSheet, InviteSheet } from './InviteSheets';
 import { TasksSheet } from './TasksSheet';
+import { ProSheet } from './ProSheet';
+import { AboutSheet, SupportSheet } from './HelpSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf } from '../../services/initialData';
 import { getAnalyticsLog } from '../../services/analytics';
 import { apiPageUrl, openExternalPage } from '../../services/firebase';
 import { timeAgo } from '../../services/format';
 import { time24 } from '../../services/tasks';
-import { WallpaperType, TaskPriority, AIPlanRoutineItem, MatchPreferences } from '../../types';
+import { WallpaperType, TaskPriority } from '../../types';
 import { REGION_NAMES, canonicalRegion, regionLabel } from '../../services/regions';
 
 export const ModalContainer: React.FC = () => {
@@ -50,19 +52,6 @@ export const ModalContainer: React.FC = () => {
     startTask,
     updateTask,
     deleteTask,
-    addCalendarEvent,
-    projects,
-    addProject,
-    updateProject,
-    deleteProject,
-    goals,
-    addGoal,
-    deleteGoal,
-    updateGoalProgress,
-    togglePauseGoal,
-    addGoalMilestone,
-    toggleGoalMilestone,
-    deleteGoalMilestone,
     createTeam,
     updateTeam,
     deleteTeam,
@@ -76,7 +65,6 @@ export const ModalContainer: React.FC = () => {
     sendConnectionRequest,
     cancelConnectionRequest,
     endPartnership,
-    schedulePartnerCheckIn,
     blockedUserIds,
     blockUser,
     unblockUser,
@@ -98,19 +86,12 @@ export const ModalContainer: React.FC = () => {
     toggleSaveGoalPost,
     matchPreferences,
     updateMatchPreferences,
-    activeAIPlan,
-    setActiveAIPlan,
-    updateAIRoutineItem,
-    deleteAIRoutineItem,
     notifications,
     markAllNotificationsRead,
     deleteNotification,
     openNotification,
     notificationSettings,
     updateNotificationSettings,
-    claimBadgeReward,
-    subscription,
-    selectSubscriptionPlan,
     cancelSubscription,
     showToast,
     wallpaper,
@@ -126,14 +107,8 @@ export const ModalContainer: React.FC = () => {
     t,
     customCategories,
     addCustomCategory,
-    customSubcategories,
-    addCustomSubcategory,
     customLocations,
     addCustomLocation,
-    streakFreezes,
-    aiBonusCredits,
-    buyXpShopItem,
-    leaderboardUsers,
   } = useApp();
 
   // Task quick-add / edit states
@@ -169,55 +144,11 @@ export const ModalContainer: React.FC = () => {
   // Match preferences form state
   const [prefMinAge, setPrefMinAge] = useState(matchPreferences.minAge);
   const [prefMaxAge, setPrefMaxAge] = useState(matchPreferences.maxAge);
-  const [prefLanguage, setPrefLanguage] = useState(matchPreferences.language);
-  const [prefAvailability, setPrefAvailability] = useState(matchPreferences.availability);
-  const [prefCommitment, setPrefCommitment] = useState<MatchPreferences['commitmentLevel']>(
-    matchPreferences.commitmentLevel
-  );
-
-  // Check-in form state
-  const [checkInDateTime, setCheckInDateTime] = useState('Bugun, 20:00');
-  const [checkInTopic, setCheckInTopic] = useState('Kunlik natijalar va ertangi reja');
-
-  // Calendar event form state
-  const [eventTitle, setEventTitle] = useState('');
-  const [eventDate, setEventDate] = useState(today);
-  const [eventTime, setEventTime] = useState('18:00');
-  const [eventDuration, setEventDuration] = useState('45 min');
-  const [customEventDuration, setCustomEventDuration] = useState('');
-
-  // Project create / edit form state
-  const [projTitle, setProjTitle] = useState('');
-  const [projTotalTasks, setProjTotalTasks] = useState(10);
-  const [projShared, setProjShared] = useState(false);
-
-  // Goal create & milestone state
-  const [goalTitle, setGoalTitle] = useState('');
-  const [goalCategoryId, setGoalCategoryId] = useState('education');
-  const [customGoalCategory, setCustomGoalCategory] = useState('');
-  const [goalSubcategoryId, setGoalSubcategoryId] = useState('data');
-  const [customGoalSubcategory, setCustomGoalSubcategory] = useState('');
-  const [goalLocation, setGoalLocation] = useState('Toshkent');
-  const [customGoalLocation, setCustomGoalLocation] = useState('');
-  const [goalTotalSessions, setGoalTotalSessions] = useState(20);
-  const [milestoneTitle, setMilestoneTitle] = useState('');
-
-  // AI Routine item edit/add state
-  const [routineTitle, setRoutineTitle] = useState('');
-  const [routineDuration, setRoutineDuration] = useState('30 daqiqa');
-  const [routineTime, setRoutineTime] = useState('08:00');
-  const [routineFrequency, setRoutineFrequency] = useState<AIPlanRoutineItem['frequency']>('Daily');
-
-  // Support / Feedback state
-  const [supportMsg, setSupportMsg] = useState('');
 
   // Change password state
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [showPwdForm, setShowPwdForm] = useState(false);
-
-  // Check-in Proof state
-  const [paymentMethod, setPaymentMethod] = useState<'click' | 'payme' | 'uzum' | 'visa'>('click');
 
   // Account deletion is two-step: first tap asks, second tap deletes.
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -291,28 +222,9 @@ export const ModalContainer: React.FC = () => {
         setTeamLocation('Toshkent');
       }
       setTeamCapacity(modalPayload.capacity || 8);
-    } else if (activeModal === 'project-options' && modalPayload) {
-      setProjTitle(modalPayload.title || '');
-      setProjTotalTasks(modalPayload.totalTasks || 10);
-      setProjShared(Boolean(modalPayload.isShared));
-    } else if (activeModal === 'edit-routine') {
-      if (modalPayload && modalPayload.id) {
-        setRoutineTitle(modalPayload.title || '');
-        setRoutineDuration(modalPayload.duration || '30 daqiqa');
-        setRoutineTime(modalPayload.time || '08:00');
-        setRoutineFrequency(modalPayload.frequency || 'Daily');
-      } else {
-        setRoutineTitle('');
-        setRoutineDuration('30 daqiqa');
-        setRoutineTime('08:00');
-        setRoutineFrequency('Daily');
-      }
     } else if (activeModal === 'match-preferences') {
       setPrefMinAge(matchPreferences.minAge);
       setPrefMaxAge(matchPreferences.maxAge);
-      setPrefLanguage(matchPreferences.language);
-      setPrefAvailability(matchPreferences.availability);
-      setPrefCommitment(matchPreferences.commitmentLevel);
     }
   }, [activeModal, modalPayload, user, matchPreferences]);
 
@@ -324,16 +236,6 @@ export const ModalContainer: React.FC = () => {
   const liveGoalPost =
     (activeModal === 'goal-post-detail' || activeModal === 'goal-post-actions') && modalPayload
       ? goalPosts.find((p) => p.id === modalPayload.id) || modalPayload
-      : null;
-
-  const liveGoal =
-    activeModal === 'goal-milestones' && modalPayload
-      ? goals.find((g) => g.id === modalPayload.id) || modalPayload
-      : null;
-
-  const liveProject =
-    activeModal === 'project-options' && modalPayload
-      ? projects.find((p) => p.id === modalPayload.id) || modalPayload
       : null;
 
   const isSameUser = (id?: string) =>
@@ -370,35 +272,20 @@ export const ModalContainer: React.FC = () => {
               {activeModal === 'invite' && t('Sizga taklif bor', 'Вас пригласили', 'You are invited')}
               {activeModal === 'invite-friend' && t('Do‘stni taklif qilish', 'Пригласить друга', 'Invite a friend')}
               {activeModal === 'partner-profile' && t('Sherik profili', 'Профиль партнера', 'Partner Profile')}
-              {activeModal === 'why-match' && t('Nega bu sherik mos?', 'Почему этот партнер подходит?', 'Why This Match?')}
               {activeModal === 'match-preferences' && t('Sherik tanlash mezonlari', 'Критерии подбора', 'Match Preferences')}
               {activeModal === 'create-team' && t('Yangi klub yaratish', 'Создать новый клуб', 'Create New Club')}
               {activeModal === 'edit-team' && t('Klubni tahrirlash', 'Редактировать клуб', 'Edit Club')}
               {activeModal === 'invite-member' && t("Jamoaga a'zo taklif qilish", 'Пригласить в клуб', 'Invite Member')}
-              {activeModal === 'schedule-checkin' && t('Check-in belgilash', 'Назначить Check-in', 'Schedule Check-in')}
               {activeModal === 'report-block' && t('Xavfsizlik va Shikoyat', 'Безопасность и жалоба', 'Report & Block')}
               {activeModal === 'quick-add' && t('Yangi vazifa', 'Новая задача', 'New task')}
               {activeModal === 'task-detail' && t('Vazifani tahrirlash', 'Редактировать задачу', 'Edit Task')}
               {activeModal === 'all-tasks' && t('Vazifalar', 'Задачи', 'Tasks')}
-              {activeModal === 'add-event' && t("Kalendarga tadbir qo'shish", 'Добавить событие', 'Add Calendar Event')}
-              {activeModal === 'add-project' && t('Yangi loyiha yaratish', 'Создать проект', 'Create New Project')}
-              {activeModal === 'project-options' && t('Loyiha boshqaruvi', 'Управление проектом', 'Manage Project')}
-              {activeModal === 'add-goal' && t("Yangi maqsad qo'shish", 'Добавить новую цель', 'Add New Goal')}
-              {activeModal === 'goal-milestones' && t('Maqsad bosqichlari', 'Этапы цели', 'Goal Milestones')}
-              {activeModal === 'edit-routine' &&
-                (modalPayload?.id
-                  ? t('Qadamni tahrirlash', 'Редактировать шаг', 'Edit Milestone')
-                  : t("Yangi qadam qo'shish", 'Добавить шаг', 'Add Milestone'))}
-              {activeModal === 'friends-list' && t("Do'stlar va sheriklar", 'Друзья и партнеры', 'Friends & Partners')}
               {activeModal === 'notifications' && t('Bildirishnomalar', 'Уведомления', 'Notifications')}
               {activeModal === 'edit-profile' && t('Profilni tahrirlash', 'Редактировать профиль', 'Edit Profile')}
-              {activeModal === 'support' && t("Qo'llab-quvvatlash markazi", 'Центр поддержки', 'Help & Support')}
+              {activeModal === 'support' && t('Yordam markazi', 'Центр поддержки', 'Help & support')}
+              {activeModal === 'pro' && t('Grow Mate PRO', 'Grow Mate PRO', 'Grow Mate PRO')}
               {activeModal === 'about' && t('Ilova haqida', 'О приложении', 'About Grow Mate')}
               {activeModal === 'settings' && t('Sozlamalar va Tizim', 'Настройки и система', 'Settings & System')}
-              {activeModal === 'pro' && t('Grow Mate PRO 👑', 'Grow Mate PRO 👑', 'Grow Mate PRO 👑')}
-              {activeModal === 'xp-shop' && t("⚡ XP Do'koni (XP Shop)", '⚡ Магазин XP', '⚡ XP Reward Shop')}
-              {activeModal === 'badge-detail' && t('Yutuq tafsiloti', 'Детали достижения', 'Achievement Detail')}
-              {activeModal === 'leaderboard' && t('Foydalanuvchilar Reytingi 🏆', 'Рейтинг участников 🏆', 'Live Leaderboard 🏆')}
             </h2>
 
             <button
@@ -1000,71 +887,6 @@ export const ModalContainer: React.FC = () => {
             </div>
           )}
 
-          {/* 3. WHY THIS MATCH? MODAL */}
-          {activeModal === 'why-match' && modalPayload && (
-            <div className="py-3.5 space-y-3.5">
-              <div className="p-3.5 rounded-2xl bg-accent-soft flex items-center justify-between">
-                <div>
-                  <p className="text-[15px] font-semibold text-accent">
-                    {modalPayload.name} bilan moslik ko'rsatkichi
-                  </p>
-                  <p className="text-[11px] text-accent">
-                    Sizning maqsadlaringiz va bo'sh vaqtingizga asoslangan
-                  </p>
-                </div>
-                <span className="text-xl font-extrabold text-accent">
-                  {modalPayload.matchScore || 94}%
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {(
-                  modalPayload.matchBreakdown || [
-                    {
-                      criterion: 'Goals & Interests',
-                      detail: "Bir xil yo'nalish va kunlik intizom",
-                      score: 94,
-                    },
-                    {
-                      criterion: 'Availability & Timezone',
-                      detail: 'GMT+5 • Vaqt jadvali mos',
-                      score: 92,
-                    },
-                  ]
-                ).map((item: { criterion: string; detail: string; score: number }, i: number) => (
-                  <div
-                    key={i}
-                    className="p-3 rounded-xl bg-surface-2 border border-line space-y-1"
-                  >
-                    <div className="flex items-center justify-between text-[15px] font-bold">
-                      <span className="text-ink">{item.criterion}</span>
-                      <span className="text-accent">{item.score}%</span>
-                    </div>
-                    <p className="text-[11px] text-muted">{item.detail}</p>
-                  </div>
-                ))}
-              </div>
-
-              <button
-                onClick={() => {
-                  if (connectionStates[modalPayload.id] === 'connected') {
-                    closeModal();
-                    setActiveThreadId(modalPayload.id);
-                    setCurrentScreen('chat');
-                  } else {
-                    sendConnectionRequest(modalPayload.id);
-                    closeModal();
-                  }
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                {connectionStates[modalPayload.id] === 'connected'
-                  ? 'Xabar yozish (Chat)'
-                  : "Sheriklik so'rovi yuborish"}
-              </button>
-            </div>
-          )}
-
           {/* 4. MATCHING PREFERENCES MODAL (Editable Form) */}
           {activeModal === 'match-preferences' && (
             <div className="py-3.5 space-y-3">
@@ -1101,62 +923,10 @@ export const ModalContainer: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-muted mb-1">
-                  {t('Muloqot tili va hudud', 'Язык общения и регион', 'Language and region')}
-                </label>
-                <input
-                  type="text"
-                  value={prefLanguage}
-                  onChange={(e) => setPrefLanguage(e.target.value)}
-                  className="w-full gm-input"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-muted mb-1">
-                  {t("Kunlik bo'sh vaqt", 'Свободное время в день', 'Free time a day')}
-                </label>
-                <select
-                  value={prefAvailability}
-                  onChange={(e) => setPrefAvailability(e.target.value)}
-                  className="w-full gm-input"
-                >
-                  <option value="30 daqiqa / kun">{t('30 daqiqa / kun', '30 минут в день', '30 min a day')}</option>
-                  <option value="60 daqiqa / kun">{t('60 daqiqa / kun', '60 минут в день', '60 min a day')}</option>
-                  <option value="90 daqiqa / kun">{t('90 daqiqa / kun', '90 минут в день', '90 min a day')}</option>
-                  <option value="2+ soat / kun">{t('2+ soat / kun', '2+ часа в день', '2+ hours a day')}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-muted mb-1">
-                  {t("Mas'uliyat darajasi", 'Уровень ответственности', 'Commitment level')}
-                </label>
-                <select
-                  value={prefCommitment}
-                  onChange={(e) =>
-                    setPrefCommitment(e.target.value as MatchPreferences['commitmentLevel'])
-                  }
-                  className="w-full gm-input"
-                >
-                  <option value="intense">{t('Yuqori (Har kuni)', 'Высокий (каждый день)', 'High (every day)')}</option>
-                  <option value="consistent">{t("O'rtacha (Haftada 4-5 kun)", 'Средний (4–5 дней в неделю)', 'Medium (4–5 days a week)')}</option>
-                  <option value="casual">{t('Moslashuvchan', 'Гибкий', 'Flexible')}</option>
-                  <option value="any">{t('Barchasi', 'Любой', 'Any')}</option>
-                </select>
-              </div>
-
               <button
                 onClick={() => {
-                  updateMatchPreferences({
-                    minAge: prefMinAge,
-                    maxAge: prefMaxAge,
-                    language: prefLanguage,
-                    availability: prefAvailability,
-                    commitmentLevel: prefCommitment,
-                  });
-                  updateUser({ availability: prefAvailability });
+                  const [from, to] = [prefMinAge, prefMaxAge].sort((x, y) => x - y);
+                  updateMatchPreferences({ minAge: from, maxAge: to, ageFilterOn: true });
                   closeModal();
                 }}
                 className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
@@ -1394,50 +1164,6 @@ export const ModalContainer: React.FC = () => {
             </div>
           )}
 
-          {/* 5C. SCHEDULE CHECK-IN MODAL */}
-          {activeModal === 'schedule-checkin' && (
-            <div className="py-3.5 space-y-3">
-              <p className="text-[15px] text-muted">
-                Sherigingiz bilan navbatdagi check-in vaqtini belgilang:
-              </p>
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Sana va vaqt
-                </label>
-                <input
-                  type="text"
-                  value={checkInDateTime}
-                  onChange={(e) => setCheckInDateTime(e.target.value)}
-                  placeholder="Masalan: Ertaga, 20:00"
-                  className="w-full gm-input"
-                />
-              </div>
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Check-in mavzusi
-                </label>
-                <input
-                  type="text"
-                  value={checkInTopic}
-                  onChange={(e) => setCheckInTopic(e.target.value)}
-                  placeholder="Masalan: Haftalik tahlil va vazifalar"
-                  className="w-full gm-input"
-                />
-              </div>
-              <button
-                onClick={() => {
-                  schedulePartnerCheckIn(
-                    checkInDateTime.trim() || 'Bugun, 20:00',
-                    checkInTopic.trim() || 'Kunlik check-in'
-                  );
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                Check-in belgilash va xabar yuborish
-              </button>
-            </div>
-          )}
-
           {/* 6. REPORT / BLOCK USER MODAL */}
           {activeModal === 'report-block' && modalPayload && (
             <div className="pt-1 pb-1 space-y-5">
@@ -1665,697 +1391,6 @@ export const ModalContainer: React.FC = () => {
 
           {/* 7B. ALL TASKS MANAGER MODAL */}
           {activeModal === 'all-tasks' && <TasksSheet />}
-
-          {/* 7C. ADD CALENDAR EVENT MODAL */}
-          {activeModal === 'add-event' && (
-            <div className="py-3.5 space-y-3">
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Tadbir nomi
-                </label>
-                <input
-                  type="text"
-                  value={eventTitle}
-                  onChange={(e) => setEventTitle(e.target.value)}
-                  placeholder="Masalan: Speaking Club Session"
-                  className="w-full gm-input"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Sana
-                  </label>
-                  <input
-                    type="date"
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full gm-input"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Vaqt
-                  </label>
-                  <input
-                    type="text"
-                    value={eventTime}
-                    onChange={(e) => setEventTime(e.target.value)}
-                    placeholder="18:00"
-                    className="w-full gm-input"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-muted mb-1">
-                  Davomiyligi
-                </label>
-                <select
-                  value={eventDuration}
-                  onChange={(e) => setEventDuration(e.target.value)}
-                  className="w-full gm-input"
-                >
-                  <option value="15 min">15 daqiqa</option>
-                  <option value="30 min">30 daqiqa</option>
-                  <option value="45 min">45 daqiqa</option>
-                  <option value="60 min">60 daqiqa</option>
-                  <option value="90 min">90 daqiqa</option>
-                  <option value="120 min">120 daqiqa</option>
-                  <option value="other">✨ Boshqa (o'zim yozaman)</option>
-                </select>
-              </div>
-              {eventDuration === 'other' && (
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    O'zingiz xohlagan davomiylikni yozing
-                  </label>
-                  <input
-                    type="text"
-                    value={customEventDuration}
-                    onChange={(e) => setCustomEventDuration(e.target.value)}
-                    placeholder="Masalan: 25 daqiqa yoki 2 soat"
-                    className="w-full gm-input"
-                  />
-                </div>
-              )}
-              <button
-                onClick={() => {
-                  if (!eventTitle.trim()) {
-                    showToast(t('Tadbir nomini kiriting', 'Введите название события', 'Enter an event name'));
-                    return;
-                  }
-                  const rawCustomEv = customEventDuration.trim();
-                  const formattedCustomEv =
-                    rawCustomEv && /^\d+$/.test(rawCustomEv)
-                      ? `${rawCustomEv} min`
-                      : rawCustomEv;
-                  const finalEventDur =
-                    eventDuration === 'other'
-                      ? formattedCustomEv || '45 min'
-                      : eventDuration;
-                  addCalendarEvent({
-                    title: eventTitle.trim(),
-                    date: eventDate,
-                    time: eventTime,
-                    duration: finalEventDur,
-                    category: 'study',
-                    completed: false,
-                  });
-                  setEventTitle('');
-                  setCustomEventDuration('');
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                Kalendarga qo'shish
-              </button>
-            </div>
-          )}
-
-          {/* 7D. ADD PROJECT & PROJECT OPTIONS MODAL */}
-          {activeModal === 'add-project' && (
-            <div className="py-3.5 space-y-3">
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Loyiha nomi
-                </label>
-                <input
-                  type="text"
-                  value={projTitle}
-                  onChange={(e) => setProjTitle(e.target.value)}
-                  placeholder="Masalan: IELTS Writing Portfolio"
-                  className="w-full gm-input"
-                />
-              </div>
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Jami vazifalar soni: {projTotalTasks} ta
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={projTotalTasks}
-                  onChange={(e) => setProjTotalTasks(Number(e.target.value))}
-                  className="w-full gm-input"
-                />
-              </div>
-              <label className="flex items-center gap-2 text-[15px] font-semibold text-ink px-3 py-2.5 rounded-2xl bg-surface-2 border border-line cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={projShared}
-                  onChange={(e) => setProjShared(e.target.checked)}
-                  className="accent-accent"
-                />
-                <span>🤝 Sherik bilan umumiy (Shared Project)</span>
-              </label>
-              <button
-                onClick={() => {
-                  if (!projTitle.trim()) {
-                    showToast(t('Loyiha nomini kiriting', 'Введите название проекта', 'Enter a project name'));
-                    return;
-                  }
-                  addProject({
-                    title: projTitle.trim(),
-                    description: `${projTotalTasks} ta vazifa`,
-                    icon: 'book',
-                    color: 'emerald',
-                    isShared: projShared,
-                  });
-                  setProjTitle('');
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                Loyihani yaratish
-              </button>
-            </div>
-          )}
-
-          {activeModal === 'project-options' && liveProject && (
-            <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
-                <div>
-                  <p className="text-[15px] font-bold text-ink">{liveProject.title}</p>
-                  <p className="text-[11px] text-muted">
-                    {liveProject.completedTasks}/{liveProject.totalTasks} vazifa bajarildi
-                  </p>
-                </div>
-                <span className="text-sm font-extrabold text-accent">
-                  {liveProject.progress}%
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-muted mb-1">
-                  Loyiha nomini tahrirlash
-                </label>
-                <input
-                  type="text"
-                  value={projTitle}
-                  onChange={(e) => setProjTitle(e.target.value)}
-                  className="w-full gm-input"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => {
-                    const nextCompleted = Math.min(
-                      liveProject.totalTasks,
-                      liveProject.completedTasks + 1
-                    );
-                    const nextProgress = Math.round(
-                      (nextCompleted / Math.max(1, liveProject.totalTasks)) * 100
-                    );
-                    updateProject(liveProject.id, {
-                      completedTasks: nextCompleted,
-                      progress: nextProgress,
-                    });
-                  }}
-                  className="p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold"
-                >
-                  +1 Vazifa bajarildi
-                </button>
-                <button
-                  onClick={() =>
-                    updateProject(liveProject.id, { isShared: !liveProject.isShared })
-                  }
-                  className="p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold"
-                >
-                  {liveProject.isShared ? 'Shaxsiy qilish' : 'Shared qilish'}
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    if (projTitle.trim()) {
-                      updateProject(liveProject.id, { title: projTitle.trim() });
-                    }
-                    closeModal();
-                  }}
-                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-                >
-                  Saqlash
-                </button>
-                <button
-                  onClick={() => deleteProject(liveProject.id)}
-                  className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
-                >
-                  O'chirish
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 7E. ADD PERSONAL GOAL & GOAL MILESTONES MODAL */}
-          {activeModal === 'add-goal' && (
-            <div className="py-3.5 space-y-3">
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Maqsad nomi
-                </label>
-                <input
-                  type="text"
-                  value={goalTitle}
-                  onChange={(e) => setGoalTitle(e.target.value)}
-                  placeholder="Masalan: 30 kunda 15 ta maqola yozish"
-                  className="w-full gm-input"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Kategoriya
-                  </label>
-                  <select
-                    value={goalCategoryId}
-                    onChange={(e) => {
-                      const nextCat = e.target.value;
-                      setGoalCategoryId(nextCat);
-                      if (nextCat === 'other') {
-                        setGoalSubcategoryId('other');
-                      } else {
-                        const firstSub = goalCategories.find((c) => c.id === nextCat)?.subcategories[0];
-                        if (firstSub) setGoalSubcategoryId(firstSub.id);
-                      }
-                    }}
-                    className="w-full gm-input"
-                  >
-                    {goalCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.emoji} {c.label.uz}
-                      </option>
-                    ))}
-                    {customCategories.map((cCat) => (
-                      <option key={cCat} value={cCat}>
-                        🏷️ {cCat}
-                      </option>
-                    ))}
-                    <option value="other">✨ Boshqa (o'zim yozaman)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Sub kategoriya
-                  </label>
-                  <select
-                    value={goalCategoryId === 'other' ? 'other' : goalSubcategoryId}
-                    onChange={(e) => setGoalSubcategoryId(e.target.value)}
-                    className="w-full gm-input"
-                  >
-                    {goalCategoryId !== 'other' &&
-                      (
-                        goalCategories.find((c) => c.id === goalCategoryId) || goalCategories[0]
-                      ).subcategories.map((sub) => (
-                        <option key={sub.id} value={sub.id}>
-                          {sub.label.uz}
-                        </option>
-                      ))}
-                    {customSubcategories.map((cSub) => (
-                      <option key={cSub} value={cSub}>
-                        🏷️ {cSub}
-                      </option>
-                    ))}
-                    <option value="other">✨ Boshqa (o'zim yozaman)</option>
-                  </select>
-                </div>
-              </div>
-
-              {goalCategoryId === 'other' && (
-                <input
-                  type="text"
-                  value={customGoalCategory}
-                  onChange={(e) => setCustomGoalCategory(e.target.value)}
-                  placeholder="Kategoriyani yozing (masalan: San'at, Tibbiyot...)"
-                  className="w-full gm-input"
-                />
-              )}
-
-              {(goalCategoryId === 'other' || goalSubcategoryId === 'other') && (
-                <input
-                  type="text"
-                  value={customGoalSubcategory}
-                  onChange={(e) => setCustomGoalSubcategory(e.target.value)}
-                  placeholder="Sub-kategoriyani yozing (masalan: Grafik dizayn...)"
-                  className="w-full gm-input"
-                />
-              )}
-
-              <div>
-                <label className="block text-[11px] font-bold text-muted mb-1">
-                  Hudud
-                </label>
-                <select
-                  value={goalLocation}
-                  onChange={(e) => setGoalLocation(e.target.value)}
-                  className="w-full gm-input"
-                >
-                  {REGION_NAMES.map((reg) => (
-                    <option key={reg} value={reg}>
-                      {regionLabel(reg, language)}
-                    </option>
-                  ))}
-                  {customLocations.map((cLoc) => (
-                    <option key={cLoc} value={cLoc}>
-                      📍 {cLoc}
-                    </option>
-                  ))}
-                  <option value="other">📍 Boshqa hudud (o'zim yozaman)</option>
-                </select>
-              </div>
-
-              {goalLocation === 'other' && (
-                <input
-                  type="text"
-                  value={customGoalLocation}
-                  onChange={(e) => setCustomGoalLocation(e.target.value)}
-                  placeholder="Hududni yozing (masalan: Andijon, Online...)"
-                  className="w-full gm-input"
-                />
-              )}
-
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Maqsad hajmi (sessiyalar soni): {goalTotalSessions}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={goalTotalSessions}
-                  onChange={(e) => setGoalTotalSessions(Number(e.target.value))}
-                  className="w-full gm-input"
-                />
-              </div>
-              <button
-                onClick={() => {
-                  if (!goalTitle.trim()) {
-                    showToast(t('Maqsad nomini kiriting', 'Введите название цели', 'Enter a goal name'));
-                    return;
-                  }
-                  if (goalCategoryId === 'other' && customGoalCategory.trim()) {
-                    addCustomCategory(customGoalCategory.trim());
-                  }
-                  if (
-                    (goalCategoryId === 'other' || goalSubcategoryId === 'other') &&
-                    customGoalSubcategory.trim()
-                  ) {
-                    addCustomSubcategory(customGoalSubcategory.trim());
-                  }
-                  if (goalLocation === 'other' && customGoalLocation.trim()) {
-                    addCustomLocation(customGoalLocation.trim());
-                  }
-                  const chosenCategory =
-                    goalCategoryId === 'other'
-                      ? customGoalCategory.trim() || 'Shaxsiy'
-                      : goalCategories.find((c) => c.id === goalCategoryId)?.label.uz ||
-                        goalCategoryId ||
-                        'Study';
-                  addGoal({
-                    title: goalTitle.trim(),
-                    icon: 'book',
-                    totalSessions: Math.max(1, goalTotalSessions),
-                    category: chosenCategory,
-                    period: 'weekly',
-                  });
-                  setGoalTitle('');
-                  setCustomGoalCategory('');
-                  setCustomGoalSubcategory('');
-                  setCustomGoalLocation('');
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                Maqsadni yaratish
-              </button>
-            </div>
-          )}
-
-          {activeModal === 'goal-milestones' && liveGoal && (
-            <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
-                <div>
-                  <p className="text-[15px] font-bold text-ink">{liveGoal.title}</p>
-                  <p className="text-[11px] text-muted">
-                    {liveGoal.completedSessions}/{liveGoal.totalSessions} sessiya
-                  </p>
-                </div>
-                <span className="text-sm font-extrabold text-accent">
-                  {liveGoal.progress}%
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="text-[15px] font-bold text-ink">
-                  Bosqichlar (Milestones)
-                </span>
-                {(liveGoal.milestones || []).map(
-                  (ms: { id: string; title: string; completed: boolean }) => (
-                    <div
-                      key={ms.id}
-                      onClick={() => toggleGoalMilestone(liveGoal.id, ms.id)}
-                      className="p-2.5 rounded-xl bg-surface-2 border border-line flex items-center justify-between cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={`w-4 h-4 rounded flex items-center justify-center ${
-                            ms.completed
-                              ? 'bg-accent text-accent-ink'
-                              : 'border border-line-strong text-transparent'
-                          }`}
-                        >
-                          <Check size={11} />
-                        </div>
-                        <span
-                          className={`text-[15px] font-semibold ${
-                            ms.completed ? 'line-through text-muted' : 'text-ink'
-                          }`}
-                        >
-                          {ms.title}
-                        </span>
-                      </div>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteGoalMilestone(liveGoal.id, ms.id);
-                        }}
-                        className="text-coral p-1"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  )
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={milestoneTitle}
-                  onChange={(e) => setMilestoneTitle(e.target.value)}
-                  placeholder="Yangi bosqich qo'shish..."
-                  className="flex-1 h-12 px-3 rounded-xl bg-surface-2 border border-line text-[15px]"
-                />
-                <button
-                  onClick={() => {
-                    if (!milestoneTitle.trim()) return;
-                    addGoalMilestone(liveGoal.id, milestoneTitle);
-                    setMilestoneTitle('');
-                  }}
-                  className="px-3 h-12 rounded-xl gm-btn-primary text-[15px] font-bold"
-                >
-                  + Qo'shish
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  onClick={() => updateGoalProgress(liveGoal.id, 1)}
-                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-                >
-                  +1 Sessiya bajarish
-                </button>
-                <button
-                  onClick={() => togglePauseGoal(liveGoal.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink"
-                >
-                  {liveGoal.paused ? 'Davom ettirish' : 'Pauza'}
-                </button>
-                <button
-                  onClick={() => deleteGoal(liveGoal.id)}
-                  className="px-3.5 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 7F. EDIT OR ADD AI ROUTINE ITEM MODAL */}
-          {activeModal === 'edit-routine' && (
-            <div className="py-3.5 space-y-3">
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Odat / Vazifa nomi
-                </label>
-                <input
-                  type="text"
-                  value={routineTitle}
-                  onChange={(e) => setRoutineTitle(e.target.value)}
-                  placeholder="Masalan: IELTS Reading tahlili"
-                  className="w-full gm-input"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Vaqt
-                  </label>
-                  <input
-                    type="text"
-                    value={routineTime}
-                    onChange={(e) => setRoutineTime(e.target.value)}
-                    placeholder="08:00"
-                    className="w-full gm-input"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Davomiylik
-                  </label>
-                  <input
-                    type="text"
-                    value={routineDuration}
-                    onChange={(e) => setRoutineDuration(e.target.value)}
-                    placeholder="30 daqiqa"
-                    className="w-full gm-input"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-muted mb-1">
-                    Takrorlanish
-                  </label>
-                  <select
-                    value={routineFrequency}
-                    onChange={(e) =>
-                      setRoutineFrequency(e.target.value as AIPlanRoutineItem['frequency'])
-                    }
-                    className="w-full gm-input"
-                  >
-                    <option value="Daily">Har kuni</option>
-                    <option value="Mon-Fri">Du-Ju</option>
-                    <option value="Weekends">Dam olish</option>
-                  </select>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    if (!routineTitle.trim()) {
-                      showToast(t('Odat nomini kiriting', 'Введите название привычки', 'Enter a habit name'));
-                      return;
-                    }
-                    if (modalPayload && modalPayload.id) {
-                      updateAIRoutineItem(modalPayload.id, {
-                        title: routineTitle.trim(),
-                        time: routineTime,
-                        duration: routineDuration,
-                        frequency: routineFrequency,
-                      });
-                    } else {
-                      const newItem: AIPlanRoutineItem = {
-                        id: `rt-${Date.now()}`,
-                        title: routineTitle.trim(),
-                        time: routineTime,
-                        duration: routineDuration,
-                        frequency: routineFrequency,
-                        category: 'study',
-                        completed: false,
-                      };
-                      setActiveAIPlan({
-                        ...activeAIPlan,
-                        routines: [...activeAIPlan.routines, newItem],
-                      });
-                      showToast(t("Yangi odat AI rejaga qo'shildi!", 'Новая привычка добавлена в ИИ-план!', 'New habit added to your AI plan!'));
-                    }
-                    closeModal();
-                  }}
-                  className="flex-1 h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-                >
-                  Saqlash
-                </button>
-
-                {modalPayload && modalPayload.id && (
-                  <button
-                    onClick={() => {
-                      deleteAIRoutineItem(modalPayload.id);
-                      closeModal();
-                    }}
-                    aria-label="O'chirish"
-                    className="px-4 h-11 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold flex items-center gap-1"
-                  >
-                    <Trash2 size={14} />
-                    <span>O'chirish</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 7G. FRIENDS & PARTNERS LIST MODAL */}
-          {activeModal === 'friends-list' && (
-            <div className="py-3.5 space-y-2.5">
-              <div className="space-y-2 max-h-72 overflow-y-auto no-scrollbar">
-                {people.map((person) => (
-                  <div
-                    key={person.id}
-                    className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between"
-                  >
-                    <div
-                      onClick={() => openModal('partner-profile', person)}
-                      className="flex items-center gap-2.5 cursor-pointer"
-                    >
-                      {person.avatar ? (
-                        <img
-                          src={person.avatar}
-                          alt={person.name}
-                          className="w-10 h-10 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-10 h-12 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-[13px]">
-                          {person.name.charAt(0)}
-                        </div>
-                      )}
-                      <div>
-                        <p className="text-[15px] font-bold text-ink">{person.name}</p>
-                        <p className="text-[10px] text-muted">
-                          {regionLabel(person.location, language)} • 🔥 {person.streak}d
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => {
-                        if (connectionStates[person.id] === 'connected') {
-                          closeModal();
-                          setActiveThreadId(person.id);
-                          setCurrentScreen('chat');
-                        } else {
-                          sendConnectionRequest(person.id);
-                        }
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-accent-soft text-accent text-[15px] font-bold flex items-center gap-1"
-                    >
-                      <MessageCircle size={13} />
-                      <span>
-                        {connectionStates[person.id] === 'connected' ? 'Chat' : "Bog'lanish"}
-                      </span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* 8. NOTIFICATIONS MODAL */}
           {activeModal === 'notifications' && (
@@ -2622,109 +1657,9 @@ export const ModalContainer: React.FC = () => {
             </div>
           )}
 
-          {/* 9B. SUPPORT & HELP CENTER MODAL */}
-          {activeModal === 'support' && (
-            <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-accent-soft text-[15px] text-accent space-y-1">
-                <p className="font-bold flex items-center gap-1.5">
-                  <HelpCircle size={15} />
-                  <span>Grow Mate Qo'llab-quvvatlash Markazi</span>
-                </p>
-                <p className="text-[11px]">
-                  Savol, taklif yoki texnik muammo bo'lsa yozib qoldiring.
-                </p>
-              </div>
-
-              <div className="space-y-1.5 text-[15px]">
-                <p className="font-bold text-ink">Ko'p beriladigan savollar (FAQ):</p>
-                <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
-                  <p className="font-bold text-ink">1. AI Match qanday ishlaydi?</p>
-                  <p className="text-[11px] text-muted">
-                    Sizning qiziqishlaringiz, yoshingiz, hududingiz va bo'sh vaqtingiz asosida eng mos sherikni topadi.
-                  </p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-surface-2 border border-line">
-                  <p className="font-bold text-ink">2. Streak qanday saqlanadi?</p>
-                  <p className="text-[11px] text-muted">
-                    Har kuni kamida 1 ta vazifa yoki maqsad sessiyasini bajarganingizda streak oshadi.
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[15px] font-bold text-ink mb-1">
-                  Murojaat yoki fikr-mulohaza yuborish
-                </label>
-                <textarea
-                  value={supportMsg}
-                  onChange={(e) => setSupportMsg(e.target.value)}
-                  rows={3}
-                  placeholder="Xabaringizni yozing..."
-                  className="w-full rounded-2xl border border-line p-3 text-[15px] text-ink resize-none"
-                />
-              </div>
-
-              <button
-                onClick={() => {
-                  if (!supportMsg.trim()) {
-                    showToast(t('Xabar matnini kiriting', 'Введите текст сообщения', 'Enter your message'));
-                    return;
-                  }
-                  showToast(t("Murojaatingiz qabul qilindi! Tez orada javob beramiz.", 'Обращение принято! Скоро ответим.', 'We got your message and will reply soon!'));
-                  setSupportMsg('');
-                  closeModal();
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                Xabarni yuborish
-              </button>
-            </div>
-          )}
-
-          {/* ABOUT GROW MATE MODAL (Distinct from Help & Support) */}
-          {activeModal === 'about' && (
-            <div className="py-3 space-y-4">
-              <div className="p-4 rounded-2xl gm-bento-elevated flex items-center gap-3">
-                <img src="/logo.png" alt="Grow Mate" className="w-12 h-12 rounded-2xl object-cover shrink-0" />
-                <div>
-                  <h4 className="text-base font-extrabold text-[var(--ink)]">Grow Mate v2.0</h4>
-                  <p className="text-[15px] font-medium text-[var(--muted)]">
-                    {t(
-                      'Shaxsiy o‘sish, odatlar va maqsaddoshlar platformasi',
-                      'Платформа личного роста, привычек и единомышленников',
-                      'Personal growth, daily habits & accountability partner platform'
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                {[
-                  {
-                    title: t('AI Reja Arxitektori', 'ИИ Архитектор Плана', 'AI Plan Architect'),
-                    desc: t('Maqsadingizni aniq kunlik qadamlarga ajratadi.', 'Разбивает вашу цель на понятные ежедневные шаги.', 'Breaks down your goal into clear daily milestones.'),
-                  },
-                  {
-                    title: t('Maqsaddoshlar Hamjamiyati', 'Сообщество Партнеров', 'Goal Partners'),
-                    desc: t('Siz bilan bir xil maqsadli insonlar bilan guruh bo‘lib ishlang.', 'Достигайте целей вместе с людьми со схожими целями.', 'Join goal-focused groups and stay accountable together.'),
-                  },
-                  {
-                    title: t('Ketma-ketlik va analitika', 'Стрики и Аналитика', 'Streaks & Analytics'),
-                    desc: t('Har kungi intizomingizni real vaqtda kuzatib boring.', 'Отслеживайте вашу ежедневную дисциплину в реальном времени.', 'Track your daily consistency in real time.'),
-                  },
-                ].map((item) => (
-                  <div key={item.title} className="p-3 rounded-2xl gm-bento-card space-y-0.5">
-                    <p className="text-[15px] font-extrabold text-[var(--ink)]">{item.title}</p>
-                    <p className="text-[11px] text-[var(--muted)]">{item.desc}</p>
-                  </div>
-                ))}
-              </div>
-
-              <p className="text-center text-[11px] text-[var(--dim)]">
-                © 2026 Grow Mate • Tashkent, Uzbekistan
-              </p>
-            </div>
-          )}
+          {activeModal === 'support' && <SupportSheet />}
+          {activeModal === 'about' && <AboutSheet />}
+          {activeModal === 'pro' && <ProSheet />}
 
           {/* 10. SETTINGS MODAL (Language, Offline & Quick Links — No Dark/Light Mode) */}
           {activeModal === 'settings' && (
@@ -2819,6 +1754,20 @@ export const ModalContainer: React.FC = () => {
               )}
 
               <div className="gm-group">
+                <button type="button" onClick={() => openModal('support')} className="gm-row">
+                  <span className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                    <HelpCircle size={19} />
+                  </span>
+                  <span className="flex-1 min-w-0 text-left">{t('Yordam markazi', 'Центр поддержки', 'Help & support')}</span>
+                  <ChevronRight size={18} className="text-muted" />
+                </button>
+                <button type="button" onClick={() => openModal('about')} className="gm-row">
+                  <span className="w-10 h-10 rounded-full bg-accent-soft text-accent flex items-center justify-center shrink-0">
+                    <Info size={19} />
+                  </span>
+                  <span className="flex-1 min-w-0 text-left">{t('Ilova haqida', 'О приложении', 'About the app')}</span>
+                  <ChevronRight size={18} className="text-muted" />
+                </button>
                 <button
                   type="button"
                   onClick={() => void openExternalPage(apiPageUrl('/privacy'))}
@@ -2886,358 +1835,6 @@ export const ModalContainer: React.FC = () => {
             </div>
           )}
 
-          {/* 11. PRO / GO PREMIUM MODAL (Uzbekistan Pricing + Click/Payme/Uzum/Visa + XP Unlock) */}
-          {activeModal === 'pro' && (
-            <div className="py-4 space-y-4">
-              <div className="text-center space-y-1.5">
-                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 text-ink flex items-center justify-center mx-auto shadow-[0_12px_28px_-4px_rgba(245,158,11,0.55)] ring-4 ring-white">
-                  <span className="text-2xl">👑</span>
-                </div>
-                <h3 className="text-base font-extrabold text-ink">
-                  {t('Grow Mate PRO Imkoniyatlari', 'Преимущества Grow Mate PRO', 'Grow Mate PRO Benefits')}
-                </h3>
-                <p className="text-[15px] font-medium text-muted max-w-[260px] mx-auto leading-relaxed">
-                  {t(
-                    '2 barobar tezroq XP yig‘ing, e’lonlaringizni TOPda chiqaring va jiddiy maqsaddoshlarni toping.',
-                    'Получайте 2x XP, поднимайте цели в ТОП и растите без ограничений.',
-                    'Earn 2x XP per task, pin your goal posts to TOP, and unlock unlimited AI plans.'
-                  )}
-                </p>
-              </div>
-
-              {/* 4 Feature Checklist Cards */}
-              <div className="space-y-1.5">
-                {[
-                  t('⚡ Har bir vazifa uchun 2x XP (+50 XP)', '⚡ 2x XP за каждую задачу (+50 XP)', '⚡ 2x XP reward for every daily task (+50 XP)'),
-                  t("🚀 Maqsad e'lonlari 👑 PRO va ⚡ TOP belgisi bilan chiqadi", '🚀 Ваши цели выходят со значком 👑 PRO и ⚡ ТОП', '🚀 Goal posts highlighted with 👑 PRO & ⚡ TOP badge'),
-                  t('🤖 Cheksiz AI Growth Planner va 90 kunlik chuqur analitika', '🤖 Безлимитный ИИ-планировщик и аналитика за 90 дней', '🤖 Unlimited AI Growth Planner & 90-day analytics'),
-                  t('❄️ Har oy +3 ta bepul Streak Freeze himoya qalqoni', '❄️ +3 бесплатные Заморозки стрика каждый месяц', '❄️ +3 free Streak Freeze shields every month'),
-                ].map((feature) => (
-                  <div
-                    key={feature}
-                    className="p-2.5 rounded-2xl bg-surface-2 border border-line/80 flex items-center gap-2.5 text-[15px] font-bold text-ink"
-                  >
-                    <Check size={15} className="text-accent stroke-[2.8] shrink-0" />
-                    <span>{feature}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* 2 Pricing Cards: Monthly 29,000 so'm ($2.49) | Yearly 199,000 so'm ($15.99) */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => selectSubscriptionPlan('monthly')}
-                  className={`p-3 rounded-2xl border text-center transition-all ${
-                    subscription.planId === 'monthly'
-                      ? 'bg-invert text-invert-ink border-invert shadow-md'
-                      : 'bg-surface border-line text-ink'
-                  }`}
-                >
-                  <p className="text-[11px] font-semibold opacity-75">
-                    {t('Oylik obuna', 'На 1 месяц', 'Monthly')}
-                  </p>
-                  <p className="text-base font-extrabold mt-0.5">29,000 so'm</p>
-                  <p className="text-[10px] opacity-75">$2.49 / {t('oy', 'мес', 'mo')}</p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => selectSubscriptionPlan('annual')}
-                  className={`p-3 rounded-2xl border text-center transition-all relative ${
-                    subscription.planId !== 'monthly'
-                      ? 'bg-invert text-invert-ink border-invert shadow-md'
-                      : 'bg-surface border-line text-ink'
-                  }`}
-                >
-                  <span className="absolute -top-2 right-2 px-2 py-0.5 rounded-full bg-accent text-accent-ink text-[9px] font-extrabold">
-                    -43%
-                  </span>
-                  <p className="text-[11px] font-semibold opacity-75">
-                    {t('Yillik obuna', 'На 1 год', 'Yearly')}
-                  </p>
-                  <p className="text-base font-extrabold mt-0.5">199,000 so'm</p>
-                  <p className="text-[10px] opacity-75">
-                    {t('16,500 so‘m/oy ($15.99)', '$15.99 / год', '$15.99 / yr')}
-                  </p>
-                </button>
-              </div>
-
-              {/* Payment Method Selector: Click | Payme | Uzum | Visa */}
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-bold text-muted">
-                  {t("To'lov usulini tanlang:", 'Выберите способ оплаты:', 'Select payment method:')}
-                </p>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {(
-                    [
-                      { id: 'click', label: '🔵 Click' },
-                      { id: 'payme', label: '🩵 Payme' },
-                      { id: 'uzum', label: '🟣 Uzum' },
-                      { id: 'visa', label: '💳 Visa' },
-                    ] as const
-                  ).map((pm) => (
-                    <button
-                      key={pm.id}
-                      type="button"
-                      onClick={() => setPaymentMethod(pm.id)}
-                      className={`py-2 rounded-xl text-[11px] font-extrabold border transition-all ${
-                        paymentMethod === pm.id
-                          ? 'bg-invert text-invert-ink border-invert'
-                          : 'bg-surface-2 text-ink border-line'
-                      }`}
-                    >
-                      {pm.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateUser({ isPro: true });
-                    closeModal();
-                    showToast(
-                      t(
-                        `👑 Grow Mate PRO (${paymentMethod.toUpperCase()}) orqali faollashtirildi!`,
-                        `👑 Grow Mate PRO активирован через ${paymentMethod.toUpperCase()}!`,
-                        `👑 Grow Mate PRO activated via ${paymentMethod.toUpperCase()}!`
-                      )
-                    );
-                  }}
-                  className="w-full h-12 gm-btn-primary text-[15px] font-bold"
-                >
-                  {t(
-                    `👑 PRO ni Faollashtirish (${paymentMethod.toUpperCase()})`,
-                    `👑 Активировать PRO (${paymentMethod.toUpperCase()})`,
-                    `👑 Activate PRO (${paymentMethod.toUpperCase()})`
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeModal();
-                    openModal('xp-shop');
-                  }}
-                  className="w-full h-12 rounded-full bg-amber-400/15 hover:bg-amber-400/25 text-amber-900 text-[15px] font-extrabold flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <span>⚡</span>
-                  <span>
-                    {t(
-                      "Yoki yig'gan XP orqali bepul PRO oling (XP Do'koni) →",
-                      'Или получите PRO бесплатно за XP (Магазин XP) →',
-                      'Or unlock PRO for free using earned XP (XP Shop) →'
-                    )}
-                  </span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 11B. XP REWARD SHOP MODAL (Spend XP on Streak Freeze, Post Boost, AI Credits, Badges & 3-Day PRO) */}
-          {activeModal === 'xp-shop' && (
-            <div className="py-3.5 space-y-3.5">
-              {/* Top Balance Banner */}
-              <div className="p-4 rounded-2xl bg-invert text-invert-ink flex items-center justify-between">
-                <div>
-                  <p className="text-[11px] text-white/70 font-medium">
-                    {t('Sizning XP hisobingiz', 'Ваш баланс XP', 'Your XP Balance')}
-                  </p>
-                  <p className="text-2xl font-extrabold tracking-tight mt-0.5">
-                    ⚡ {user.xp.toLocaleString()} XP
-                  </p>
-                </div>
-                <div className="text-right text-[11px] text-white/80 space-y-0.5">
-                  <p>❄️ {t('Qalqonlar', 'Заморозки', 'Freezes')}: <b>{streakFreezes}</b></p>
-                  <p>🤖 {t('Bonus AI', 'Бонус ИИ', 'Bonus AI')}: <b>+{aiBonusCredits}</b></p>
-                </div>
-              </div>
-
-              <p className="text-[15px] text-muted">
-                {t(
-                  "Kunlik vazifalar va Check-in orqali yig'gan XP laringizga quyidagi imkoniyatlarni xarid qiling:",
-                  'Обменивайте заработанные за выполнение задач XP на бонусы и PRO-функции:',
-                  'Spend the XP you earn from daily tasks and check-ins on boosts and PRO rewards:'
-                )}
-              </p>
-
-              {/* 5 XP Shop Items */}
-              <div className="space-y-2.5">
-                {[
-                  {
-                    id: 'streak_freeze' as const,
-                    icon: '❄️',
-                    title: t('Streak Freeze (Muz qalqon)', 'Заморозка стрика (Streak Freeze)', 'Streak Freeze Shield'),
-                    desc: t(
-                      "1 kun vazifa bajara olmay qolsangiz, streak'ingiz kuyib ketmaydi.",
-                      'Защищает ваш стрик, если вы пропустите 1 день.',
-                      'Protects your growth streak if you miss a day.'
-                    ),
-                    cost: 100,
-                  },
-                  {
-                    id: 'ai_credits' as const,
-                    icon: '🤖',
-                    title: t('+3 ta Qo‘shimcha AI Reja', '+3 Дополнительных ИИ-плана', '+3 Bonus AI Growth Plans'),
-                    desc: t(
-                      'AI Growth Planner orqali yangi maqsadlar uchun chuqur kunlik reja tuzish.',
-                      'Дополнительные лимиты для генерации планов через ИИ.',
-                      'Unlock 3 additional custom AI roadmap generations.'
-                    ),
-                    cost: 150,
-                  },
-                  {
-                    id: 'post_boost' as const,
-                    icon: '🚀',
-                    title: t("E'lonni ⚡ TOPga chiqarish (24s)", 'Поднять цель в ⚡ ТОП (24ч)', 'Pin Goal Post to ⚡ TOP (24h)'),
-                    desc: t(
-                      "Maqsad e'loningiz Top goals ro'yxatida 1-o'ringa chiqib, ko'proq maqsaddosh yig'adi.",
-                      'Ваша цель закрепляется на 1-м месте в списке со значком ⚡ ТОП.',
-                      'Pins your goal post to the #1 spot in Matching with a ⚡ TOP badge.'
-                    ),
-                    cost: 250,
-                  },
-                  {
-                    id: 'profile_title' as const,
-                    icon: '🎖️',
-                    title: t('Maxsus Profil Unvoni (Verified Badge)', 'Особый титул профиля (Badge)', 'Verified Profile Title Badge'),
-                    desc: t(
-                      'Ismingiz yonida "🔥 Intizomli" / "🎯 Top Achiever" nishoni ko‘rinib turadi.',
-                      'Значок «🔥 Intizomli» / «🎯 Top Achiever» рядом с вашим именем.',
-                      'Displays a verified badge next to your name on profile & goal posts.'
-                    ),
-                    cost: 400,
-                  },
-                  {
-                    id: 'pro_3days' as const,
-                    icon: '👑',
-                    title: t('3 Kunlik Grow Mate PRO Obuna', '3 Дня Grow Mate PRO', '3-Day Grow Mate PRO Pass'),
-                    desc: t(
-                      "Pul to'lamasdan barcha PRO imkoniyatlar, 2x XP va oltin PRO nishonini oching!",
-                      'Все функции PRO, 2x XP за задачи и золотой значок PRO бесплатно за XP!',
-                      'Unlock all PRO features, 2x task XP, and the PRO crown badge with XP!'
-                    ),
-                    cost: 1200,
-                  },
-                ].map((item) => {
-                  const canAfford = user.xp >= item.cost;
-                  return (
-                    <div
-                      key={item.id}
-                      className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded-2xl bg-surface border border-line flex items-center justify-center text-lg shrink-0 shadow-2xs">
-                          {item.icon}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-[15px] font-extrabold text-ink truncate">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-muted leading-snug mt-0.5">
-                            {item.desc}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => buyXpShopItem(item.id)}
-                        className={`px-3 py-2 rounded-xl text-[15px] font-extrabold shrink-0 transition-all ${
-                          canAfford
-                            ? 'bg-invert text-invert-ink shadow-xs active:scale-95'
-                            : 'bg-surface border border-line text-muted'
-                        }`}
-                      >
-                        ⚡ {item.cost}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* 12. BADGE DETAIL MODAL */}
-          {activeModal === 'badge-detail' && modalPayload && (
-            <div className="py-4 text-center space-y-3">
-              <div className="w-16 h-16 rounded-2xl bg-accent-soft text-accent flex items-center justify-center mx-auto">
-                <Trophy size={30} />
-              </div>
-              <h3 className="text-base font-bold text-ink">{modalPayload.title}</h3>
-              <p className="text-[15px] text-muted">{modalPayload.description}</p>
-              <button
-                onClick={() => {
-                  claimBadgeReward(modalPayload.id);
-                  closeModal();
-                }}
-                className="w-full h-11 rounded-2xl gm-btn-primary text-[15px] font-bold"
-              >
-                {modalPayload.isClaimed
-                  ? 'Mukofot olingan ✓ (Yopish)'
-                  : modalPayload.isUnlocked
-                  ? `Mukofotni olish (+${modalPayload.xpReward} XP)`
-                  : 'Yopish (Qulflangan)'}
-              </button>
-            </div>
-          )}
-
-          {/* 15. LIVE FIREBASE LEADERBOARD MODAL */}
-          {activeModal === 'leaderboard' && (
-            <div className="py-3.5 space-y-3">
-              <div className="p-3 rounded-2xl bg-surface-2 border border-line flex items-center justify-between">
-                <div>
-                  <p className="text-[15px] font-bold text-ink">
-                    {t('Grow Mate Onlayn Reyting', 'Онлайн-рейтинг Grow Mate', 'Grow Mate Live Leaderboard')}
-                  </p>
-                  <p className="text-[11px] text-muted">
-                    {t(
-                      'Eng faol foydalanuvchilar (XP va Streak bo‘yicha)',
-                      'Самые активные участники по XP и стрику',
-                      'Top members ranked by XP and daily streak'
-                    )}
-                  </p>
-                </div>
-                <Trophy size={20} className="text-amber-500" />
-              </div>
-
-              <div className="space-y-2 max-h-80 overflow-y-auto no-scrollbar">
-                {leaderboardUsers.map((lu, idx) => (
-                  <div
-                    key={lu.id}
-                    className={`p-3 rounded-2xl border flex items-center justify-between ${
-                      idx === 0
-                        ? 'bg-amber-50/70 border-amber-200'
-                        : 'bg-surface-2 border-line'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 text-center font-extrabold text-[13px] text-ink">
-                        {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`}
-                      </span>
-                      <img
-                        src={lu.avatar}
-                        alt={lu.name}
-                        className="w-9 h-9 rounded-full object-cover shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-[15px] font-bold text-ink truncate">{lu.name}</p>
-                        <p className="text-[10px] text-muted truncate">
-                          📍 {regionLabel(lu.location, language)} • 🔥 {lu.streak}d streak
-                        </p>
-                      </div>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-full bg-surface border border-line text-[11px] font-extrabold text-ink shrink-0">
-                      ⚡ {lu.xp} XP
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </motion.div>
       </div>
     </AnimatePresence>

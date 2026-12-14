@@ -48,13 +48,10 @@
   --card-green: linear-gradient(150deg, rgba(16, 185, 129, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
   --blue-grad: linear-gradient(150deg, #dbe7ff 0%, #c2d6fd 100%);
   --blue-grad-ink: #0b1b3d;
-  --wine-grad: linear-gradient(165deg, #fbe4ea 0%, #f4cfda 100%);
-  --wine-grad-ink: #3b0a19;
 
   --glow-green: rgba(16, 185, 129, 0.2);
   --glow-blue: rgba(59, 130, 246, 0.12);
   --glow-amber: rgba(245, 158, 11, 0.18);
-  --glow-wine: rgba(225, 29, 72, 0.14);
 
   --shadow-card: 0 1px 2px rgba(10, 25, 18, 0.04), 0 10px 28px -16px rgba(10, 25, 18, 0.18);
   --nav-bg: rgba(255, 255, 255, 0.86);
@@ -104,13 +101,10 @@
   --card-green: linear-gradient(150deg, rgba(52, 211, 153, 0.16) 0%, rgba(23, 25, 27, 0) 70%);
   --blue-grad: linear-gradient(150deg, #3d6fcf 0%, #1d3d86 100%);
   --blue-grad-ink: #ffffff;
-  --wine-grad: linear-gradient(165deg, #5c1027 0%, #2a0b15 100%);
-  --wine-grad-ink: #ffffff;
 
   --glow-green: rgba(16, 185, 129, 0.34);
   --glow-blue: rgba(37, 99, 235, 0.24);
   --glow-amber: rgba(217, 119, 6, 0.32);
-  --glow-wine: rgba(190, 18, 60, 0.34);
 
   --shadow-card: none;
   --nav-bg: rgba(30, 32, 34, 0.84);

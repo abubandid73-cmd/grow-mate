@@ -4,6 +4,7 @@ import { SITE_URL } from '../services/inviteCode';
 import { STORAGE_KEY, forgetAccount, loadAccount, loadPhone, moveOldData, saveAccount } from '../services/accountStorage';
 import { AccountData } from '../services/accountMerge';
 import { useAccountSync } from './useAccountSync';
+import { ReferralStatus, loadReferralStatus, rememberReferral, sendReferral } from '../services/referral';
 import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/invite';
 import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
 import {
@@ -177,7 +178,6 @@ interface AppContextType {
   cancelConnectionRequest: (personId: string) => void;
   endPartnership: (personId: string) => void;
   refreshRecommendations: () => void;
-  schedulePartnerCheckIn: (time: string, note: string) => void;
   incomingRequests: string[];
   blockedUserIds: string[];
   blockUser: (personId: string) => void;
@@ -293,8 +293,6 @@ interface AppContextType {
   setActiveAIPlan: React.Dispatch<React.SetStateAction<AIGeneratedPlan>>;
   updateAIPlanSchedule: (slot: 'Morning' | 'Evening' | 'Flexible') => void;
   toggleAIPlanPause: () => void;
-  updateAIRoutineItem: (routineId: string, updates: Partial<AIPlanRoutineItem>) => void;
-  deleteAIRoutineItem: (routineId: string) => void;
   toggleAIRoutineComplete: (routineId: string) => void;
   saveAIPlanToGoals: (plan: AIGeneratedPlan) => void;
   confirmAIPlanToTasks: (plan: AIGeneratedPlan) => void;
@@ -306,6 +304,8 @@ interface AppContextType {
 
   needsGoalSetup: boolean;
   accountLoading: boolean;
+  /** Friends invited so far and PRO; null until the server has answered. */
+  referral: ReferralStatus | null;
   completeGoalSetup: (data: {
     categories: string[];
     goalTitle: string;
@@ -330,36 +330,19 @@ interface AppContextType {
   moveTaskToToday: (id: string) => void;
 
   projects: Project[];
-  addProject: (project: { title: string; description: string; icon: string; color: string; isShared?: boolean }) => void;
-  updateProject: (id: string, updates: Partial<Project>) => void;
-  deleteProject: (id: string) => void;
 
   goals: Goal[];
-  addGoal: (goal: { title: string; icon: string; totalSessions: number; category: string; period: 'daily' | 'weekly' | 'monthly'; isShared?: boolean }) => void;
   updateGoal: (id: string, updates: Partial<Goal>) => void;
-  deleteGoal: (id: string) => void;
-  togglePauseGoal: (id: string) => void;
-  updateGoalProgress: (id: string, delta: number) => void;
-  addGoalMilestone: (goalId: string, title: string) => void;
-  toggleGoalMilestone: (goalId: string, milestoneId: string) => void;
-  deleteGoalMilestone: (goalId: string, milestoneId: string) => void;
 
   calendarEvents: CalendarEvent[];
-  addCalendarEvent: (event: Omit<CalendarEvent, 'id'>) => void;
-  deleteCalendarEvent: (id: string) => void;
-  toggleCalendarEvent: (id: string) => void;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
 
   communities: CommunityGroup[];
-  toggleJoinCommunity: (id: string) => void;
   addCommunity: (community: { name: string; description: string; icon: string }) => void;
   friends: Friend[];
 
   badges: AchievementBadge[];
-  selectedBadge: AchievementBadge | null;
-  setSelectedBadge: (badge: AchievementBadge | null) => void;
-  claimBadgeReward: (badgeId: string) => void;
 
   weeklyAnalytics: DailyAnalytics[];
 
@@ -376,7 +359,6 @@ interface AppContextType {
   updateNotificationSettings: (updates: Partial<NotificationSettings>) => void;
 
   subscription: SubscriptionState;
-  selectSubscriptionPlan: (planId: 'free' | 'monthly' | 'annual') => void;
   cancelSubscription: () => void;
 
   activeModal: string | null;
@@ -411,21 +393,8 @@ interface AppContextType {
 
   // Retention: Streak Freeze, Check-in Proof, Focus Session & Live Leaderboard
   streakFreezes: number;
-  activateStreakFreeze: () => void;
   aiBonusCredits: number;
-  buyXpShopItem: (
-    itemId: 'streak_freeze' | 'post_boost' | 'ai_credits' | 'profile_title' | 'pro_3days'
-  ) => void;
   completeFocusSession: (taskId: string, minutes: number, proofNote?: string) => void;
-  leaderboardUsers: Array<{
-    id: string;
-    name: string;
-    avatar: string;
-    location: string;
-    xp: number;
-    streak: number;
-    level: number;
-  }>;
 
   wallpaper: WallpaperType;
   setWallpaper: (wp: WallpaperType) => void;
@@ -615,7 +584,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const [badges, setBadges] = useState<AchievementBadge[]>(() =>
     loadJson('badges', initialBadges)
   );
-  const [selectedBadge, setSelectedBadge] = useState<AchievementBadge | null>(null);
   const [weeklyAnalytics, setWeeklyAnalytics] = useState<DailyAnalytics[]>(() =>
     loadJson('weeklyAnalytics', initialWeeklyAnalytics)
   );
@@ -1529,6 +1497,37 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t('Isbot tasdiqlandi', 'Подтверждено', 'Proof verified'));
   };
 
+  // --- PRO FOR INVITED FRIENDS ---
+  const [referral, setReferral] = useState<ReferralStatus | null>(null);
+  const refreshReferral = () => {
+    loadReferralStatus()
+      .then(setReferral)
+      .catch(() => {}); // Offline: what was shown before stays.
+  };
+  useEffect(() => {
+    if (!isAuthenticated || !accountReady || isOffline) return;
+    refreshReferral();
+    const onBack = () => {
+      if (!document.hidden) refreshReferral();
+    };
+    document.addEventListener('visibilitychange', onBack);
+    return () => document.removeEventListener('visibilitychange', onBack);
+  }, [isAuthenticated, accountReady, isOffline]);
+  useEffect(() => {
+    if (activeModal === 'pro' || activeModal === 'invite-friend') refreshReferral();
+  }, [activeModal]);
+  useEffect(() => {
+    if (!referral?.pro || user.isPro) return;
+    setUser((prev) => ({ ...prev, isPro: true }));
+    triggerConfetti();
+    showToast(t('👑 PRO ochildi! Rahmat, do‘stlaringiz keldi', '👑 PRO открыт! Спасибо, друзья пришли', '👑 PRO unlocked! Thanks for bringing friends'));
+  }, [referral?.pro, user.isPro]);
+  // The code this person came with, when the server has not heard of it yet.
+  useEffect(() => {
+    if (!isAuthenticated || needsGoalSetup || isOffline) return;
+    sendReferral(accountUid).catch(() => {});
+  }, [isAuthenticated, needsGoalSetup, isOffline]);
+
   // --- INVITE LINKS ---
   const [inviteCode, setInviteCode] = useState<string>(() => pendingInvite.get());
   const openInvite = (code: string) => {
@@ -1550,6 +1549,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       } else if (owner.id === (user.uid || user.id)) {
         showToast(t('Bu sizning havolangiz. Uni do‘stingizga yuboring', 'Это ваша ссылка. Отправьте её другу', 'This is your own link. Send it to a friend'));
       } else {
+        rememberReferral(accountUid, inviteCode);
+        sendReferral(accountUid).catch(() => {});
         openModal('invite', personFromLiveUser(owner, 0));
       }
     })().catch(() => {
@@ -2028,49 +2029,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     });
   }, [isAuthenticated, accountReady, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro]);
 
-  const leaderboardUsers = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        id: string;
-        name: string;
-        avatar: string;
-        location: string;
-        xp: number;
-        streak: number;
-        level: number;
-      }
-    >();
-    for (const ru of remoteUsers) {
-      if (ru?.id) {
-        map.set(ru.id, {
-          id: ru.id,
-          name: ru.name || 'Member',
-          avatar:
-            ru.avatar ||
-            'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
-          location: ru.location || 'Toshkent',
-          xp: Number(ru.xp || 0),
-          streak: Number(ru.streak || 0),
-          level: Number(ru.level || 1),
-        });
-      }
-    }
-    const selfId = user.uid || user.id || 'self';
-    map.set(selfId, {
-      id: selfId,
-      name: `${user.name || 'You'} (${t('Siz', 'Вы', 'You')})`,
-      avatar:
-        user.avatar ||
-        'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
-      location: user.location || 'Toshkent',
-      xp: user.xp,
-      streak: user.streak,
-      level: user.level,
-    });
-    return Array.from(map.values()).sort((a, b) => b.xp - a.xp || b.streak - a.streak);
-  }, [remoteUsers, user, language]);
-
   const refreshRecommendations = () => {
     syncFromFirestore();
     setRawPeople((prev) => [...prev].sort(() => Math.random() - 0.5));
@@ -2081,23 +2039,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         'Live Firebase partner pool refreshed ✨'
       )
     );
-  };
-
-  const schedulePartnerCheckIn = (time: string, note: string) => {
-    const title = `${activePartner.name.split(' ')[0]} bilan Check-in: ${note || 'Kunlik sarhisob'}`;
-    addCalendarEvent({
-      title,
-      date: selectedDate,
-      time: time || '08:00 PM',
-      duration: '20 min',
-      category: 'Partner Check-in',
-      completed: false,
-    });
-    sendThreadMessage(
-      activePartner.id,
-      `📅 Sherik check-in belgilandi: Soat ${time || '20:00'} — "${note || 'Kunlik sarhisob'}"`
-    );
-    showToast(t(`Check-in belgilandi (${time || '20:00'}) ✅`, `Check-in назначен (${time || '20:00'}) ✅`, `Check-in scheduled (${time || '20:00'}) ✅`));
   };
 
   const blockUser = (personId: string) => {
@@ -3068,33 +3009,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     });
   };
 
-  const updateAIRoutineItem = (routineId: string, updates: Partial<AIPlanRoutineItem>) => {
-    setActiveAIPlan((prev) => ({
-      ...prev,
-      routines: prev.routines.map((r) => (r.id === routineId ? { ...r, ...updates } : r)),
-    }));
-    showToast(t('AI Reja qadami yangilandi', 'Шаг ИИ-плана обновлён', 'AI plan step updated'));
-  };
-
-  const deleteAIRoutineItem = (routineId: string) => {
-    const deletedRoutine = activeAIPlan.routines.find((r) => r.id === routineId);
-    setActiveAIPlan((prev) => ({
-      ...prev,
-      routines: prev.routines.filter((r) => r.id !== routineId),
-    }));
-    showToast(
-      t("AI qadam o'chirildi", 'Шаг ИИ-плана удален', 'AI milestone deleted'),
-      deletedRoutine
-        ? () => {
-            setActiveAIPlan((prev) => ({
-              ...prev,
-              routines: [...prev.routines, deletedRoutine],
-            }));
-          }
-        : undefined
-    );
-  };
-
   const toggleAIRoutineComplete = (routineId: string) => {
     const targetRoutine = activeAIPlan.routines.find((r) => r.id === routineId);
     const nextCompletedState = targetRoutine ? !targetRoutine.completed : true;
@@ -3326,122 +3240,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     }
   };
 
-  const buyXpShopItem = (
-    itemId: 'streak_freeze' | 'post_boost' | 'ai_credits' | 'profile_title' | 'pro_3days'
-  ) => {
-    const prices: Record<typeof itemId, number> = {
-      streak_freeze: 100,
-      ai_credits: 150,
-      post_boost: 250,
-      profile_title: 400,
-      pro_3days: 1200,
-    };
-    const cost = prices[itemId];
-
-    if (user.xp < cost) {
-      showToast(
-        t(
-          `⚡ XP yetarli emas! Sizda ${user.xp} XP bor, bu uchun ${cost} XP kerak (vazifalar bajaring).`,
-          `⚡ Недостаточно XP! У вас ${user.xp} XP, нужно ${cost} XP.`,
-          `⚡ Not enough XP! You have ${user.xp} XP, need ${cost} XP.`
-        )
-      );
-      return;
-    }
-
-    setUser((u) => ({ ...u, xp: Math.max(0, u.xp - cost) }));
-
-    if (itemId === 'streak_freeze') {
-      setStreakFreezes((prev) => {
-        const next = prev + 1;
-        return next;
-      });
-      triggerConfetti();
-      showToast(
-        t(
-          '❄️ +1 Streak Freeze sotib olindi! Streak himoyalangan.',
-          '❄️ +1 Заморозка стрика куплена!',
-          '❄️ +1 Streak Freeze purchased!'
-        )
-      );
-    } else if (itemId === 'post_boost') {
-      if (goalPosts.length === 0) {
-        showToast(
-          t(
-            '🚀 Boost saqlandi! Endi yangi maqsad e’lon qilsangiz, u avtomatik ⚡ TOPda chiqadi.',
-            '🚀 Буст активирован для вашей следующей цели!',
-            '🚀 Boost activated! Create a goal post to pin it to TOP.'
-          )
-        );
-      } else {
-        setGoalPosts((prev) =>
-          prev.map((gp, idx) => {
-            if (gp.authorId === user.id || idx === 0) {
-              const boostedPost = { ...gp, boosted: true };
-              syncGoalPostToFirestore(boostedPost);
-              return boostedPost;
-            }
-            return gp;
-          })
-        );
-        triggerConfetti();
-        showToast(
-          t(
-            "🚀 Maqsad e'loningiz ⚡ TOP 1-o'ringa chiqarildi!",
-            '🚀 Ваша цель поднята в ⚡ ТОП списка!',
-            '🚀 Your goal post is now pinned to ⚡ TOP!'
-          )
-        );
-      }
-    } else if (itemId === 'ai_credits') {
-      setAiBonusCredits((prev) => {
-        const next = prev + 3;
-        return next;
-      });
-      triggerConfetti();
-      showToast(
-        t(
-          '🤖 +3 ta Qo‘shimcha AI Reja limiti ochildi!',
-          '🤖 Открыто +3 дополнительных ИИ-плана!',
-          '🤖 +3 Bonus AI Growth Plans unlocked!'
-        )
-      );
-    } else if (itemId === 'profile_title') {
-      const titles = ['🔥 Intizomli', '🎯 Top Achiever', '⚡ Legend'];
-      const currentIdx = titles.indexOf(user.customTitle || '');
-      const nextTitle = titles[(currentIdx + 1) % titles.length];
-      setUser((u) => ({ ...u, customTitle: nextTitle }));
-      setGoalPosts((prev) =>
-        prev.map((gp) =>
-          gp.authorId === user.id ? { ...gp, authorTitle: nextTitle } : gp
-        )
-      );
-      triggerConfetti();
-      showToast(
-        t(
-          `🎖️ "${nextTitle}" maxsus profil unvoni faollashtirildi!`,
-          `🎖️ Особый титул профиля «${nextTitle}» активирован!`,
-          `🎖️ "${nextTitle}" profile title unlocked & equipped!`
-        )
-      );
-    } else if (itemId === 'pro_3days') {
-      setUser((u) => ({
-        ...u,
-        isPro: true,
-        customTitle: u.customTitle || '👑 PRO Member',
-      }));
-      setStreakFreezes((prev) => prev + 2);
-      triggerConfetti();
-      showToast(
-        t(
-          '👑 Tabriklaymiz! 3 kunlik Grow Mate PRO obunasi XP evaziga faollashtirildi!',
-          '👑 Поздравляем! 3 дня Grow Mate PRO активированы за XP!',
-          '👑 3-Day Grow Mate PRO Membership unlocked with XP!'
-        )
-      );
-    }
-  };
-
   const completeFocusSession = (taskId: string, minutes: number, proofNote?: string) => {
     const targetTask = tasks.find((tk) => tk.id === taskId);
     if (targetTask && !targetTask.completed) {
@@ -3521,211 +3319,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
   };
 
-  // --- PROJECTS ---
-  const addProject = ({
-    title,
-    description,
-    icon,
-    color,
-    isShared = true,
-  }: {
-    title: string;
-    description: string;
-    icon: string;
-    color: string;
-    isShared?: boolean;
-  }) => {
-    const newProj: Project = {
-      id: `p-${Date.now()}`,
-      title,
-      description,
-      icon,
-      color,
-      completedTasks: 0,
-      totalTasks: 5,
-      progress: 0,
-      isShared,
-    };
-    setProjects((prev) => [newProj, ...prev]);
-    showToast(t('Loyiha yaratildi!', 'Проект создан!', 'Project created!'));
-    closeModal();
-  };
-
-  const updateProject = (id: string, updates: Partial<Project>) => {
-    setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
-    showToast(t('Loyiha yangilandi', 'Проект обновлён', 'Project updated'));
-  };
-
-  const deleteProject = (id: string) => {
-    setProjects((prev) => prev.filter((p) => p.id !== id));
-    showToast(t("Loyiha o'chirildi", 'Проект удалён', 'Project deleted'));
-    closeModal();
-  };
-
-  // --- GOALS & MILESTONES ---
-  const addGoal = ({
-    title,
-    icon,
-    totalSessions,
-    category,
-    period,
-    isShared = false,
-  }: {
-    title: string;
-    icon: string;
-    totalSessions: number;
-    category: string;
-    period: 'daily' | 'weekly' | 'monthly';
-    isShared?: boolean;
-  }) => {
-    const newGoal: Goal = {
-      id: `g-${Date.now()}`,
-      title,
-      icon,
-      completedSessions: 0,
-      totalSessions: Math.max(1, totalSessions),
-      progress: 0,
-      category,
-      period,
-      paused: false,
-      isShared,
-      milestones: [],
-    };
-    setGoals((prev) => [newGoal, ...prev]);
-    track(AnalyticsEvent.FirstGoalCreated, { title });
-    if (isShared) track(AnalyticsEvent.FirstSharedGoalCreated, { title });
-    showToast(t("Yangi maqsad qo'shildi! 🎯", 'Новая цель добавлена! 🎯', 'New goal added! 🎯'));
-    closeModal();
-  };
-
   const updateGoal = (id: string, updates: Partial<Goal>) => {
     setGoals((prev) => prev.map((g) => (g.id === id ? { ...g, ...updates } : g)));
     showToast(t('Maqsad yangilandi', 'Цель обновлена', 'Goal updated'));
-  };
-
-  const deleteGoal = (id: string) => {
-    const deletedGoal = goals.find((g) => g.id === id);
-    setGoals((prev) => prev.filter((g) => g.id !== id));
-    showToast(
-      t("Maqsad o'chirildi", 'Цель удалена', 'Goal deleted'),
-      deletedGoal
-        ? () => {
-            setGoals((prev) => [deletedGoal, ...prev]);
-          }
-        : undefined
-    );
-  };
-
-  const togglePauseGoal = (id: string) => {
-    setGoals((prev) =>
-      prev.map((g) => {
-        if (g.id !== id) return g;
-        const nextPaused = !g.paused;
-        showToast(
-          nextPaused
-            ? t("Maqsad vaqtincha to'xtatildi ⏸", 'Цель на паузе ⏸', 'Goal paused ⏸')
-            : t('Maqsad davom ettirildi ▶️', 'Цель снова активна ▶️', 'Goal resumed ▶️')
-        );
-        return { ...g, paused: nextPaused };
-      })
-    );
-  };
-
-  const updateGoalProgress = (id: string, delta: number) => {
-    setGoals((prev) =>
-      prev.map((g) => {
-        if (g.id === id) {
-          const newSessions = Math.min(Math.max(0, g.completedSessions + delta), g.totalSessions);
-          const progress = Math.round((newSessions / g.totalSessions) * 100);
-          if (delta > 0 && newSessions > g.completedSessions) {
-            setUser((u) => ({ ...u, xp: u.xp + 20 }));
-            showToast(t(`"${g.title}" progressi: ${progress}% (+20 XP)`, `Прогресс «${g.title}»: ${progress}% (+20 XP)`, `"${g.title}" progress: ${progress}% (+20 XP)`));
-          }
-          return { ...g, completedSessions: newSessions, progress };
-        }
-        return g;
-      })
-    );
-  };
-
-  const addGoalMilestone = (goalId: string, title: string) => {
-    if (!title.trim()) return;
-    setGoals((prev) =>
-      prev.map((g) =>
-        g.id === goalId
-          ? {
-              ...g,
-              milestones: [
-                ...(g.milestones || []),
-                { id: `ms-${Date.now()}`, title: title.trim(), completed: false },
-              ],
-            }
-          : g
-      )
-    );
-    showToast(t("Bosqich qo'shildi", 'Этап добавлен', 'Milestone added'));
-  };
-
-  const toggleGoalMilestone = (goalId: string, milestoneId: string) => {
-    setGoals((prev) =>
-      prev.map((g) => {
-        if (g.id !== goalId) return g;
-        const milestones = (g.milestones || []).map((m) =>
-          m.id === milestoneId ? { ...m, completed: !m.completed } : m
-        );
-        const doneCount = milestones.filter((m) => m.completed).length;
-        const progress =
-          milestones.length > 0 ? Math.round((doneCount / milestones.length) * 100) : g.progress;
-        return { ...g, milestones, progress };
-      })
-    );
-  };
-
-  const deleteGoalMilestone = (goalId: string, milestoneId: string) => {
-    setGoals((prev) =>
-      prev.map((g) =>
-        g.id === goalId
-          ? { ...g, milestones: (g.milestones || []).filter((m) => m.id !== milestoneId) }
-          : g
-      )
-    );
-  };
-
-  // --- CALENDAR & EVENTS ---
-  const addCalendarEvent = (eventData: Omit<CalendarEvent, 'id'>) => {
-    const newEvent: CalendarEvent = {
-      ...eventData,
-      id: `ev-${Date.now()}`,
-    };
-    setCalendarEvents((prev) => [...prev, newEvent]);
-    showToast(t('Rejaga tadbir qo‘shildi 📅', 'Событие добавлено в план 📅', 'Event added to your plan 📅'));
-    closeModal();
-  };
-
-  const deleteCalendarEvent = (id: string) => {
-    setCalendarEvents((prev) => prev.filter((e) => e.id !== id));
-    showToast(t("Tadbir o'chirildi", 'Событие удалено', 'Event deleted'));
-  };
-
-  const toggleCalendarEvent = (id: string) => {
-    setCalendarEvents((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, completed: !e.completed } : e))
-    );
-  };
-
-  const toggleJoinCommunity = (id: string) => {
-    setCommunities((prev) =>
-      prev.map((c) => {
-        if (c.id !== id) return c;
-        const nextJoined = !c.isJoined;
-        showToast(
-          nextJoined
-            ? t(`${c.name} hamjamiyatiga qo'shildingiz!`, `Вы вступили в «${c.name}»!`, `You joined ${c.name}!`)
-            : t(`${c.name}dan chiqdingiz`, `Вы вышли из «${c.name}»`, `You left ${c.name}`)
-        );
-        return { ...c, isJoined: nextJoined };
-      })
-    );
   };
 
   const addCommunity = ({
@@ -3749,31 +3345,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       trending: true,
     };
     setCommunities((prev) => [newComm, ...prev]);
-    closeModal();
-  };
-
-  // --- ACHIEVEMENTS & BADGES ---
-  const claimBadgeReward = (badgeId: string) => {
-    const target = badges.find((b) => b.id === badgeId);
-    if (!target) return;
-    if (!target.isUnlocked) {
-      showToast(t('Bu yutuq hali ochilmagan. Vazifalarni bajarishda davom eting!', 'Это достижение ещё не открыто. Продолжайте выполнять задачи!', 'This achievement is still locked. Keep doing your tasks!'));
-      return;
-    }
-    if (target.isClaimed) {
-      showToast(t('Bu mukofot allaqachon olingan ✓', 'Эта награда уже получена ✓', 'You already claimed this reward ✓'));
-      return;
-    }
-    setBadges((prev) =>
-      prev.map((b) => (b.id === badgeId ? { ...b, isClaimed: true } : b))
-    );
-    setUser((u) => {
-      const nextXp = u.xp + target.xpReward;
-      const nextLevel = nextXp >= u.nextLevelXp ? u.level + 1 : u.level;
-      return { ...u, xp: nextXp, level: nextLevel };
-    });
-    triggerConfetti();
-    showToast(t(`+${target.xpReward} XP mukofot qabul qilindi! 🏆`, `Награда получена: +${target.xpReward} XP! 🏆`, `Reward claimed: +${target.xpReward} XP! 🏆`));
     closeModal();
   };
 
@@ -3820,30 +3391,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t('Bildirishnoma sozlamalari saqlandi!', 'Настройки уведомлений сохранены!', 'Notification settings saved!'));
   };
 
-  // --- SUBSCRIPTION & PAYMENTS ---
-  const selectSubscriptionPlan = (planId: 'free' | 'monthly' | 'annual') => {
-    if (planId === 'free') {
-      setSubscription((prev) => ({
-        ...prev,
-        planId: 'free',
-        status: 'active',
-      }));
-      setUser((u) => ({ ...u, isPro: false }));
-      showToast(t("Bepul (Free) tarifga o'tildi", 'Вы перешли на бесплатный тариф', 'Switched to the free plan'));
-      return;
-    }
-
-    // Never simulate a fake card charge when payment credentials aren't configured
-    setSubscription((prev) => ({
-      ...prev,
-      planId,
-      status: prev.paymentConfigured ? 'active' : 'requires_payment_config',
-    }));
-    showToast(
-      t("To'lov hali ulanmagan. Tarif tanlovingiz saqlandi.", 'Оплата пока не подключена. Выбор тарифа сохранён.', 'Payments are not available yet. Your plan choice is saved.')
-    );
-  };
-
   const cancelSubscription = () => {
     setSubscription((prev) => ({
       ...prev,
@@ -3880,7 +3427,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         cancelConnectionRequest,
         endPartnership,
         refreshRecommendations,
-        schedulePartnerCheckIn,
         incomingRequests,
         blockedUserIds,
         blockUser,
@@ -3961,8 +3507,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         setActiveAIPlan,
         updateAIPlanSchedule,
         toggleAIPlanPause,
-        updateAIRoutineItem,
-        deleteAIRoutineItem,
         toggleAIRoutineComplete,
         saveAIPlanToGoals,
         confirmAIPlanToTasks,
@@ -3972,6 +3516,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         isCloudConnected,
         needsGoalSetup,
         accountLoading,
+        referral,
         completeGoalSetup,
         skipGoalSetup,
         tasks,
@@ -3982,32 +3527,15 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         deleteTask,
         moveTaskToToday,
         projects,
-        addProject,
-        updateProject,
-        deleteProject,
         goals,
-        addGoal,
         updateGoal,
-        deleteGoal,
-        togglePauseGoal,
-        updateGoalProgress,
-        addGoalMilestone,
-        toggleGoalMilestone,
-        deleteGoalMilestone,
         calendarEvents,
-        addCalendarEvent,
-        deleteCalendarEvent,
-        toggleCalendarEvent,
         selectedDate,
         setSelectedDate,
         communities,
-        toggleJoinCommunity,
         addCommunity,
         friends,
         badges,
-        selectedBadge,
-        setSelectedBadge,
-        claimBadgeReward,
         weeklyAnalytics,
         chatMessages,
         clearChat,
@@ -4020,7 +3548,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         notificationSettings,
         updateNotificationSettings,
         subscription,
-        selectSubscriptionPlan,
         cancelSubscription,
         activeModal,
         modalPayload,
@@ -4042,11 +3569,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         customLocations,
         addCustomLocation,
         streakFreezes,
-        activateStreakFreeze: () => buyXpShopItem('streak_freeze'),
         aiBonusCredits,
-        buyXpShopItem,
         completeFocusSession,
-        leaderboardUsers,
         wallpaper,
         setWallpaper,
         themeMode,

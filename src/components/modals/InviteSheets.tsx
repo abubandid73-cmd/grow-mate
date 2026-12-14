@@ -7,6 +7,7 @@ import { planText } from '../../services/planTexts';
 import { inviteUrl, newInviteCode, parseInviteCode, telegramShareUrl } from '../../services/inviteCode';
 import { myInviteCode } from '../../services/invite';
 import { Avatar } from '../ui';
+import { ReferralProgress } from './ProSheet';
 
 /** Shown to the friend who opened an invite link: one tap sends a partner request. */
 export const InviteSheet: React.FC<{ person: Person }> = ({ person }) => {
@@ -109,6 +110,14 @@ export const InviteFriendSheet: React.FC = () => {
           'Send the link to a friend or a group. Whoever opens it sends you a request, and you accept it.'
         )}
       </p>
+      {!user.isPro && (
+        <div className="mt-5">
+          <ReferralProgress />
+          <p className="mt-2.5 text-[14px] leading-snug text-muted">
+            {t('3 ta yangi do‘st qo‘shilsa, sizga PRO butunlay ochiladi.', 'Когда придут 3 новых друга, PRO откроется навсегда.', 'When 3 new friends join, PRO is yours for good.')}
+          </p>
+        </div>
+      )}
       {failed ? (
         <p className="mt-5 p-4 rounded-[20px] bg-coral-soft text-coral text-[15px] font-semibold">
           {t('Havola yaratilmadi. Internetni tekshirib, qayta oching.', 'Ссылка не создана. Проверьте интернет и откройте снова.', 'No link yet. Check your connection and open this again.')}

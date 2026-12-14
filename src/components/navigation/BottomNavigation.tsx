@@ -4,7 +4,7 @@ import { Home, MessageSquare, Plus, Users, User } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 
-const HIDDEN_ON: ScreenType[] = ['ai', 'aicoach', 'checkin', 'premium', 'matches', 'onboarding'];
+const HIDDEN_ON: ScreenType[] = ['ai', 'aicoach', 'checkin', 'matches', 'onboarding'];
 
 export const BottomNavigation: React.FC = () => {
   const { isAuthenticated, needsGoalSetup, currentScreen, setCurrentScreen, activeThreadId, setActiveThreadId, unreadChatCount, t } = useApp();
@@ -21,7 +21,7 @@ export const BottomNavigation: React.FC = () => {
       id: 'discover',
       label: t('Jamiyat', 'Сообщество', 'Community'),
       icon: <Users size={24} />,
-      match: ['discover', 'teams', 'community'],
+      match: ['discover', 'teams'],
     },
     { id: 'chat', label: t('Chat', 'Чат', 'Chat'), icon: <MessageSquare size={24} />, match: ['chat'] },
     { id: 'profile', label: t('Profil', 'Профиль', 'Profile'), icon: <User size={24} />, match: ['profile'] },
