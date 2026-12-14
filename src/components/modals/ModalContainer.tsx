@@ -112,7 +112,6 @@ export const ModalContainer: React.FC = () => {
     subscription,
     selectSubscriptionPlan,
     cancelSubscription,
-    resetAllData,
     showToast,
     wallpaper,
     setWallpaper,

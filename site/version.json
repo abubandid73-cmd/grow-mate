@@ -1,10 +1,10 @@
 {
-  "build": 25,
-  "version": "1.23",
+  "build": 26,
+  "version": "1.24",
   "minBuild": 0,
   "notes": {
-    "uz": "Vazifalar kunlar bo‘yicha tartiblandi: bugungi, qolib ketgan va tarix. Endi barcha viloyatlarni tanlash mumkin.",
-    "ru": "Задачи разложены по дням: сегодня, не сделано и история. Теперь можно выбрать любую область.",
-    "en": "Tasks are sorted by day: today, left undone and history. You can now pick any region."
+    "uz": "Vazifa, maqsad va ballaringiz endi hisobingizda saqlanadi: ilovani qayta o‘rnatsangiz ham yo‘qolmaydi.",
+    "ru": "Задачи, цели и баллы теперь хранятся в вашем аккаунте и не пропадут при переустановке.",
+    "en": "Your tasks, goals and points are now kept in your account, so they survive a reinstall."
   }
 }

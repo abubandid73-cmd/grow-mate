@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Loader2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 import { BottomNavigation } from '../navigation/BottomNavigation';
@@ -48,7 +49,7 @@ const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
 };
 
 export const DeviceWrapper: React.FC = () => {
-  const { isAuthenticated, needsGoalSetup, currentScreen, navigateBack, setCurrentScreen, t } = useApp();
+  const { isAuthenticated, needsGoalSetup, accountLoading, currentScreen, navigateBack, setCurrentScreen, t } = useApp();
 
   // Android hardware back: close the open sheet, else go back a screen, else leave the app.
   const { activeModal, closeModal, activeThreadId, setActiveThreadId } = useApp();
@@ -71,6 +72,13 @@ export const DeviceWrapper: React.FC = () => {
   let content: React.ReactNode;
   if (!isAuthenticated) {
     content = <OnboardingScreen />;
+  } else if (accountLoading) {
+    content = (
+      <div role="status" className="h-full flex flex-col items-center justify-center gap-4 text-muted">
+        <Loader2 size={32} className="animate-spin text-accent" />
+        <p className="text-[16px] font-semibold">{t('Ma’lumotlaringiz yuklanmoqda', 'Загружаем ваши данные', 'Loading your data')}</p>
+      </div>
+    );
   } else if (needsGoalSetup) {
     content = <GoalOnboardingQuiz />;
   } else if (LEGACY_SCREENS[currentScreen]) {

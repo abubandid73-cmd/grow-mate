@@ -108,6 +108,18 @@ service cloud.firestore {
           && request.resource.data.get('lang', 'uz') in ['uz', 'ru', 'en'];
       }
 
+      // The account's own data: tasks, goals, XP, plan, settings (src/services/accountSync.ts).
+      // Only the owner, not even a partner.
+      match /private/{docId} {
+        allow read: if isSelf(userId);
+        allow create, update: if isSelf(userId)
+          && docId == 'state'
+          && request.resource.data.keys().hasOnly(['sections', 'updatedAt'])
+          && request.resource.data.sections is map
+          && request.resource.data.updatedAt is string;
+        allow delete: if isSelf(userId);
+      }
+
       // Check-in proof (photo / screenshot / voice) as a data URL, one per day.
       match /proofs/{date} {
         allow read: if isSelf(userId) || isPartnerOf(userId);

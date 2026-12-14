@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { loadAccount, saveAccount } from '../services/accountStorage';
 import { askCoach, CoachPlan, CoachTurn, planFromCoach, takeCoachDraft } from '../services/aiPlan';
 
-const STORAGE_KEY = 'aiCoachChat';
-
-function loadTurns(): CoachTurn[] {
+function loadTurns(uid: string): CoachTurn[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    const saved = loadAccount<CoachTurn[]>(uid, 'aiCoachChat', []);
     return Array.isArray(saved) ? saved.filter((t) => t && (t.role === 'user' || t.role === 'ai') && typeof t.text === 'string') : [];
   } catch {
     return [];
@@ -16,6 +15,7 @@ function loadTurns(): CoachTurn[] {
 
 export const AiCoachScreen: React.FC = () => {
   const { t, language, user, today, setActiveAIPlan, setCurrentScreen, navigateBack, showToast } = useApp();
+  const uid = user.uid || user.id;
   const planLanguage = language === 'ru' || language === 'en' ? language : 'uz';
 
   const greeting: CoachTurn = {
@@ -28,7 +28,7 @@ export const AiCoachScreen: React.FC = () => {
   };
 
   const [turns, setTurns] = useState<CoachTurn[]>(() => {
-    const saved = loadTurns();
+    const saved = loadTurns(uid);
     return saved.length ? saved : [greeting];
   });
   const [input, setInput] = useState('');
@@ -36,7 +36,7 @@ export const AiCoachScreen: React.FC = () => {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(turns.slice(-40)));
+    saveAccount(uid, 'aiCoachChat', turns.slice(-40));
     bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [turns, state]);
 

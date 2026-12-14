@@ -12,6 +12,8 @@ import { callApi, firestoreDb } from './firebase';
 let currentToken = '';
 let currentUid = '';
 let listenersAdded = false;
+/** The newest one: the listener is added once, but each signed-in account has its own screens. */
+let openScreen: (screen: PushScreen, thread?: string) => void = () => {};
 
 /** Evening check-in reminder on this phone; the server sends it (server/reminders.ts). */
 export interface ReminderPrefs {
@@ -47,6 +49,7 @@ export type PushScreen = 'matches' | 'chat' | 'home' | 'checkin';
 export async function enablePush(uid: string, onOpen: (screen: PushScreen, thread?: string) => void): Promise<void> {
   if (!Capacitor.isNativePlatform() || !uid) return;
   currentUid = uid;
+  openScreen = onOpen;
 
   if (!listenersAdded) {
     listenersAdded = true;
@@ -60,7 +63,7 @@ export async function enablePush(uid: string, onOpen: (screen: PushScreen, threa
     await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
       const screen = notification.data?.screen;
       const thread = typeof notification.data?.thread === 'string' ? notification.data.thread : undefined;
-      if (screen === 'matches' || screen === 'chat' || screen === 'home' || screen === 'checkin') onOpen(screen, thread);
+      if (screen === 'matches' || screen === 'chat' || screen === 'home' || screen === 'checkin') openScreen(screen, thread);
     });
   }
 

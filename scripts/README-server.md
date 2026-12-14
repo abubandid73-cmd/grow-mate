@@ -60,6 +60,9 @@ before app 1.15.
 Release order for app 1.14: `firestore.rules` first, then the server, then the APK. With the old rules the new app
 cannot save its phone token, and that phone would get no notifications at all.
 
+Release order for app 1.24: `firestore.rules` first (`users/{uid}/private/state`), then the server (privacy policy), the
+APK and the site. With the old rules the app works, but nothing is saved to the account.
+
 ## Telegram bot
 
 The bot uses long polling: run it on one server only. Two servers with the same `TELEGRAM_BOT_TOKEN` fight over updates (HTTP 409).

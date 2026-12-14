@@ -25,13 +25,14 @@ export const firebaseConfig = {
 /**
  * Local test mode, only in the Vite dev server (never in a build): open the app with
  * `?testUid=<uid>&testName=<name>` and it signs in as that user against a Firestore
- * emulator on 127.0.0.1:8080 instead of the real database. See scripts/e2e/README.md.
+ * emulator on 127.0.0.1:8080 instead of the real database. With `&testLate` the app starts signed
+ * out and signs in a moment later, as after the Google or Telegram page. See scripts/e2e/README.md.
  */
-export const TEST_USER: { uid: string; name: string } | null = (() => {
+export const TEST_USER: { uid: string; name: string; late: boolean } | null = (() => {
   if (!(import.meta as any).env?.DEV || typeof window === 'undefined') return null;
   const q = new URLSearchParams(window.location.search);
   const uid = q.get('testUid');
-  return uid ? { uid, name: q.get('testName') || uid } : null;
+  return uid ? { uid, name: q.get('testName') || uid, late: q.has('testLate') } : null;
 })();
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
@@ -655,7 +656,7 @@ export async function verifyTelegramOtp(
  */
 export function savedSessionUid(): string {
   if (isGoogleAuthBridgeUrl()) return '';
-  if (TEST_USER) return TEST_USER.uid;
+  if (TEST_USER) return TEST_USER.late ? '' : TEST_USER.uid;
   try {
     const uid = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null')?.uid;
     return typeof uid === 'string' ? uid : '';
