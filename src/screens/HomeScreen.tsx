@@ -1,7 +1,7 @@
 import React from 'react';
 import { Bell, Camera, Check, ChevronRight, Flame, ListChecks, MessageSquare, UserPlus } from 'lucide-react';
 import { useApp, MAX_PARTNERS } from '../context/AppContext';
-import { PROOF_POINTS, weekDays } from '../services/growth';
+import { TRUST_RULES, weekDays } from '../services/growth';
 import { longDate, shortWeekdays } from '../services/format';
 import { Avatar, Screen, StatTile } from '../components/ui';
 import { UpdateNotice } from '../components/common/UpdateNotice';
@@ -69,7 +69,6 @@ export const HomeScreen: React.FC = () => {
   // With several partners the tile shows the newest 1:1 message and opens the chat list.
   const latestPartnerChat = chatList.find((c) => c.kind === 'dm' && c.lastMessage);
   const otherPartners = partners.filter((p) => p.id !== activePartner?.id);
-  const checkInPoints = PROOF_POINTS.audio;
 
   return (
     <Screen>
@@ -136,7 +135,13 @@ export const HomeScreen: React.FC = () => {
         </div>
         <div className="mt-5 flex gap-3">
           <StatTile
-            value={todayTasks.length ? `${doneToday}/${todayTasks.length}` : '—'}
+            value={
+              todayCheckIn
+                ? `${todayCheckIn.items.length}/${todayCheckIn.plannedCount || todayCheckIn.items.length}`
+                : todayTasks.length
+                ? `${doneToday}/${todayTasks.length}`
+                : '—'
+            }
             label={t('Siz bugun', 'Вы сегодня', 'You today')}
           />
           {isPartnerConnected && (
@@ -208,7 +213,7 @@ export const HomeScreen: React.FC = () => {
                 <p className="text-[26px] leading-tight font-extrabold">
                   {t('Bugun nima qildingiz?', 'Что сделали сегодня?', 'What did you do today?')}
                 </p>
-                <p className="text-[20px] font-extrabold shrink-0">+{checkInPoints}</p>
+                <p className="text-[20px] font-extrabold shrink-0">+{TRUST_RULES.proof}</p>
               </div>
             )}
           </Tile>

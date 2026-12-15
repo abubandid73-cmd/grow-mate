@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, ChevronLeft, Image as ImageIcon, LogOut, MoreVertical, Plus, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CheckIn, ThreadMessage } from '../types';
-import { checkInMinutes, PROOF_POINTS, toDateKey, weekDays } from '../services/growth';
+import { checkInMinutes, TRUST_RULES, toDateKey, weekDays } from '../services/growth';
 import { relativeDay } from '../services/format';
 import { getDirectThreadId, getGoalGroupThreadId, resolveProofUrl } from '../services/firestoreSync';
 import { Avatar } from '../components/ui';
@@ -43,7 +43,7 @@ const CheckInCard: React.FC<{
         <span className="flex items-center gap-1.5 text-[16px] font-bold text-accent">
           <Check size={18} strokeWidth={3} /> Check-in · {headline}
         </span>
-        <span className="text-[16px] font-extrabold text-amber">+{PROOF_POINTS[checkIn.proofType]}</span>
+        {checkIn.proofType !== 'none' && <span className="text-[16px] font-extrabold text-amber">+{TRUST_RULES.proof}</span>}
       </div>
 
       {isImage ? (

@@ -20,7 +20,8 @@ Nothing touches the real Firebase project.
 11. Counting invited friends and AI messages on the server: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/referrals.ts`
 12. PRO and ULTRA for invites, AI limit, age filter, help and about: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/pro.mjs /tmp/gm-shots`
 13. Moments on the whole screen (start, partner, trust, friend, PRO): `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/celebrate.mjs /tmp/gm-shots`
-14. A preview video of the animations (slowed down while filming, so it plays smoothly):
+14. Check-in twice a day, without internet, closed before it went out: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/checkin.mjs`
+15. A preview video of the animations (slowed down while filming, so it plays smoothly):
     ```bash
     node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/video/film.mjs /tmp/gm-film
     swiftc -O scripts/e2e/video/movie.swift -o /tmp/gm-movie && /tmp/gm-movie /tmp/gm-film/list.json ~/Desktop/animations.mp4 412 914
