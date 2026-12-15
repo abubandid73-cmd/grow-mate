@@ -130,6 +130,23 @@ function cleanupExpiredSessions() {
   if (removed) persistSessions();
 }
 
+export interface BotCommand {
+  chatId: number;
+  fromId: number;
+  text: string;
+}
+/** Other bot commands (/stats, /admin: server/analytics.ts); /start stays the login flow below. */
+let commandHandler: ((cmd: BotCommand) => Promise<void>) | null = null;
+export function setBotCommandHandler(handler: (cmd: BotCommand) => Promise<void>) {
+  commandHandler = handler;
+}
+/** True where this server runs the bot (only one server may poll it). */
+export const botRunning = () => Boolean(botToken);
+export async function sendBotMessage(chatId: number, html: string): Promise<boolean> {
+  const res = await tgCall('sendMessage', { chat_id: chatId, parse_mode: 'HTML', text: html, disable_web_page_preview: true }, 15000).catch(() => null);
+  return Boolean(res?.ok);
+}
+
 async function handleTelegramUpdate(update: any) {
   // 1. Handle /start command
   if (update.message && typeof update.message.text === 'string') {
@@ -138,6 +155,11 @@ async function handleTelegramUpdate(update: any) {
     const chatId: number = msg.chat?.id;
     const from = msg.from;
     if (!chatId || !from) return;
+
+    if (text.startsWith('/') && !text.startsWith('/start') && commandHandler) {
+      await commandHandler({ chatId, fromId: Number(from.id), text }).catch((err) => console.error('[bot] command failed', err));
+      return;
+    }
 
     if (text.startsWith('/start')) {
       const arg = text.slice('/start'.length).trim();

@@ -136,7 +136,7 @@ import {
   toDateKey,
   TrustSummary,
 } from '../services/growth';
-import { track, trackRetention, AnalyticsEvent } from '../services/analytics';
+import { track, trackAppOpen, AnalyticsEvent, enableAnalytics, flushAnalytics } from '../services/analytics';
 
 interface AppContextType {
   currentScreen: ScreenType;
@@ -481,8 +481,15 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const [currentScreen, setCurrentScreenState] = useState<ScreenType>(() => (accountUid ? 'home' : 'onboarding'));
   const [previousScreen, setPreviousScreen] = useState<ScreenType>('home');
 
+  // One app_open a day, also when the app comes back from the background on a new day.
   useEffect(() => {
-    trackRetention();
+    trackAppOpen();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') trackAppOpen();
+      else void flushAnalytics();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   const setCurrentScreen = (screen: ScreenType) => {
@@ -1136,10 +1143,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     name: string;
     authProvider: string;
   }) => {
-    track(AnalyticsEvent.SignUpCompleted, {
-      provider: fbUser.authProvider,
-      uid: fbUser.uid,
-    });
+    track(AnalyticsEvent.SignUpCompleted, { provider: fbUser.authProvider });
     try {
       const done = localStorage.getItem(`${STORAGE_KEY}_growth_setup_${fbUser.uid}`);
       setNeedsGoalSetup(done !== 'done');
@@ -1186,6 +1190,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   };
 
   const markGoalSetupDone = (uid: string) => {
+    track(AnalyticsEvent.GoalSetupDone);
     setNeedsGoalSetup(false);
     try {
       localStorage.setItem(`${STORAGE_KEY}_growth_setup_${uid}`, 'done');
@@ -1508,6 +1513,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     const inTime = await Promise.race([saved.then(() => true), new Promise<false>((ok) => window.setTimeout(() => ok(false), 4000))]);
 
     const gain = trustGain(input.proofType, Boolean(todayCheckIn && todayCheckIn.proofType !== 'none'), trust.score);
+    track(AnalyticsEvent.CheckInDone, { proof: input.proofType, first: isFirstToday });
     // Every partner gets the check-in in their own chat.
     const summary = input.items.map((it) => it.title).join(', ');
     for (const p of partners) {
@@ -1560,6 +1566,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       .then(setReferral)
       .catch(() => {}); // Offline: what was shown before stays.
   };
+  // Usage events go to our server while signed in and online (src/services/analytics.ts).
+  useEffect(() => {
+    enableAnalytics(isAuthenticated && !isOffline, language);
+  }, [isAuthenticated, isOffline, language]);
+
   useEffect(() => {
     if (!isAuthenticated || !accountReady || isOffline) return;
     refreshReferral();
@@ -1667,7 +1678,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         .then(() => notifyPartner('request', personId))
         .catch(() => {});
     }
-    track(AnalyticsEvent.ConnectionRequestSent, { personId });
+    track(AnalyticsEvent.ConnectionRequestSent, { source: 'person' });
     pushNotification(
       t('📤 So‘rov yuborildi', '📤 Запрос отправлен', '📤 Request sent'),
       t(
@@ -1705,7 +1716,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         .then(() => notifyPartner('accepted', personId))
         .catch(() => {});
     }
-    track(AnalyticsEvent.FirstPartnerConnected, { personId });
+    track(AnalyticsEvent.PartnerConnected);
     celebrate({ kind: 'partner', id: personId, name: person?.name || t('Sherigingiz', 'Ваш партнёр', 'Your partner') });
   };
 
@@ -2247,8 +2258,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       ],
     };
     setGoals((prev) => [newGoal, ...prev]);
-    track(AnalyticsEvent.FirstGoalCreated, { title: newPost.title });
-    track(AnalyticsEvent.FirstSharedGoalCreated, { title: newPost.title });
+    track(AnalyticsEvent.GoalPostCreated);
     triggerConfetti();
     showToast(
       t(
@@ -2359,7 +2369,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         return updated;
       })
     );
-    track(AnalyticsEvent.ConnectionRequestSent, { postId });
+    track(AnalyticsEvent.ConnectionRequestSent, { source: 'post' });
     showToast(
       t(
         'So‘rov yuborildi',
@@ -2602,7 +2612,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
 
     if (!isJoined) {
-      track(AnalyticsEvent.FirstTeamJoined, { teamId });
+      track(AnalyticsEvent.TeamJoined, { kind: 'joined' });
       triggerConfetti();
       showToast(t(`${team?.name || 'Jamoa'}ga muvaffaqiyatli qo'shildingiz! 🎉`, `Вы вступили в «${team?.name || 'клуб'}»! 🎉`, `You joined ${team?.name || 'the club'}! 🎉`));
     } else {
@@ -2670,7 +2680,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         },
       ],
     }));
-    track(AnalyticsEvent.FirstTeamJoined, { teamId: newTeam.id });
+    track(AnalyticsEvent.TeamJoined, { kind: 'created' });
     triggerConfetti();
     showToast(t(`"${name}" jamoasi yaratildi!`, `Клуб «${name}» создан!`, `Club "${name}" created!`));
     closeModal();
@@ -3146,7 +3156,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       })),
     };
     setGoals((prev) => [newGoal, ...prev]);
-    track(AnalyticsEvent.FirstAiPlanGenerated, { goalTitle: plan.goalTitle });
+    track(AnalyticsEvent.AiPlanGenerated);
     triggerConfetti();
     showToast(t("AI Reja Maqsadlar ro'yxatiga saqlandi! 🎯", 'ИИ-план сохранён в список целей! 🎯', 'AI plan saved to your goals! 🎯'));
   };
@@ -3187,7 +3197,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       isSharedWithPartner: true,
     }));
     setTasks((prev) => [...newTasks, ...prev]);
-    track(AnalyticsEvent.FirstAiPlanGenerated, { goalTitle: plan.goalTitle });
+    track(AnalyticsEvent.AiPlanGenerated);
     triggerConfetti();
     showToast(t("AI reja bugungi vazifalarga qo'shildi! ✅", 'ИИ-план добавлен в задачи на сегодня! ✅', 'AI plan added to today’s tasks! ✅'));
     setCurrentScreen('home');
@@ -3276,7 +3286,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     );
 
     if (nextState) {
-      track(AnalyticsEvent.FirstTaskCompleted, { taskId: id });
+      track(AnalyticsEvent.FirstTaskCompleted);
       triggerConfetti();
       showToast(
         t(
@@ -3354,7 +3364,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       id: `task-${Date.now()}`,
     };
     setTasks((prev) => [newTask, ...prev]);
-    track(AnalyticsEvent.FirstGoalCreated, { title: taskData.title });
+    track(AnalyticsEvent.FirstTaskCreated);
     showToast(t("Yangi vazifa qo'shildi!", 'Новая задача добавлена!', 'New task added!'));
     closeModal();
   };

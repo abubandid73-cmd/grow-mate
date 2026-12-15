@@ -81,3 +81,14 @@ The bot uses long polling: run it on one server only. Two servers with the same 
 Run one now: `sudo systemctl start growmate-backup`. Each file is gzipped JSON of every collection and subcollection;
 timestamps are stored as `{"__timestamp": "<ISO>"}` and references as `{"__ref": "<path>"}`.
 Copy one off the server now and then: `scp 'admin@startup.vps.webdock.cloud:/var/backups/growmate/*.gz' ~/growmate-backups/`
+
+## Analytics (server/analytics.ts)
+
+The app sends usage events to `POST /api/events` (`analytics_events`, `analytics_users`; apps have no Firestore access
+to them). The numbers are computed from those and from the real data (users, check-ins, partner requests, the phones'
+last opening), so they also cover the time before app 1.30.
+
+- Telegram: in the bot, `/admin <ADMIN_CLAIM_CODE>` makes that chat an admin (kept in `admin/telegram`). Then `/stats`
+  any time, a report every day at 09:00 Tashkent, `/report_off` / `/report_on`. Only the server that runs the bot does this.
+- JSON: `curl -H "Authorization: Bearer $ADMIN_STATS_TOKEN" https://api.growmate.website/api/admin/stats`
+- `.env`: `ADMIN_CLAIM_CODE` (8+ characters) and `ADMIN_STATS_TOKEN` (16+ characters). Without them neither works.
