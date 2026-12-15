@@ -3,6 +3,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { Firestore, getFirestore } from 'firebase-admin/firestore';
 import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
 import { rateLimit } from './rateLimit';
+import { deleteAnalytics } from './analytics';
 
 const deleteLimiter = rateLimit({ name: 'account_delete', windowMs: 60 * 60 * 1000, max: 5 });
 
@@ -13,11 +14,13 @@ const deleteLimiter = rateLimit({ name: 'account_delete', windowMs: 60 * 60 * 10
  *    partner requests, their own goal posts and teams
  *  - 1:1 chat rooms they are in, and their messages in group rooms
  *  - their name, comments, likes and join requests inside other people's posts and teams
+ *  - their usage events (server/analytics.ts)
  *  - finally the Firebase Auth user
  * Reports they filed or that name them are kept for safety review (see the privacy policy).
  */
 export async function deleteUserData(db: Firestore, uid: string): Promise<void> {
   await db.recursiveDelete(db.doc(`users/${uid}`));
+  await deleteAnalytics(db, uid);
 
   const invites = await db.collection('invites').where('uid', '==', uid).get();
   await Promise.all(invites.docs.map((d) => d.ref.delete()));

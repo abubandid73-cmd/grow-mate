@@ -7,6 +7,7 @@ import { registerPushRoutes } from './push';
 import { registerReferralRoutes } from './referrals';
 import { startReminders } from './reminders';
 import { geminiConfigured, registerAiRoutes } from './aiPlan';
+import { registerAnalyticsRoutes, startAnalyticsBot } from './analytics';
 import fs from 'fs';
 
 // Load .env (FIREBASE_SERVICE_ACCOUNT, TELEGRAM_BOT_TOKEN, ...) when present.
@@ -47,7 +48,9 @@ registerLegalPages(app);
 registerPushRoutes(app);
 registerReferralRoutes(app);
 registerAiRoutes(app);
+registerAnalyticsRoutes(app);
 startReminders();
+startAnalyticsBot();
 
 // HOST=127.0.0.1 on a VPS keeps the API behind the reverse proxy (Caddy); unset listens everywhere.
 const HOST = process.env.HOST;

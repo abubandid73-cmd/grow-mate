@@ -1,10 +1,10 @@
 {
-  "build": 31,
-  "version": "1.29",
+  "build": 32,
+  "version": "1.30",
   "minBuild": 0,
   "notes": {
-    "uz": "Check-in tuzatildi: ekranda haqiqiy ishonch bali ko‘rinadi, ikkinchi marta yuborsangiz oldingisi o‘chmaydi, internet sekin bo‘lsa ham yo‘qolmaydi.",
-    "ru": "Исправлен чек-ин: экран показывает настоящие баллы доверия, повторная отправка не стирает прежний, и он не теряется при плохом интернете.",
-    "en": "Check-in fixed: the screen shows the real trust points, sending again keeps what you sent, and a slow connection no longer loses it."
+    "uz": "Ilovani yaxshilash uchun foydalanish statistikasi qo‘shildi (yozgan matnlaringiz yuborilmaydi), maxfiylik siyosati yangilandi.",
+    "ru": "Добавлена статистика использования для улучшения приложения (ваши тексты не отправляются), обновлена политика конфиденциальности.",
+    "en": "Usage statistics added to improve the app (nothing you write is sent), privacy policy updated."
   }
 }

@@ -4,7 +4,7 @@ import { Express, Request, Response } from 'express';
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
-const UPDATED = '2026-12-14';
+const UPDATED = '2026-12-15';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -64,6 +64,7 @@ function privacyHtml(): string {
   <li><b>AI murabbiy:</b> bugun nechta xabar yozganingiz (kunlik limit uchun). Suhbatning o‘zi serverimizda saqlanmaydi.</li>
   <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va sheriklik so‘rovlari.</li>
   <li><b>Bildirishnomalar:</b> telefoningizning bildirishnoma identifikatori, eslatma vaqti, til, vaqt mintaqasi va ilova oxirgi ochilgan vaqt.</li>
+  <li><b>Ilovadan foydalanish:</b> qaysi asosiy amallar bajarilgani (masalan, ilova ochildi, check-in qilindi, sherik so‘rovi yuborildi), qachonligi, ilova versiyasi va tili. Bu faqat ilovani yaxshilash uchun, faqat bizning serverimizda saqlanadi va siz yozgan matnlarni o‘z ichiga olmaydi.</li>
   <li><b>Shikoyatlar:</b> boshqa foydalanuvchi ustidan yuborgan shikoyatingiz.</li>
 </ul>
 <p>Reklama identifikatori, joylashuv (GPS) yoki kontaktlaringizni yig‘maymiz.</p>
@@ -117,6 +118,7 @@ function privacyHtml(): string {
   <li><b>AI coach:</b> how many messages you sent today (for the daily limit). Our server does not keep the chat itself.</li>
   <li><b>Communication:</b> chat messages, goal posts, comments, teams and partner requests.</li>
   <li><b>Notifications:</b> your phone's notification ID, reminder time, language, time zone and when the app was last opened.</li>
+  <li><b>App usage:</b> which main actions happened (for example the app was opened, a check-in was made, a partner request was sent), when, and the app version and language. This is only to improve the app, is kept on our own server only and never includes what you wrote.</li>
   <li><b>Reports:</b> reports you file about other users.</li>
 </ul>
 <p>We do not collect advertising IDs, GPS location or your contacts.</p>

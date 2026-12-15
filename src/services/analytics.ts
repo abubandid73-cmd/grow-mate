@@ -1,94 +1,156 @@
 /**
- * Product analytics — provider-agnostic.
+ * Product analytics, sent to our own API (server/analytics.ts), no third party.
  *
- * Events are queued in localStorage and forwarded to `window.dataLayer` when present
- * (GTM / Segment / Amplitude adapters can subscribe there). "First …" events and
- * retention milestones fire only once per install.
+ * Events wait in localStorage and go out in small batches once the person is signed in;
+ * without internet they stay for the next start. Props are short codes for counting, never
+ * what people wrote. "First …" milestones fire once per install, the rest each time.
  */
 
+import { Capacitor } from '@capacitor/core';
+import { callApi } from './firebase';
+
 export const AnalyticsEvent = {
-  SignUpCompleted: 'Sign Up Completed',
-  OnboardingCompleted: 'Onboarding Completed',
-  FirstGoalCreated: 'First Goal Created',
-  FirstAiPlanGenerated: 'First AI Plan Generated',
-  FirstTaskCompleted: 'First Task Completed',
-  FirstMatchViewed: 'First Match Viewed',
-  ConnectionRequestSent: 'Connection Request Sent',
-  FirstPartnerConnected: 'First Partner Connected',
-  FirstTeamJoined: 'First Team Joined',
-  FirstSharedGoalCreated: 'First Shared Goal Created',
-  Day7Retention: 'Day 7 Retention',
-  Day30Retention: 'Day 30 Retention',
+  AppOpened: 'app_open',
+  SignUpCompleted: 'sign_up',
+  GoalSetupDone: 'goal_setup_done',
+  GoalPostCreated: 'goal_post_created',
+  FirstTaskCreated: 'task_created',
+  FirstTaskCompleted: 'task_completed',
+  AiPlanGenerated: 'ai_plan',
+  FirstMatchViewed: 'match_viewed',
+  ConnectionRequestSent: 'request_sent',
+  PartnerConnected: 'partner_connected',
+  CheckInDone: 'checkin',
+  TeamJoined: 'team_joined',
 } as const;
 
 export type AnalyticsEventName = (typeof AnalyticsEvent)[keyof typeof AnalyticsEvent];
+type Props = Record<string, string | number | boolean>;
 
-/** Every event except connection requests is a one-time milestone. */
-const REPEATABLE = new Set<AnalyticsEventName>([AnalyticsEvent.ConnectionRequestSent]);
+/** Once per install; everything else counts each time. */
+const ONCE = new Set<AnalyticsEventName>([
+  AnalyticsEvent.SignUpCompleted,
+  AnalyticsEvent.FirstTaskCreated,
+  AnalyticsEvent.FirstTaskCompleted,
+  AnalyticsEvent.FirstMatchViewed,
+]);
 
 interface LoggedEvent {
-  event: AnalyticsEventName;
-  props?: Record<string, unknown>;
-  ts: string;
+  name: AnalyticsEventName;
+  props?: Props;
+  at: string;
 }
 
 interface AnalyticsState {
-  firstOpenAt: string;
   fired: AnalyticsEventName[];
-  queue: LoggedEvent[];
+  /** Waiting for the server. */
+  outbox: LoggedEvent[];
+  /** The last few, for the in-app log. */
+  recent: LoggedEvent[];
+  /** Day of the last app_open. */
+  openedOn?: string;
 }
 
-const STORAGE_KEY = 'growmate_analytics_v1';
-const MAX_QUEUE = 200;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const STORAGE_KEY = 'growmate_analytics_v2';
+const MAX_OUTBOX = 300;
+const BATCH = 50;
 
 const load = (): AnalyticsState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as AnalyticsState;
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<AnalyticsState>;
+      return { fired: s.fired || [], outbox: s.outbox || [], recent: s.recent || [], openedOn: s.openedOn };
+    }
   } catch {
-    // corrupted storage — start fresh
+    // corrupted storage: start fresh
   }
-  return { firstOpenAt: new Date().toISOString(), fired: [], queue: [] };
+  return { fired: [], outbox: [], recent: [] };
 };
 
 const save = (state: AnalyticsState) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // storage full / private mode — analytics must never break the app
+    // storage full / private mode: analytics must never break the app
   }
 };
 
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
+/** How events reach the server; set by the app once it can call the API (AppContext). */
+type Sender = (events: LoggedEvent[]) => Promise<void>;
+let sender: Sender | null = null;
+let flushing = false;
+let timer: number | undefined;
+
+export const setAnalyticsSender = (send: Sender | null) => {
+  sender = send;
+  if (send) void flushAnalytics();
+};
+
+export async function flushAnalytics(): Promise<void> {
+  if (!sender || flushing) return;
+  flushing = true;
+  try {
+    for (;;) {
+      const batch = load().outbox.slice(0, BATCH);
+      if (!batch.length) return;
+      await sender(batch);
+      const state = load();
+      // Only what was sent: events tracked meanwhile stay.
+      state.outbox = state.outbox.filter((e) => !batch.some((b) => b.at === e.at && b.name === e.name));
+      save(state);
+    }
+  } catch {
+    // offline or signed out: the events wait for the next try
+  } finally {
+    flushing = false;
   }
 }
 
-export const track = (event: AnalyticsEventName, props?: Record<string, unknown>) => {
+let lang = 'uz';
+const sendToApi: Sender = async (events) => {
+  await callApi('/api/events', { events, v: __APP_VERSION__, lang, platform: Capacitor.getPlatform() });
+};
+
+/** On while signed in and online; the language goes with each batch. */
+export const enableAnalytics = (on: boolean, language?: string) => {
+  if (language) lang = language;
+  setAnalyticsSender(on ? sendToApi : null);
+};
+
+const scheduleFlush = () => {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => void flushAnalytics(), 3000);
+};
+
+export const track = (name: AnalyticsEventName, props?: Props) => {
   const state = load();
-  if (!REPEATABLE.has(event) && state.fired.includes(event)) return;
-
-  const entry: LoggedEvent = { event, props, ts: new Date().toISOString() };
-  if (!REPEATABLE.has(event)) state.fired.push(event);
-  state.queue = [...state.queue, entry].slice(-MAX_QUEUE);
+  if (ONCE.has(name)) {
+    if (state.fired.includes(name)) return;
+    state.fired.push(name);
+  }
+  const entry: LoggedEvent = { name, ...(props ? { props } : {}), at: new Date().toISOString() };
+  state.outbox = [...state.outbox, entry].slice(-MAX_OUTBOX);
+  state.recent = [...state.recent, entry].slice(-20);
   save(state);
-
-  window.dataLayer?.push({ event, ...props });
+  scheduleFlush();
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
-    console.info('[analytics]', event, props ?? '');
+    console.info('[analytics]', name, props ?? '');
   }
 };
 
-/** Call once on app start. Fires Day 7 / Day 30 retention when the user comes back. */
-export const trackRetention = () => {
+/** The day in Tashkent, as the server counts days. */
+const tashkentDay = () => new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
+
+/** Call on start and whenever the app comes back to the screen: one app_open a day. */
+export const trackAppOpen = () => {
+  const day = tashkentDay();
   const state = load();
-  save(state); // persists firstOpenAt on the very first launch
-  const days = Math.floor((Date.now() - new Date(state.firstOpenAt).getTime()) / DAY_MS);
-  if (days >= 7) track(AnalyticsEvent.Day7Retention, { days });
-  if (days >= 30) track(AnalyticsEvent.Day30Retention, { days });
+  if (state.openedOn === day) return;
+  state.openedOn = day;
+  save(state);
+  track(AnalyticsEvent.AppOpened);
 };
 
-export const getAnalyticsLog = (): LoggedEvent[] => load().queue;
-
+export const getAnalyticsLog = (): { event: string; ts: string }[] =>
+  load().recent.map((e) => ({ event: e.name, ts: e.at }));
