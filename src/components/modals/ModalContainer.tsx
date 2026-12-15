@@ -9,17 +9,11 @@ import {
   Bookmark,
   Trash2,
   ShieldAlert,
-  Sparkles,
   WifiOff,
-  Activity,
   Heart,
   Share2,
   Edit3,
   MessageCircle,
-  Plus,
-  Play,
-  LogOut,
-  KeyRound,
   HelpCircle,
   Info,
   Monitor,
@@ -36,11 +30,10 @@ import { TierAvatar, TierLabel } from '../common/TierBadge';
 import { tierFrom } from '../../services/referral';
 import { AboutSheet, SupportSheet } from './HelpSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf } from '../../services/initialData';
-import { getAnalyticsLog } from '../../services/analytics';
 import { apiPageUrl, openExternalPage } from '../../services/firebase';
 import { timeAgo } from '../../services/format';
 import { time24 } from '../../services/tasks';
-import { WallpaperType, TaskPriority } from '../../types';
+import { TaskPriority } from '../../types';
 import { REGION_NAMES, canonicalRegion, regionLabel } from '../../services/regions';
 
 export const ModalContainer: React.FC = () => {
@@ -51,7 +44,6 @@ export const ModalContainer: React.FC = () => {
     openModal,
     addTask,
     today,
-    startTask,
     updateTask,
     deleteTask,
     createTeam,
@@ -60,7 +52,6 @@ export const ModalContainer: React.FC = () => {
     inviteTeamMember,
     user,
     updateUser,
-    logout,
     deleteAccount,
     people,
     connectionStates,
@@ -74,7 +65,6 @@ export const ModalContainer: React.FC = () => {
     goalPosts,
     setEditingGoalPost,
     deleteGoalPost,
-    toggleJoinGoalPost,
     requestJoinGoalPost,
     cancelGoalJoinRequest,
     acceptGoalJoinRequest,
@@ -94,10 +84,7 @@ export const ModalContainer: React.FC = () => {
     openNotification,
     notificationSettings,
     updateNotificationSettings,
-    cancelSubscription,
     showToast,
-    wallpaper,
-    setWallpaper,
     themePreference,
     setThemePreference,
     isOffline,
@@ -148,9 +135,6 @@ export const ModalContainer: React.FC = () => {
   const [prefMaxAge, setPrefMaxAge] = useState(matchPreferences.maxAge);
 
   // Change password state
-  const [currentPwd, setCurrentPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [showPwdForm, setShowPwdForm] = useState(false);
 
   // Account deletion is two-step: first tap asks, second tap deletes.
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -232,7 +216,6 @@ export const ModalContainer: React.FC = () => {
 
   if (!activeModal) return null;
 
-  const analyticsEvents = getAnalyticsLog().slice(-6).reverse();
 
   // Live lookup for goal post / goal / project so updates reflect immediately inside open modal
   const liveGoalPost =

@@ -194,13 +194,3 @@ export const StepDots: React.FC<{ total: number; current: number }> = ({ total, 
     ))}
   </div>
 );
-
-export const SectionTitle: React.FC<{ children: React.ReactNode; action?: React.ReactNode }> = ({
-  children,
-  action,
-}) => (
-  <div className="flex items-center justify-between mb-4">
-    <h2 className="text-[24px] font-extrabold tracking-tight text-ink">{children}</h2>
-    {action}
-  </div>
-);
