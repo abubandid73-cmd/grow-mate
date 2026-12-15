@@ -45,8 +45,6 @@ interface AnalyticsState {
   fired: AnalyticsEventName[];
   /** Waiting for the server. */
   outbox: LoggedEvent[];
-  /** The last few, for the in-app log. */
-  recent: LoggedEvent[];
   /** Day of the last app_open. */
   openedOn?: string;
 }
@@ -60,12 +58,12 @@ const load = (): AnalyticsState => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const s = JSON.parse(raw) as Partial<AnalyticsState>;
-      return { fired: s.fired || [], outbox: s.outbox || [], recent: s.recent || [], openedOn: s.openedOn };
+      return { fired: s.fired || [], outbox: s.outbox || [], openedOn: s.openedOn };
     }
   } catch {
     // corrupted storage: start fresh
   }
-  return { fired: [], outbox: [], recent: [] };
+  return { fired: [], outbox: [] };
 };
 
 const save = (state: AnalyticsState) => {
@@ -131,7 +129,6 @@ export const track = (name: AnalyticsEventName, props?: Props) => {
   }
   const entry: LoggedEvent = { name, ...(props ? { props } : {}), at: new Date().toISOString() };
   state.outbox = [...state.outbox, entry].slice(-MAX_OUTBOX);
-  state.recent = [...state.recent, entry].slice(-20);
   save(state);
   scheduleFlush();
   if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) {
@@ -151,6 +148,3 @@ export const trackAppOpen = () => {
   save(state);
   track(AnalyticsEvent.AppOpened);
 };
-
-export const getAnalyticsLog = (): { event: string; ts: string }[] =>
-  load().recent.map((e) => ({ event: e.name, ts: e.at }));

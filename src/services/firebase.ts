@@ -37,7 +37,6 @@ export const TEST_USER: { uid: string; name: string; late: boolean } | null = ((
 })();
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
-export const firebaseApp = app;
 export const firestoreDb = getFirestore(app);
 export const firebaseAuth = getAuth(app);
 if (TEST_USER) {
@@ -130,107 +129,6 @@ function notifyAuthListeners(user: FirebaseSessionUser | null) {
       cb(user);
     } catch {}
   });
-}
-
-/**
- * Valid Uzbekistan mobile operator prefixes (+998)
- */
-const UZ_VALID_PREFIXES = [
-  '90',
-  '91',
-  '93',
-  '94',
-  '95',
-  '97',
-  '98',
-  '99',
-  '88',
-  '33',
-  '77',
-  '50',
-  '20',
-  '71',
-];
-
-/**
- * Strictly validates phone numbers so random digits cannot pass.
- */
-export function validatePhoneNumberStrict(
-  dialCode: string,
-  rawDigits: string
-): string {
-  const digits = rawDigits.replace(/[^0-9]/g, '');
-  if (!digits) {
-    throw new Error('Please enter your mobile phone number.');
-  }
-
-  // Reject repeated identical digits like 900000000 or 901111111
-  if (/^(\d)\1{6,}$/.test(digits) || /^(\d{2})(\d)\2{6}$/.test(digits)) {
-    throw new Error(
-      'Invalid phone number: Please enter a real active mobile number.'
-    );
-  }
-
-  // Reject sequential test numbers like 123456789
-  if (digits.includes('1234567') || digits.includes('7654321')) {
-    throw new Error(
-      'Invalid phone number: Sequential test numbers (1234567) are not allowed. Please enter a real mobile number.'
-    );
-  }
-
-  if (dialCode === '+998') {
-    if (digits.length !== 9) {
-      throw new Error(
-        `Invalid Uzbekistan number (+998): Must be 9 digits (you entered ${digits.length}). Example: 90 123 45 67.`
-      );
-    }
-    const prefix = digits.slice(0, 2);
-    if (!UZ_VALID_PREFIXES.includes(prefix)) {
-      throw new Error(
-        `Invalid Uzbekistan operator code (${prefix}). Must start with 90, 91, 93, 94, 95, 97, 98, 99, 88, 33, 77, or 50.`
-      );
-    }
-  } else if (digits.length < 7 || digits.length > 14) {
-    throw new Error(
-      `Invalid phone number length (${digits.length} digits) for ${dialCode}.`
-    );
-  }
-
-  return `${dialCode}${digits}`;
-}
-
-/**
- * Strictly validates Google email & display name so random strings cannot pass.
- */
-export function validateGoogleAccountStrict(
-  name: string,
-  email: string
-): { cleanName: string; cleanEmail: string } {
-  const cleanName = name.trim();
-  const cleanEmail = email.trim().toLowerCase();
-
-  if (cleanName.length < 3 || !/^[a-zA-Z\s'.-]+$/.test(cleanName)) {
-    throw new Error(
-      'Invalid Name: Please enter your real first and last name (letters only, at least 3 characters).'
-    );
-  }
-
-  const gmailRegex = /^[a-z0-9][a-z0-9._%+-]{2,29}@(gmail\.com|googlemail\.com)$/;
-  if (!gmailRegex.test(cleanEmail)) {
-    throw new Error(
-      'Invalid Google Account: Please enter a valid @gmail.com email address.'
-    );
-  }
-
-  const localPart = cleanEmail.split('@')[0];
-  // Reject keyboard mash / no-vowel random strings like "gsnsnskwk"
-  if (!/[aeiouy0-9]/i.test(localPart)) {
-    throw new Error(
-      `Unrecognized Google account "${cleanEmail}". Please enter a real @gmail.com address.`
-    );
-  }
-
-  return { cleanName, cleanEmail };
 }
 
 /**
@@ -847,59 +745,6 @@ export async function syncUserProfileToFirestore(user: {
   }
 }
 
-export async function fetchFirestoreCommunityUsers(): Promise<any[]> {
-  try {
-    const res = await firestoreFetch(
-      `${FIRESTORE_BASE_URL}/users?key=${firebaseConfig.apiKey}&pageSize=50`
-    );
-    if (!res.ok) return [];
-    const data = await res.json();
-    const docs = data.documents || [];
-    return docs.map((d: any) => {
-      const f = d.fields || {};
-      const docId = d.name?.split('/').pop() || '';
-      return {
-        id: f.uid?.stringValue || docId,
-        name: f.name?.stringValue || 'Grow Mate Member',
-        age: Number(f.age?.integerValue || 20),
-        location: f.location?.stringValue || 'Toshkent',
-        avatar:
-          f.photoUrl?.stringValue ||
-          'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=400',
-        bio: f.bio?.stringValue || 'Growing every day on Grow Mate',
-        goals: ['Personal Growth'],
-        categoryIds: ['education'],
-        streak: Number(f.streak?.integerValue || 0),
-        xp: Number(f.xp?.integerValue || 0),
-        level: Number(f.level?.integerValue || 1),
-        matchScore: 92,
-        online: true,
-        verified: true,
-        availability: f.availability?.stringValue || '60 daqiqa / kun',
-        commitmentLevel: 'consistent',
-        language: "O'zbek",
-      };
-    });
-  } catch {
-    return [];
-  }
-}
-
-// Non-owners may rewrite `payload` (to join), so identity fields come from the owner-only
-// document fields instead. See parseDocPayload in firestoreSync.ts.
-const POST_OWNER_FIELDS = ['title', 'authorId', 'authorName', 'description'];
-const TEAM_OWNER_FIELDS = ['name', 'ownerId', 'goal', 'description'];
-
-function withOwnerFields(parsed: any, fields: any, keys: string[]): any {
-  if (!parsed || typeof parsed !== 'object') return null;
-  const out = { ...parsed };
-  for (const key of keys) {
-    const value = fields?.[key]?.stringValue;
-    if (typeof value === 'string') out[key] = value;
-  }
-  return out;
-}
-
 /** Plain HTTP save, for when the live connection fails. True when the server has the post. */
 export async function syncGoalPostToFirestore(post: any): Promise<boolean> {
   if (!post?.id) return false;
@@ -936,27 +781,6 @@ export async function deleteGoalPostFromFirestore(postId: string): Promise<void>
   } catch {}
 }
 
-export async function fetchFirestoreGoalPosts(): Promise<any[]> {
-  try {
-    const res = await firestoreFetch(
-      `${FIRESTORE_BASE_URL}/goal_posts?key=${firebaseConfig.apiKey}&pageSize=50`
-    );
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data.documents || [])
-      .map((d: any) => {
-        try {
-          return withOwnerFields(JSON.parse(d.fields?.payload?.stringValue || ''), d.fields, POST_OWNER_FIELDS);
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 export async function syncTeamToFirestore(team: any): Promise<void> {
   if (!team?.id) return;
   try {
@@ -988,27 +812,6 @@ export async function deleteTeamFromFirestore(teamId: string): Promise<void> {
   } catch {}
 }
 
-export async function fetchFirestoreTeams(): Promise<any[]> {
-  try {
-    const res = await firestoreFetch(
-      `${FIRESTORE_BASE_URL}/teams?key=${firebaseConfig.apiKey}&pageSize=50`
-    );
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data.documents || [])
-      .map((d: any) => {
-        try {
-          return withOwnerFields(JSON.parse(d.fields?.payload?.stringValue || ''), d.fields, TEAM_OWNER_FIELDS);
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 export async function syncThreadMessagesToFirestore(
   threadId: string,
   messages: any[]
@@ -1029,26 +832,4 @@ export async function syncThreadMessagesToFirestore(
       }
     );
   } catch {}
-}
-
-export async function fetchFirestoreThreads(): Promise<Record<string, any[]>> {
-  try {
-    const res = await firestoreFetch(
-      `${FIRESTORE_BASE_URL}/threads?key=${firebaseConfig.apiKey}&pageSize=50`
-    );
-    if (!res.ok) return {};
-    const data = await res.json();
-    const map: Record<string, any[]> = {};
-    for (const d of data.documents || []) {
-      const id = d.name?.split('/').pop();
-      if (id && d.fields?.payload?.stringValue) {
-        try {
-          map[id] = JSON.parse(d.fields.payload.stringValue);
-        } catch {}
-      }
-    }
-    return map;
-  } catch {
-    return {};
-  }
 }

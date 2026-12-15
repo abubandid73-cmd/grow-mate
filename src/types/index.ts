@@ -17,8 +17,6 @@ export type ScreenType =
   | 'checkin'
   | 'matches';
 
-export type WallpaperType = 'ios18' | 'aurora' | 'sunset' | 'crystal';
-
 export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type GoalArea = 'ielts' | 'coding' | 'sport' | 'reading' | 'language' | 'business';
@@ -80,16 +78,6 @@ export interface Challenge {
   durationDays: number;
   priceUzs: number;
   participants: number;
-}
-
-export interface FirestoreUserDoc {
-  uid: string;
-  name: string;
-  email: string | null;
-  phoneNumber: string | null;
-  photoUrl: string | null;
-  createdAt: string;
-  authProvider: 'google' | 'telegram' | 'phone';
 }
 
 /** Opened by inviting friends (server/tiers.ts). */
@@ -161,7 +149,6 @@ export type LocalizedText = { uz: string; ru?: string; en: string };
 
 export type GoalFormat = 'online' | 'offline' | 'hybrid';
 export type GenderPreference = 'any' | 'male' | 'female';
-export type MembershipStatus = 'none' | 'pending' | 'joined';
 export type MatchReason = 'sameGoal' | 'nearby' | 'sameFormat' | 'similarSchedule' | 'sameLevel';
 
 export interface GoalSubcategory {

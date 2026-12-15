@@ -138,17 +138,6 @@ export const goalCategories: GoalCategory[] = [
   },
 ];
 
-export const interestCatalog: { id: string; label: { uz: string; en: string } }[] = [
-  { id: "Ta'lim", label: { uz: "Ta'lim", en: 'Education' } },
-  { id: 'Kitobxonlik', label: { uz: 'Kitobxonlik', en: 'Reading' } },
-  { id: 'Biznes', label: { uz: 'Biznes', en: 'Business' } },
-  { id: 'IELTS/SAT', label: { uz: 'IELTS/SAT', en: 'IELTS/SAT' } },
-  { id: 'Sport', label: { uz: 'Sport', en: 'Sports' } },
-  { id: "Til o'rganish", label: { uz: "Til o'rganish", en: 'Languages' } },
-  { id: 'Shaxsiy rivojlanish', label: { uz: 'Shaxsiy rivojlanish', en: 'Personal Growth' } },
-  { id: 'Karyera', label: { uz: 'Karyera', en: 'Career' } },
-];
-
 // All lists start empty (0 friends/partners, 0 posts, 0 teams, 0 tasks, 0 goals)
 export const initialPeople: Person[] = [];
 export const initialGoalPosts: GoalPost[] = [];

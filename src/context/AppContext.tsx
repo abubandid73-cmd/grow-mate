@@ -10,7 +10,6 @@ import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/in
 import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
 import {
   ScreenType,
-  WallpaperType,
   UserProfile,
   MatchPreferences,
   NotificationSettings,
@@ -31,12 +30,10 @@ import {
   GoalPost,
   GoalJoinRequest,
   GoalPostMember,
-  GoalFormat,
   Team,
   ThreadMessage,
   ChatListItem,
   AIGeneratedPlan,
-  AIPlanRoutineItem,
   ThemePreference,
   CheckIn,
   CheckInItem,
@@ -76,18 +73,13 @@ import {
   verifyTelegramOtp,
   realFirebaseSignOut,
   subscribeToAuthChanges,
-  getAuthHeaders,
   deleteAccountOnServer,
   syncUserProfileToFirestore,
-  fetchFirestoreCommunityUsers,
   syncGoalPostToFirestore,
   deleteGoalPostFromFirestore,
-  fetchFirestoreGoalPosts,
   syncTeamToFirestore,
   deleteTeamFromFirestore,
-  fetchFirestoreTeams,
   syncThreadMessagesToFirestore,
-  fetchFirestoreThreads,
   savedSessionUid,
 } from '../services/firebase';
 import {
@@ -117,7 +109,6 @@ import {
   upsertConnectionRequestLive,
   subscribeToChatRoom,
   sendChatMessageLive,
-  deleteChatMessageLive,
   subscribeToCheckIns,
   saveCheckInLive,
   verifyCheckInLive,
@@ -141,7 +132,6 @@ import { track, trackAppOpen, AnalyticsEvent, enableAnalytics, flushAnalytics } 
 interface AppContextType {
   currentScreen: ScreenType;
   setCurrentScreen: (screen: ScreenType) => void;
-  previousScreen: ScreenType;
   navigateBack: () => void;
 
   // Auth & Firebase User Document (`users/{uid}`)
@@ -169,17 +159,14 @@ interface AppContextType {
   /** Connected partners (at most MAX_PARTNERS). */
   partners: Person[];
   activePartner: Person;
-  setActivePartnerId: (id: string) => void;
   connectionStates: Record<string, 'none' | 'pending' | 'connected'>;
   /** `known` is for someone who is not in `people` yet (an invite link). */
   sendConnectionRequest: (personId: string, known?: Person) => void;
   /** Opens the invitation behind a code, now or after sign-in and the goal quiz. */
   openInvite: (code: string) => void;
   acceptConnectionRequest: (personId: string) => void;
-  rejectConnectionRequest: (personId: string) => void;
   cancelConnectionRequest: (personId: string) => void;
   endPartnership: (personId: string) => void;
-  refreshRecommendations: () => void;
   incomingRequests: string[];
   blockedUserIds: string[];
   blockUser: (personId: string) => void;
@@ -194,7 +181,6 @@ interface AppContextType {
   updateMatchPreferences: (updates: Partial<MatchPreferences>) => void;
 
   sharingPermissions: SharingPermissions;
-  updateSharingPermissions: (updates: Partial<SharingPermissions>) => void;
 
   goalPosts: GoalPost[];
   editingGoalPost: GoalPost | null;
@@ -204,7 +190,6 @@ interface AppContextType {
   addGoalPost: (post: Omit<GoalPost, 'id' | 'authorId' | 'createdAt' | 'memberIds'>, id?: string) => Promise<boolean>;
   updateGoalPost: (id: string, updates: Partial<GoalPost>) => Promise<boolean>;
   deleteGoalPost: (id: string) => void;
-  toggleJoinGoalPost: (postId: string) => void;
   requestJoinGoalPost: (postId: string) => void;
   cancelGoalJoinRequest: (postId: string) => void;
   acceptGoalJoinRequest: (postId: string, requesterId: string) => void;
@@ -231,14 +216,6 @@ interface AppContextType {
   updateTeam: (teamId: string, updates: Partial<Team>) => void;
   deleteTeam: (teamId: string) => void;
   inviteTeamMember: (teamId: string, personId: string) => void;
-  acceptTeamInvitation: (teamId: string) => void;
-  rejectTeamInvitation: (teamId: string) => void;
-  removeTeamMember: (teamId: string, memberId: string) => void;
-  changeTeamMemberRole: (teamId: string, memberId: string, role: 'owner' | 'admin' | 'member') => void;
-  addTeamTask: (teamId: string, title: string, assignedToId: string) => void;
-  toggleTeamTask: (teamId: string, taskId: string) => void;
-  completeTeamChallengeStep: (teamId: string) => void;
-  selectedTeamId: string;
   setSelectedTeamId: (id: string) => void;
 
   threadMessages: Record<string, ThreadMessage[]>;
@@ -250,10 +227,6 @@ interface AppContextType {
     attachmentName?: string,
     extra?: Pick<ThreadMessage, 'kind' | 'checkInDate'>
   ) => void;
-  deleteThreadMessage: (threadId: string, messageId: string) => void;
-  markThreadRead: (threadId: string) => void;
-  mutedThreadIds: string[];
-  toggleMuteThread: (threadId: string) => void;
   chatList: ChatListItem[];
   unreadChatCount: number;
   markRoomRead: (roomId: string) => void;
@@ -263,7 +236,6 @@ interface AppContextType {
   leavePartnerGroup: (roomId: string) => Promise<void>;
 
   interests: string[];
-  toggleInterest: (interestId: string) => void;
 
   today: string;
   myCheckIns: CheckIn[];
@@ -272,10 +244,8 @@ interface AppContextType {
   partnerTrustOf: (uid: string) => TrustSummary | null;
   sharedStreakWith: (uid: string) => number;
   todayCheckIn: CheckIn | undefined;
-  checkedInToday: boolean;
   isPartnerConnected: boolean;
   trust: TrustSummary;
-  partnerTrust: TrustSummary | null;
   personalStreak: number;
   sharedStreak: number;
   submitCheckIn: (input: {
@@ -293,15 +263,9 @@ interface AppContextType {
 
   activeAIPlan: AIGeneratedPlan;
   setActiveAIPlan: React.Dispatch<React.SetStateAction<AIGeneratedPlan>>;
-  updateAIPlanSchedule: (slot: 'Morning' | 'Evening' | 'Flexible') => void;
-  toggleAIPlanPause: () => void;
-  toggleAIRoutineComplete: (routineId: string) => void;
-  saveAIPlanToGoals: (plan: AIGeneratedPlan) => void;
-  confirmAIPlanToTasks: (plan: AIGeneratedPlan) => void;
   addTasksForToday: (items: { title: string; minutes: number }[]) => void;
 
   isOffline: boolean;
-  isCloudConnected: boolean;
   setIsOffline: (val: boolean) => void;
 
   needsGoalSetup: boolean;
@@ -310,24 +274,9 @@ interface AppContextType {
   referral: ReferralStatus | null;
   /** This account's tier: free, PRO or ULTRA. */
   tier: Tier;
-  completeGoalSetup: (data: {
-    categories: string[];
-    goalTitle: string;
-    durationDays: number;
-    dailyMinutes: string;
-    timeWindowLabel: string;
-    format: GoalFormat;
-    region: string;
-    publishToFeed: boolean;
-    fullName?: string;
-    bio?: string;
-    avatar?: string;
-  }) => void;
-  skipGoalSetup: () => void;
 
   tasks: Task[];
   toggleTask: (id: string) => void;
-  startTask: (id: string) => void;
   addTask: (task: Omit<Task, 'id'>) => void;
   updateTask: (id: string, updates: Partial<Task>) => void;
   deleteTask: (id: string) => void;
@@ -336,14 +285,9 @@ interface AppContextType {
   projects: Project[];
 
   goals: Goal[];
-  updateGoal: (id: string, updates: Partial<Goal>) => void;
 
-  calendarEvents: CalendarEvent[];
-  selectedDate: string;
-  setSelectedDate: (date: string) => void;
 
   communities: CommunityGroup[];
-  addCommunity: (community: { name: string; description: string; icon: string }) => void;
   friends: Friend[];
 
   badges: AchievementBadge[];
@@ -351,11 +295,9 @@ interface AppContextType {
   weeklyAnalytics: DailyAnalytics[];
 
   chatMessages: ChatMessage[];
-  clearChat: () => void;
 
   notifications: NotificationItem[];
   unreadNotificationCount: number;
-  markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   deleteNotification: (id: string) => void;
   openNotification: (item: NotificationItem) => void;
@@ -363,20 +305,13 @@ interface AppContextType {
   updateNotificationSettings: (updates: Partial<NotificationSettings>) => void;
 
   subscription: SubscriptionState;
-  cancelSubscription: () => void;
 
   activeModal: string | null;
   modalPayload: any;
   openModal: (modalName: string, payload?: any) => void;
   closeModal: () => void;
 
-  todayProgress: {
-    completed: number;
-    total: number;
-    percentage: number;
-  };
 
-  triggerConfetti: () => void;
   /** The moment on the screen now (Celebration.tsx); more may wait behind it. */
   celebration: CelebrationEvent | null;
   endCelebration: () => void;
@@ -401,17 +336,9 @@ interface AppContextType {
   // Retention: Streak Freeze, Check-in Proof, Focus Session & Live Leaderboard
   streakFreezes: number;
   aiBonusCredits: number;
-  completeFocusSession: (taskId: string, minutes: number, proofNote?: string) => void;
 
-  wallpaper: WallpaperType;
-  setWallpaper: (wp: WallpaperType) => void;
-  themeMode: 'light' | 'dark';
   themePreference: ThemePreference;
   setThemePreference: (pref: ThemePreference) => void;
-  toggleThemeMode: () => void;
-  isDynamicIslandExpanded: boolean;
-  setIsDynamicIslandExpanded: (val: boolean) => void;
-  toggleDynamicIsland: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -520,9 +447,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       localStorage.removeItem(`${STORAGE_KEY}_accounts`);
     } catch {}
   }, []);
-  const [pendingPhoneVerifications, setPendingPhoneVerifications] = useState<
-    Record<string, { phoneNumber: string; createdAt: number }>
-  >({});
 
   const [user, setUser] = useState<UserProfile>(() =>
     loadJson('user', accountUid ? { ...initialUser, id: accountUid } : initialUser)
@@ -591,8 +515,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() =>
     loadJson('events', initialCalendarEvents)
   );
-  const [selectedDate, setSelectedDate] = useState<string>(() => toDateKey(new Date()));
-  const [communities, setCommunities] = useState<CommunityGroup[]>(() =>
+  const [communities] = useState<CommunityGroup[]>(() =>
     loadJson('communities', initialCommunities)
   );
   const [friends] = useState<Friend[]>(initialFriends);
@@ -602,7 +525,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const [weeklyAnalytics, setWeeklyAnalytics] = useState<DailyAnalytics[]>(() =>
     loadJson('weeklyAnalytics', initialWeeklyAnalytics)
   );
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() =>
+  const [chatMessages] = useState<ChatMessage[]>(() =>
     loadJson('chat', initialChatMessages)
   );
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
@@ -644,8 +567,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const [aiBonusCredits, setAiBonusCredits] = useState<number>(() =>
     loadJson('aiBonusCredits', 0)
   );
-  const [remoteUsers, setRemoteUsers] = useState<any[]>([]);
-  const [isCloudConnected, setIsCloudConnected] = useState<boolean>(false);
   // Same as the auth callback below decides, so a user who has not done the goal quiz yet
   // does not see Home for a moment first.
   const [needsGoalSetup, setNeedsGoalSetup] = useState<boolean>(() => {
@@ -688,9 +609,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     });
   };
 
-  const [wallpaper, setWallpaper] = useState<WallpaperType>(() =>
-    loadPhone('wallpaper', 'ios18')
-  );
   const [themePreference, setThemePreferenceState] = useState<ThemePreference>(() =>
     loadPhone('themePreference', 'system')
   );
@@ -719,8 +637,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       // ignore storage errors
     }
   };
-  const toggleThemeMode = () => setThemePreference(themeMode === 'dark' ? 'light' : 'dark');
-  const [isDynamicIslandExpanded, setIsDynamicIslandExpanded] = useState<boolean>(false);
 
   const people = useMemo(() => {
     if (user.growth) {
@@ -915,15 +831,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     notifications,
     isOffline,
   ]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(`${STORAGE_KEY}_wallpaper`, JSON.stringify(wallpaper));
-    } catch {}
-  }, [wallpaper]);
-
-  const toggleDynamicIsland = () => {
-    setIsDynamicIslandExpanded((prev) => !prev);
-  };
 
   const showToast = (msg: string, undoAction?: () => void) => {
     try {
@@ -1202,102 +1109,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (isAuthenticated && accountReady && needsGoalSetup && user.growth) markGoalSetupDone(accountUid);
   }, [isAuthenticated, accountReady, needsGoalSetup, user.growth]);
 
-  const skipGoalSetup = () => {
-    const uid = user.uid || user.id;
-    markGoalSetupDone(uid);
-    setCurrentScreen('home');
-  };
-
-  const completeGoalSetup = (data: {
-    categories: string[];
-    goalTitle: string;
-    durationDays: number;
-    dailyMinutes: string;
-    timeWindowLabel: string;
-    format: GoalFormat;
-    region: string;
-    publishToFeed: boolean;
-    fullName?: string;
-    bio?: string;
-    avatar?: string;
-  }) => {
-    const uid = user.uid || user.id;
-    const focusSummary = data.goalTitle || data.categories.join(', ');
-
-    setInterests(data.categories);
-    setUser((prev) => ({
-      ...prev,
-      name: data.fullName?.trim() ? data.fullName.trim() : prev.name,
-      avatar: data.avatar?.trim() ? data.avatar.trim() : prev.avatar,
-      location: data.region || prev.location,
-      availability: `${data.dailyMinutes} • ${data.timeWindowLabel}`,
-      bio: data.bio?.trim()
-        ? data.bio.trim()
-        : data.goalTitle
-        ? `Maqsadim: ${data.goalTitle} (${data.durationDays} kun)`
-        : prev.bio,
-    }));
-
-    setMatchPreferences((prev) => ({
-      ...prev,
-      goalsFocus: focusSummary,
-      availability: `${data.dailyMinutes} • ${data.timeWindowLabel}`,
-    }));
-
-    if (data.goalTitle) {
-      const newGoal: Goal = {
-        id: `g-onboard-${Date.now()}`,
-        title: data.goalTitle,
-        icon: '🎯',
-        completedSessions: 0,
-        totalSessions: data.durationDays,
-        progress: 0,
-        category: data.categories[0] || 'growth',
-        period: 'weekly',
-        isShared: data.publishToFeed,
-        milestones: [
-          {
-            id: `ms-onboard-1-${Date.now()}`,
-            title: `${data.dailyMinutes} kunlik mashg‘ulotni boshlash`,
-            completed: false,
-          },
-          {
-            id: `ms-onboard-2-${Date.now()}`,
-            title: 'Birinchi haftalik check-in hisoboti',
-            completed: false,
-          },
-        ],
-      };
-      setGoals((prev) => [newGoal, ...prev]);
-
-      if (data.publishToFeed) {
-        addGoalPost({
-          title: data.goalTitle,
-          categoryId: data.categories[0] || 'growth',
-          location: data.region || 'Toshkent',
-          format: data.format,
-          gender: 'any',
-          durationDays: data.durationDays,
-          peopleNeeded: 3,
-          description: `${data.dailyMinutes} • ${data.timeWindowLabel}`,
-        });
-      }
-    }
-
-    markGoalSetupDone(uid);
-    triggerConfetti();
-    showToast(
-      t(
-        'Maqsadlaringiz saqlandi! Endi sizga mos sheriklar topiladi 🎯',
-        'Цели сохранены! Теперь подберем подходящих партнеров 🎯',
-        'Goals saved! Ready to grow together 🎯'
-      )
-    );
-    if (!data.publishToFeed || !data.goalTitle) {
-      setCurrentScreen('home');
-    }
-  };
-
   const logout = () => {
     // While still signed in (rules need the auth): save what is not saved yet, but do not wait long,
     // and drop this phone's push token.
@@ -1438,16 +1249,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const sharedStreakWith = (uid: string): number =>
     partners.some((p) => p.id === uid) ? streak(today, myDates, onTimeDates(partnerCheckInsOf(uid))) : personalStreak;
 
-  const partnerTrust = useMemo(
-    () => (partnerUid ? partnerTrustOf(partnerUid) : null),
-    [partnerUid, partnerCheckIns, activePartner?.growth, today]
-  );
   const sharedStreak = useMemo(
     () => (partnerUid ? sharedStreakWith(partnerUid) : personalStreak),
     [partnerUid, partnerCheckIns, myDates, today, personalStreak]
   );
   const todayCheckIn = myCheckIns.find((c) => c.date === today);
-  const checkedInToday = Boolean(todayCheckIn);
 
   // Keep the public profile in step with what check-ins actually prove.
   useEffect(() => {
@@ -1720,26 +1526,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     celebrate({ kind: 'partner', id: personId, name: person?.name || t('Sherigingiz', 'Ваш партнёр', 'Your partner') });
   };
 
-  const rejectConnectionRequest = (personId: string) => {
-    const person = people.find((p) => p.id === personId);
-    const myUid = user.uid || user.id;
-    setIncomingRequests((prev) => prev.filter((id) => id !== personId));
-    setConnectionStates((prev) => ({ ...prev, [personId]: 'none' }));
-    if (myUid && personId) {
-      upsertConnectionRequestLive({
-        id: getConnectionRequestId(myUid, personId),
-        fromUid: personId,
-        fromName: person?.name || 'Member',
-        toUid: myUid,
-        toName: user.name || 'Grow Mate Member',
-        status: 'rejected',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      }).catch(() => {});
-    }
-    showToast(t(`${person?.name || 'Foydalanuvchi'} so'rovi rad etildi.`, `Запрос отклонён: ${person?.name || 'пользователь'}.`, `Request from ${person?.name || 'this user'} declined.`));
-  };
-
   const cancelConnectionRequest = (personId: string) => {
     const person = people.find((p) => p.id === personId);
     const myUid = user.uid || user.id;
@@ -1787,47 +1573,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t('Sheriklik yakunlandi. Yangi sherik tanlashingiz mumkin.', 'Партнёрство завершено. Можно выбрать нового партнёра.', 'Partnership ended. You can pick a new partner.'));
   };
 
-  // --- REAL-TIME CLOUD FIRESTORE LISTENERS (Live Goals, Real Users, Requests, Teams & Chat) ---
-  const syncFromFirestore = async () => {
-    const [cloudPosts, cloudTeams, cloudThreads, cloudUsers] = await Promise.all([
-      fetchFirestoreGoalPosts(),
-      fetchFirestoreTeams(),
-      fetchFirestoreThreads(),
-      fetchFirestoreCommunityUsers(),
-    ]);
-
-    if (cloudPosts.length > 0) {
-      setGoalPosts((prev) => {
-        const byId = new Map(prev.map((p) => [p.id, p]));
-        for (const gp of cloudPosts) {
-          if (gp?.id) byId.set(gp.id, gp);
-        }
-        return Array.from(byId.values());
-      });
-    }
-
-    if (cloudTeams.length > 0) {
-      setTeams((prev) => {
-        const byId = new Map(prev.map((tm) => [tm.id, tm]));
-        for (const tm of cloudTeams) {
-          if (tm?.id) byId.set(tm.id, tm);
-        }
-        return Array.from(byId.values());
-      });
-    }
-
-    if (Object.keys(cloudThreads).length > 0) {
-      setThreadMessages((prev) => ({
-        ...prev,
-        ...cloudThreads,
-      }));
-    }
-
-    if (cloudUsers.length > 0) {
-      setRemoteUsers(cloudUsers);
-    }
-  };
-
   const seenGoalJoinRequestsRef = useRef<Set<string>>(new Set());
   const initialPostsLoadedRef = useRef<boolean>(false);
 
@@ -1838,8 +1583,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (!isAuthenticated || isOffline) return;
     const myUid = user.uid || user.id;
     return subscribeToUsers((liveUsers) => {
-      setIsCloudConnected(true);
-      setRemoteUsers(liveUsers);
       const peers: Person[] = liveUsers.filter((u) => u.id && u.id !== myUid).map(personFromLiveUser);
       // This is only a page of users: keep partners and requests that are not on it
       // (their profiles are loaded on their own, see relationIdsKey below).
@@ -1881,7 +1624,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
 
     const unsubPosts = subscribeToGoalPosts(
       (livePosts) => {
-        setIsCloudConnected(true);
         setGoalPosts(livePosts);
 
         // Notify the goal author in real time when a new join request arrives
@@ -1917,12 +1659,10 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         initialPostsLoadedRef.current = true;
       },
       () => {
-        setIsCloudConnected(false);
       }
     );
 
     const unsubTeams = subscribeToTeams((liveTeams) => {
-      setIsCloudConnected(true);
       setTeams(liveTeams);
     });
 
@@ -2010,7 +1750,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
 
     const unsubRequests = myUid
       ? subscribeToConnectionRequests(myUid, (reqs) => {
-          setIsCloudConnected(true);
           announceRequestEvents(reqs);
           const nextStates: Record<string, 'none' | 'pending' | 'connected'> = {};
           const nextIncoming: string[] = [];
@@ -2055,7 +1794,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     const unsubs = liveThreadKey.split(',').map((targetId) => {
       const canonicalRoomId = getDirectThreadId(myUid, targetId);
       return subscribeToChatRoom(canonicalRoomId, (liveMsgs) => {
-        setIsCloudConnected(true);
         setThreadMessages((prev) => ({
           ...prev,
           [targetId]: liveMsgs,
@@ -2104,18 +1842,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       syncUserProfileToFirestore(user);
     });
   }, [isAuthenticated, accountReady, user.streak, user.xp, user.level, user.name, user.location, user.bio, user.isPro, user.tier]);
-
-  const refreshRecommendations = () => {
-    syncFromFirestore();
-    setRawPeople((prev) => [...prev].sort(() => Math.random() - 0.5));
-    showToast(
-      t(
-        'Firebase onlayn sheriklar bazasi yangilandi ✨',
-        'Онлайн-база партнеров обновлена ✨',
-        'Live Firebase partner pool refreshed ✨'
-      )
-    );
-  };
 
   const blockUser = (personId: string) => {
     const person = people.find((p) => p.id === personId);
@@ -2171,11 +1897,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const updateMatchPreferences = (updates: Partial<MatchPreferences>) => {
     setMatchPreferences((prev) => ({ ...prev, ...updates }));
     showToast(t('Sherik tanlash mezonlari saqlandi!', 'Критерии подбора сохранены!', 'Match preferences saved!'));
-  };
-
-  const updateSharingPermissions = (updates: Partial<SharingPermissions>) => {
-    setSharingPermissions((prev) => ({ ...prev, ...updates }));
-    showToast(t('Sherik bilan ulashish ruxsatlari yangilandi!', 'Настройки доступа для партнёра обновлены!', 'Sharing settings updated!'));
   };
 
   // --- GOAL POSTS & COMMUNITY ---
@@ -2510,20 +2231,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t(`«${post.title}» guruhidan chiqdingiz.`, `Вы вышли из группы «${post.title}».`, `You left the group «${post.title}».`));
   };
 
-  const toggleJoinGoalPost = (postId: string) => {
-    const post = goalPosts.find((p) => p.id === postId);
-    if (!post) return;
-    if (isUserPostAuthor(post)) {
-      openGoalGroupChat(postId);
-    } else if (isUserPostMember(post)) {
-      leaveGoalPost(postId);
-    } else if (hasUserPendingGoalRequest(post)) {
-      cancelGoalJoinRequest(postId);
-    } else {
-      requestJoinGoalPost(postId);
-    }
-  };
-
   const toggleLikeGoalPost = (postId: string) => {
     setGoalPosts((prev) =>
       prev.map((post) => {
@@ -2741,113 +2448,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t(`${person?.name || 'Sherigingiz'} jamoaga qo'shildi! 🤝`, `Новый участник клуба: ${person?.name || 'ваш партнёр'}! 🤝`, `${person?.name || 'Your partner'} joined the club! 🤝`));
   };
 
-  const acceptTeamInvitation = (teamId: string) => {
-    toggleJoinTeam(teamId);
-  };
-
-  const rejectTeamInvitation = (teamId: string) => {
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId
-          ? { ...t, invitedUserIds: (t.invitedUserIds || []).filter((id) => id !== user.id) }
-          : t
-      )
-    );
-    showToast(t('Jamoa taklifi rad etildi', 'Приглашение в клуб отклонено', 'Club invitation declined'));
-  };
-
-  const removeTeamMember = (teamId: string, memberId: string) => {
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId
-          ? { ...t, memberIds: t.memberIds.filter((id) => id !== memberId) }
-          : t
-      )
-    );
-    showToast(t("A'zo jamoadan chiqarildi", 'Участник исключён из клуба', 'Member removed from the club'));
-  };
-
-  const changeTeamMemberRole = (
-    teamId: string,
-    memberId: string,
-    role: 'owner' | 'admin' | 'member'
-  ) => {
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId
-          ? { ...t, memberRoles: { ...(t.memberRoles || {}), [memberId]: role } }
-          : t
-      )
-    );
-    const label = {
-      owner: t('asoschi', 'основатель', 'founder'),
-      admin: t('admin', 'админ', 'admin'),
-      member: t("a'zo", 'участник', 'member'),
-    }[role];
-    showToast(t(`A'zoning yangi roli: ${label}`, `Новая роль участника: ${label}`, `New member role: ${label}`));
-  };
-
-  const addTeamTask = (teamId: string, title: string, assignedToId: string) => {
-    if (!title.trim()) return;
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId
-          ? {
-              ...t,
-              teamTasks: [
-                ...(t.teamTasks || []),
-                {
-                  id: `tt-${Date.now()}`,
-                  title: title.trim(),
-                  assignedToId,
-                  completed: false,
-                },
-              ],
-            }
-          : t
-      )
-    );
-    showToast(t("Jamoa vazifasi qo'shildi! ✅", 'Задача клуба добавлена! ✅', 'Club task added! ✅'));
-  };
-
-  const toggleTeamTask = (teamId: string, taskId: string) => {
-    setTeams((prev) =>
-      prev.map((t) => {
-        if (t.id !== teamId) return t;
-        const updatedTasks = (t.teamTasks || []).map((task) =>
-          task.id === taskId ? { ...task, completed: !task.completed } : task
-        );
-        const completedCount = updatedTasks.filter((tk) => tk.completed).length;
-        const progress =
-          updatedTasks.length > 0
-            ? Math.round((completedCount / updatedTasks.length) * 100)
-            : t.weeklyProgress || 85;
-        return {
-          ...t,
-          teamTasks: updatedTasks,
-          weeklyProgress: progress,
-        };
-      })
-    );
-  };
-
-  const completeTeamChallengeStep = (teamId: string) => {
-    setTeams((prev) =>
-      prev.map((t) =>
-        t.id === teamId
-          ? {
-              ...t,
-              teamStreak: t.teamStreak + 1,
-              weeklyProgress: Math.min(100, (t.weeklyProgress || 80) + 5),
-            }
-          : t
-      )
-    );
-    setUser((u) => ({ ...u, xp: u.xp + 40 }));
-    triggerConfetti();
-    showToast(t('Jamoa Challenge kunlik qadami bajarildi! 🏆', 'Дневной шаг челленджа клуба выполнен! 🏆', 'Club challenge step done for today! 🏆'));
-  };
-
   // --- CHAT & MESSAGING (Real-Time Cloud Firestore Canonical DM Rooms) ---
   const sendThreadMessage = (
     threadId: string,
@@ -3010,157 +2610,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t(`«${group?.name || 'Guruh'}»dan chiqdingiz`, `Вы вышли из «${group?.name || 'группы'}»`, `You left «${group?.name || 'the group'}»`));
   };
 
-  const deleteThreadMessage = (threadId: string, messageId: string) => {
-    const myUid = user.uid || user.id;
-    const canonicalRoomId = getDirectThreadId(myUid, threadId);
-    deleteChatMessageLive(canonicalRoomId, messageId).catch(() => {});
-    setThreadMessages((prev) => ({
-      ...prev,
-      [threadId]: (prev[threadId] || []).filter((m) => m.id !== messageId),
-      [canonicalRoomId]: (prev[canonicalRoomId] || []).filter((m) => m.id !== messageId),
-    }));
-    showToast(t("Xabar o'chirildi", 'Сообщение удалено', 'Message deleted'));
-  };
-
-  const markThreadRead = (threadId: string) => {
-    setThreadMessages((prev) => ({
-      ...prev,
-      [threadId]: (prev[threadId] || []).map((m) => ({ ...m, read: true })),
-    }));
-  };
-
-  const toggleMuteThread = (threadId: string) => {
-    setMutedThreadIds((prev) => {
-      const muted = prev.includes(threadId);
-      showToast(
-        muted
-          ? t('Suhbat ovozi yoqildi 🔔', 'Звук чата включён 🔔', 'Chat unmuted 🔔')
-          : t('Suhbat ovozi o‘chirildi 🔕', 'Звук чата выключен 🔕', 'Chat muted 🔕')
-      );
-      return muted ? prev.filter((id) => id !== threadId) : [...prev, threadId];
-    });
-  };
-
-  const toggleInterest = (interestId: string) => {
-    setInterests((prev) =>
-      prev.includes(interestId) ? prev.filter((i) => i !== interestId) : [...prev, interestId]
-    );
-  };
-
-  // --- AI GOAL PLANNER ---
-  const updateAIPlanSchedule = (slot: 'Morning' | 'Evening' | 'Flexible') => {
-    const slotTimes =
-      slot === 'Evening'
-        ? ['07:00 PM', '08:00 PM', '09:00 PM']
-        : slot === 'Flexible'
-        ? ['10:00 AM', '03:00 PM', '08:30 PM']
-        : ['08:30 AM', '10:30 AM', '08:00 PM'];
-
-    setActiveAIPlan((prev) => ({
-      ...prev,
-      scheduleSlot: slot,
-      routines: prev.routines.map((r, i) => ({
-        ...r,
-        time: slotTimes[i % slotTimes.length],
-      })),
-    }));
-    const label =
-      slot === 'Morning'
-        ? t('ertalab', 'утро', 'morning')
-        : slot === 'Evening'
-        ? t('kechqurun', 'вечер', 'evening')
-        : t('moslashuvchan', 'гибко', 'flexible');
-    showToast(t(`AI Reja vaqti: ${label} ⏰`, `Время ИИ-плана: ${label} ⏰`, `AI plan time: ${label} ⏰`));
-  };
-
-  const toggleAIPlanPause = () => {
-    setActiveAIPlan((prev) => {
-      const nextPaused = !prev.paused;
-      showToast(
-        nextPaused
-          ? t("AI Reja vaqtincha to'xtatildi ⏸", 'ИИ-план на паузе ⏸', 'AI plan paused ⏸')
-          : t('AI Reja faollashtirildi ▶️', 'ИИ-план снова активен ▶️', 'AI plan resumed ▶️')
-      );
-      return { ...prev, paused: nextPaused };
-    });
-  };
-
-  const toggleAIRoutineComplete = (routineId: string) => {
-    const targetRoutine = activeAIPlan.routines.find((r) => r.id === routineId);
-    const nextCompletedState = targetRoutine ? !targetRoutine.completed : true;
-    const routineCategory: AIPlanRoutineItem['category'] =
-      targetRoutine?.category || 'study';
-
-    setActiveAIPlan((prev) => ({
-      ...prev,
-      routines: prev.routines.map((r) =>
-        r.id === routineId ? { ...r, completed: nextCompletedState } : r
-      ),
-    }));
-
-    // Synchronize XP & Goal Progress (Single Source of Truth)
-    const xpDelta = nextCompletedState ? 25 : -25;
-    setUser((u) => {
-      const nextXp = Math.max(0, u.xp + xpDelta);
-      const nextLevel = nextXp >= u.nextLevelXp ? u.level + 1 : u.level;
-      return { ...u, xp: nextXp, level: nextLevel };
-    });
-
-    const targetGoalId =
-      routineCategory === 'fitness'
-        ? 'g-2'
-        : routineCategory === 'growth'
-        ? 'g-3'
-        : 'g-1';
-    const sessionDelta = nextCompletedState ? 1 : -1;
-    setGoals((prevGoals) =>
-      prevGoals.map((g) => {
-        if (g.id !== targetGoalId) return g;
-        const nextSessions = Math.max(
-          0,
-          Math.min(g.totalSessions, g.completedSessions + sessionDelta)
-        );
-        const nextProgress = Math.round((nextSessions / Math.max(1, g.totalSessions)) * 100);
-        return {
-          ...g,
-          completedSessions: nextSessions,
-          progress: nextProgress,
-        };
-      })
-    );
-
-    if (nextCompletedState) {
-      showToast(t('Bosqich bajarildi!', 'Этап выполнен!', 'Milestone completed!'));
-    } else {
-      showToast(t('Bosqich qayta ochildi', 'Этап снова открыт', 'Milestone reopened'));
-    }
-  };
-
-  const saveAIPlanToGoals = (plan: AIGeneratedPlan) => {
-    const newGoal: Goal = {
-      id: `g-ai-${Date.now()}`,
-      title: plan.goalTitle,
-      icon: '✨',
-      completedSessions: plan.routines.filter((r) => r.completed).length,
-      totalSessions: plan.durationWeeks * 7,
-      progress: Math.round(
-        (plan.routines.filter((r) => r.completed).length / Math.max(1, plan.routines.length)) * 100
-      ),
-      category: "Ta'lim",
-      period: 'weekly',
-      isShared: true,
-      milestones: plan.routines.map((r) => ({
-        id: `ms-${r.id}`,
-        title: `${r.title} (${r.duration})`,
-        completed: Boolean(r.completed),
-      })),
-    };
-    setGoals((prev) => [newGoal, ...prev]);
-    track(AnalyticsEvent.AiPlanGenerated);
-    triggerConfetti();
-    showToast(t("AI Reja Maqsadlar ro'yxatiga saqlandi! 🎯", 'ИИ-план сохранён в список целей! 🎯', 'AI plan saved to your goals! 🎯'));
-  };
-
   const addTasksForToday = (items: { title: string; minutes: number }[]) => {
     const existing = new Set(tasks.filter((tk) => tk.date === today).map((tk) => tk.title));
     const fresh = items.filter((it) => !existing.has(it.title));
@@ -3182,37 +2631,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       ...prev,
     ]);
     showToast(t(`${fresh.length} ta vazifa qo'shildi`, `Добавлено задач: ${fresh.length}`, `${fresh.length} tasks added`));
-  };
-
-  const confirmAIPlanToTasks = (plan: AIGeneratedPlan) => {
-    const newTasks: Task[] = plan.routines.map((r, index) => ({
-      id: `ai-task-${Date.now()}-${index}`,
-      title: r.title,
-      duration: r.duration,
-      time: r.time,
-      priority: 'high',
-      completed: Boolean(r.completed),
-      date: today,
-      category: r.category,
-      isSharedWithPartner: true,
-    }));
-    setTasks((prev) => [...newTasks, ...prev]);
-    track(AnalyticsEvent.AiPlanGenerated);
-    triggerConfetti();
-    showToast(t("AI reja bugungi vazifalarga qo'shildi! ✅", 'ИИ-план добавлен в задачи на сегодня! ✅', 'AI plan added to today’s tasks! ✅'));
-    setCurrentScreen('home');
-  };
-
-  // --- TODAY'S PROGRESS ---
-  const todayTasks = tasks.filter((t) => t.date === today);
-  const completedToday = todayTasks.filter((t) => t.completed).length;
-  const totalToday = todayTasks.length || 1;
-  const todayPercentage = Math.round((completedToday / totalToday) * 100);
-
-  const todayProgress = {
-    completed: completedToday,
-    total: todayTasks.length,
-    percentage: todayPercentage,
   };
 
   const updateUser = (updates: Partial<UserProfile>) => {
@@ -3304,59 +2722,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     }
   };
 
-  const startTask = (id: string) => {
-    const target = tasks.find((tk) => tk.id === id);
-    setTasks((prev) =>
-      prev.map((tk) => (tk.id === id ? { ...tk, started: true } : tk))
-    );
-    if (target) {
-      openModal('focus-timer', target);
-    } else {
-      showToast(t('Fokus taymer boshlandi ⏱', 'Фокус-таймер запущен ⏱', 'Focus timer started ⏱'));
-    }
-  };
-
-  const completeFocusSession = (taskId: string, minutes: number, proofNote?: string) => {
-    const targetTask = tasks.find((tk) => tk.id === taskId);
-    if (targetTask && !targetTask.completed) {
-      toggleTask(taskId);
-    }
-    const bonusXp = Math.max(15, Math.round(minutes * 1.2));
-    setUser((u) => {
-      const nextXp = u.xp + bonusXp;
-      const nextLevel = nextXp >= u.nextLevelXp ? u.level + 1 : u.level;
-      return { ...u, xp: nextXp, level: nextLevel };
-    });
-    const hoursAdded = Number((minutes / 60).toFixed(1));
-    setWeeklyAnalytics((wa) =>
-      wa.map((dayItem, idx) =>
-        idx === wa.length - 1
-          ? {
-              ...dayItem,
-              focusHours: Number((dayItem.focusHours + Math.max(0.2, hoursAdded)).toFixed(1)),
-              tasksCompleted: dayItem.tasksCompleted + 1,
-            }
-          : dayItem
-      )
-    );
-    if (proofNote?.trim()) {
-      const targetThread = activePartner?.id || selectedTeamId || 'general';
-      sendThreadMessage(
-        targetThread,
-        `⏱️ [${minutes} daqiqa Fokus Sessiya yakunlandi] "${targetTask?.title || 'Vazifa'}" — ${proofNote.trim()}`
-      );
-    }
-    triggerConfetti();
-    showToast(
-      t(
-        `⏱️ ${minutes} daqiqalik Fokus sessiya yakunlandi!`,
-        `⏱️ Фокус-сессия (${minutes} мин) завершена!`,
-        `⏱️ ${minutes}m Focus session completed!`
-      )
-    );
-    closeModal();
-  };
-
   const addTask = (taskData: Omit<Task, 'id'>) => {
     const newTask: Task = {
       priority: 'medium',
@@ -3393,40 +2758,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           }
         : undefined
     );
-  };
-
-  const updateGoal = (id: string, updates: Partial<Goal>) => {
-    setGoals((prev) => prev.map((g) => (g.id === id ? { ...g, ...updates } : g)));
-    showToast(t('Maqsad yangilandi', 'Цель обновлена', 'Goal updated'));
-  };
-
-  const addCommunity = ({
-    name,
-    description,
-    icon,
-  }: {
-    name: string;
-    description: string;
-    icon: string;
-  }) => {
-    const newComm: CommunityGroup = {
-      id: `comm-${Date.now()}`,
-      name,
-      description,
-      icon,
-      members: "1 a'zo",
-      rawMembers: 1,
-      isJoined: true,
-      avatars: [user.avatar],
-      trending: true,
-    };
-    setCommunities((prev) => [newComm, ...prev]);
-    closeModal();
-  };
-
-  const clearChat = () => {
-    setChatMessages(initialChatMessages);
-    showToast(t('AI suhbat tarixi tozalandi', 'История чата с ИИ очищена', 'AI chat history cleared'));
   };
 
   // --- NOTIFICATIONS ---
@@ -3467,20 +2798,11 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     showToast(t('Bildirishnoma sozlamalari saqlandi!', 'Настройки уведомлений сохранены!', 'Notification settings saved!'));
   };
 
-  const cancelSubscription = () => {
-    setSubscription((prev) => ({
-      ...prev,
-      status: 'cancelled',
-    }));
-    showToast(t('Obuna bekor qilindi. Joriy davr yakunigacha amal qiladi.', 'Подписка отменена. Она действует до конца текущего периода.', 'Subscription cancelled. It stays active until the end of the current period.'));
-  };
-
   return (
     <AppContext.Provider
       value={{
         currentScreen,
         setCurrentScreen,
-        previousScreen,
         navigateBack,
         isAuthenticated,
         loginWithGoogle,
@@ -3494,15 +2816,12 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         people,
         partners,
         activePartner,
-        setActivePartnerId,
         connectionStates,
         sendConnectionRequest,
         openInvite,
         acceptConnectionRequest,
-        rejectConnectionRequest,
         cancelConnectionRequest,
         endPartnership,
-        refreshRecommendations,
         incomingRequests,
         blockedUserIds,
         blockUser,
@@ -3511,14 +2830,12 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         matchPreferences,
         updateMatchPreferences,
         sharingPermissions,
-        updateSharingPermissions,
         goalPosts,
         editingGoalPost,
         setEditingGoalPost,
         addGoalPost,
         updateGoalPost,
         deleteGoalPost,
-        toggleJoinGoalPost,
         requestJoinGoalPost,
         cancelGoalJoinRequest,
         acceptGoalJoinRequest,
@@ -3537,14 +2854,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         updateTeam,
         deleteTeam,
         inviteTeamMember,
-        acceptTeamInvitation,
-        rejectTeamInvitation,
-        removeTeamMember,
-        changeTeamMemberRole,
-        addTeamTask,
-        toggleTeamTask,
-        completeTeamChallengeStep,
-        selectedTeamId,
         setSelectedTeamId,
         threadMessages,
         activeThreadId,
@@ -3556,12 +2865,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         createPartnerGroup,
         leavePartnerGroup,
         sendThreadMessage,
-        deleteThreadMessage,
-        markThreadRead,
-        mutedThreadIds,
-        toggleMuteThread,
         interests,
-        toggleInterest,
         today,
         myCheckIns,
         partnerCheckIns,
@@ -3569,10 +2873,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         partnerTrustOf,
         sharedStreakWith,
         todayCheckIn,
-        checkedInToday,
         isPartnerConnected,
         trust,
-        partnerTrust,
         personalStreak,
         sharedStreak,
         submitCheckIn,
@@ -3581,57 +2883,38 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         challenges,
         activeAIPlan,
         setActiveAIPlan,
-        updateAIPlanSchedule,
-        toggleAIPlanPause,
-        toggleAIRoutineComplete,
-        saveAIPlanToGoals,
-        confirmAIPlanToTasks,
         addTasksForToday,
         isOffline,
         setIsOffline,
-        isCloudConnected,
         needsGoalSetup,
         accountLoading,
         referral,
         tier,
-        completeGoalSetup,
-        skipGoalSetup,
         tasks,
         toggleTask,
-        startTask,
         addTask,
         updateTask,
         deleteTask,
         moveTaskToToday,
         projects,
         goals,
-        updateGoal,
-        calendarEvents,
-        selectedDate,
-        setSelectedDate,
         communities,
-        addCommunity,
         friends,
         badges,
         weeklyAnalytics,
         chatMessages,
-        clearChat,
         notifications,
         unreadNotificationCount,
-        markNotificationRead,
         markAllNotificationsRead,
         deleteNotification,
         openNotification,
         notificationSettings,
         updateNotificationSettings,
         subscription,
-        cancelSubscription,
         activeModal,
         modalPayload,
         openModal,
         closeModal,
-        todayProgress,
-        triggerConfetti,
         celebration: celebrations[0] || null,
         endCelebration,
         toastMessage,
@@ -3649,16 +2932,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         addCustomLocation,
         streakFreezes,
         aiBonusCredits,
-        completeFocusSession,
-        wallpaper,
-        setWallpaper,
-        themeMode,
         themePreference,
         setThemePreference,
-        toggleThemeMode,
-        isDynamicIslandExpanded,
-        setIsDynamicIslandExpanded,
-        toggleDynamicIsland,
       }}
     >
       {children}

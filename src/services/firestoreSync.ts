@@ -238,11 +238,6 @@ export async function upsertTeamLive(team: Team): Promise<void> {
   );
 }
 
-export async function removeTeamLive(teamId: string): Promise<void> {
-  if (!teamId) return;
-  await deleteDoc(doc(firestoreDb, 'teams', teamId));
-}
-
 /**
  * Subscribe in real time to all registered real users (`users` collection).
  */
@@ -507,14 +502,6 @@ export async function sendChatMessageLive(
   );
 }
 
-export async function deleteChatMessageLive(
-  roomId: string,
-  messageId: string
-): Promise<void> {
-  if (!roomId || !messageId) return;
-  await deleteDoc(doc(firestoreDb, 'chat_rooms', roomId, 'messages', messageId));
-}
-
 /** What the chat list shows for a room: its last message. */
 export interface RoomMeta {
   roomId: string;
@@ -563,8 +550,6 @@ export interface PartnerGroup extends RoomMeta {
   /** Member names at creation, so the list reads well before profiles load. */
   memberNames: Record<string, string>;
 }
-
-export const MAX_GROUP_MEMBERS = 10;
 
 export function newPartnerGroupId(): string {
   return `grp__${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
