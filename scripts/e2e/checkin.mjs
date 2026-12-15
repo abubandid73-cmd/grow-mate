@@ -19,7 +19,13 @@ const until = async (fn, ms = 8000) => { for (let i = 0; i < ms; i += 200) { if 
 const browser = await launch({ port: 9391 });
 try {
   const p = await browser.newPhone('Dilnoza', { width: 412, height: 914 });
-  const net = async (offline) => { await p.cdp('Network.enable'); await p.cdp('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); };
+  // DevTools "offline" does not cut a connection that is already open, so Firestore could still deliver the write.
+  // Blocking new requests to the emulator stops it for real: a write is sent as a new request.
+  const net = async (offline) => {
+    await p.cdp('Network.enable');
+    await p.cdp('Network.setBlockedURLs', { urls: offline ? ['*127.0.0.1:8080*'] : [] });
+    await p.cdp('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  };
   const open = async () => { await p.eval(`document.querySelector('button[aria-label="Check-in"]').click()`); await sleep(900); };
   const write = (text) => p.type('input[type=text], input:not([type])', text);
   const tile = () => p.eval(`[...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent === 'Siz bugun')?.previousElementSibling?.textContent || ''`);
@@ -59,8 +65,8 @@ try {
   check('Home shows it already', (await tile()) === '1/1', await tile());
 
   // The app is closed before it went out, and opened again online.
-  // DevTools "offline" does not cut a connection that is already open, so the write may still arrive;
-  // what a phone loses when the app is closed first is made sure of by removing it.
+  // The write was blocked above, so the server has not got it; removing it anyway makes sure.
+  check('the server did not get it while offline', (await stored()) === null, String(await stored()));
   await p.goto('about:blank', 300);
   await net(false);
   await forget();
