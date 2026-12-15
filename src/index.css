@@ -486,9 +486,126 @@ textarea.gm-input {
     transform: translateX(120%);
   }
 }
+/* Coming in from the first screen (src/splash.ts). */
+#root.enter {
+  animation: app-near 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.18s backwards;
+}
+#root.enter main > div > div:last-child > * {
+  animation: app-part 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.72s backwards;
+}
+#root.enter main > div > div:last-child > :nth-child(1) { animation-delay: 0.3s; }
+#root.enter main > div > div:last-child > :nth-child(2) { animation-delay: 0.37s; }
+#root.enter main > div > div:last-child > :nth-child(3) { animation-delay: 0.44s; }
+#root.enter main > div > div:last-child > :nth-child(4) { animation-delay: 0.51s; }
+#root.enter main > div > div:last-child > :nth-child(5) { animation-delay: 0.58s; }
+#root.enter main > div > div:last-child > :nth-child(6) { animation-delay: 0.65s; }
+#root.enter .gm-nav {
+  animation: app-nav 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.55s backwards;
+}
+#root.enter .gm-float {
+  animation: app-float 0.6s ease-out 1s backwards;
+}
+@keyframes app-float {
+  from { opacity: 0; }
+}
+@keyframes app-near {
+  from { transform: scale(0.86); }
+}
+@keyframes app-part {
+  from { opacity: 0; transform: translateY(64px) scale(0.94); }
+}
+@keyframes app-nav {
+  from { opacity: 0; transform: translateY(120px); }
+}
+
+/* Moments on the whole screen (Celebration.tsx): light and depth, no confetti shapes. */
+.cel-light {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.cel-light > * {
+  position: absolute;
+}
+/* A flash that settles into a glow. */
+.cel-bloom {
+  width: 560px;
+  height: 560px;
+  margin: -280px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c1) 75%, transparent), color-mix(in srgb, var(--c2) 34%, transparent) 30%, transparent 66%);
+  opacity: 0;
+  animation: cel-bloom 1.7s cubic-bezier(0.16, 1, 0.3, 1) var(--d) forwards;
+}
+/* Slow light behind it, two layers turning against each other. */
+.cel-veil {
+  width: 900px;
+  height: 900px;
+  margin: -450px;
+  border-radius: 9999px;
+  background: conic-gradient(transparent, color-mix(in srgb, var(--c1) 34%, transparent) 12%, transparent 26%, transparent 40%, color-mix(in srgb, var(--c2) 40%, transparent) 55%, transparent 70%, color-mix(in srgb, var(--c3) 26%, transparent) 84%, transparent);
+  -webkit-mask: radial-gradient(circle, #000 8%, transparent 62%);
+  mask: radial-gradient(circle, #000 8%, transparent 62%);
+  opacity: 0;
+  animation: cel-show 1.2s ease-out var(--d) forwards, tier-turn 26s linear infinite;
+}
+.cel-veil + .cel-veil {
+  animation: cel-show 1.2s ease-out var(--d) forwards, tier-turn 19s linear infinite reverse;
+}
+/* Thin streaks that shoot past, long at first and gone at the end. */
+.cel-streak {
+  width: var(--len);
+  height: 2px;
+  margin-top: -1px;
+  transform-origin: 0 50%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, var(--c1) 70%, #fff);
+  opacity: 0;
+  animation: cel-streak 0.95s cubic-bezier(0.12, 0.8, 0.3, 1) var(--at) forwards;
+}
+@keyframes cel-bloom {
+  0% { opacity: 0; transform: scale(0.15); }
+  22% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.42; transform: scale(1); }
+}
+@keyframes cel-show {
+  to { opacity: 1; }
+}
+@keyframes cel-streak {
+  0% { opacity: 0; transform: rotate(var(--angle)) translateX(50px) scaleX(0.2); }
+  18% { opacity: 0.95; }
+  55% { opacity: 0.5; transform: rotate(var(--angle)) translateX(calc(var(--far) * 0.86)) scaleX(1); }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateX(var(--far)) scaleX(0.15); }
+}
+/* The crown or gem as a thick medal: the copies behind it are its edge. */
+.cel-medal {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  transform-style: preserve-3d;
+}
+.cel-medal > * {
+  position: absolute !important;
+  inset: 0;
+}
+.cel-medal > i {
+  border-radius: 9999px;
+  background: linear-gradient(140deg, var(--tier-b), var(--tier-c));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tier-ring,
   .tier-icon::after {
     animation: none;
+  }
+  .cel-light {
+    display: none;
+  }
+  #root.enter,
+  #root.enter * {
+    animation: none !important;
   }
 }

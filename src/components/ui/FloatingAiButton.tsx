@@ -120,7 +120,7 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
-      className={`absolute z-40 rounded-full flex items-center justify-center text-white select-none touch-none ${
+      className={`gm-float absolute z-40 rounded-full flex items-center justify-center text-white select-none touch-none ${
         live ? 'scale-110' : 'transition-transform duration-200 active:scale-95'
       }`}
       style={{

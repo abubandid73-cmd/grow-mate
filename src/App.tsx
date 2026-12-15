@@ -3,6 +3,7 @@ import { AppProvider } from './context/AppContext';
 import { DeviceWrapper } from './components/layout/DeviceWrapper';
 import { ModalContainer } from './components/modals/ModalContainer';
 import { Toast } from './components/common/Toast';
+import { Celebration } from './components/common/Celebration';
 import { GoogleChromeBridge } from './components/auth/GoogleChromeBridge';
 
 export const App: React.FC = () => {
@@ -20,6 +21,7 @@ export const App: React.FC = () => {
       <DeviceWrapper />
       <ModalContainer />
       <Toast />
+      <Celebration />
     </AppProvider>
   );
 };

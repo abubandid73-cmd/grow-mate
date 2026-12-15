@@ -1,10 +1,10 @@
 {
-  "build": 29,
-  "version": "1.27",
+  "build": 30,
+  "version": "1.28",
   "minBuild": 0,
   "notes": {
-    "uz": "PRO kuchaydi va ULTRA qo‘shildi: AI murabbiyga ko‘proq xabar, profilda jonli belgi. Do‘st taklif qilib oching.",
-    "ru": "PRO стал лучше, появился ULTRA: больше сообщений AI-коучу и живой значок в профиле. Откройте, пригласив друзей.",
-    "en": "A better PRO and a new ULTRA: more AI coach messages and a live badge on your profile. Invite friends to open them."
+    "uz": "Jonli animatsiyalar: ilova ochilganda, sherik qo‘shilganda, ishonch oshganda va PRO ochilganda.",
+    "ru": "Живые анимации: при запуске, новом партнёре, росте доверия и открытии PRO.",
+    "en": "Lively animations: at start, for a new partner, when trust goes up and when PRO opens."
   }
 }

@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const Toast: React.FC = () => {
-  const { toastMessage, canUndo, triggerUndo, language, activeModal } = useApp();
+  const { toastMessage, canUndo, triggerUndo, language, activeModal, celebration } = useApp();
 
   const undoLabel =
     language === 'ru' ? 'Отменить' : language === 'en' ? 'Undo' : 'Bekor qilish';
@@ -15,7 +15,7 @@ export const Toast: React.FC = () => {
 
   return (
     <AnimatePresence>
-      {toastMessage && (
+      {toastMessage && !celebration && (
         <div
           className={`fixed inset-x-0 z-[70] flex justify-center px-4 pointer-events-none ${
             atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : 'bottom-[calc(max(14px,env(safe-area-inset-bottom))+102px)]'

@@ -2,4 +2,6 @@
 <resources>
     <!-- Grow Mate green; tints the push notification icon. -->
     <color name="notification_accent">#10B981</color>
+    <!-- Behind the first screen; the same as #splash in index.html. -->
+    <color name="splash">#08090A</color>
 </resources>
