@@ -1,15 +1,16 @@
 import { canonicalRegion } from './regions';
 import { CheckIn, GrowthProfile, Pace, ProofType, TrustEvent } from '../types';
 
-export const PROOF_POINTS: Record<ProofType, number> = {
-  none: 5,
-  screen: 10,
-  photo: 10,
-  audio: 15,
-};
-
 export const TRUST_START = 100;
 export const TRUST_MAX = 150;
+
+/**
+ * What a check-in adds to the trust score: one point for a day with proof, once a day, up to the
+ * maximum. Shown before sending, so the screen never promises more than the score gets.
+ */
+export function trustGain(proof: ProofType, earlierProofToday: boolean, score: number): number {
+  return proof !== 'none' && !earlierProofToday && score < TRUST_MAX ? TRUST_RULES.proof : 0;
+}
 export const TRUST_RULES = {
   proof: 1,
   full_week: 3,

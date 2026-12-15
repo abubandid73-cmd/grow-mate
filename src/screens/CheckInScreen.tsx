@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Image as ImageIcon, Mic, Plus, Square, Upload, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CheckInItem, Mood, ProofType } from '../types';
-import { PROOF_POINTS, skillForTitle } from '../services/growth';
+import { TRUST_RULES, skillForTitle, trustGain } from '../services/growth';
 import { planText } from '../services/planTexts';
 import { IconButton, PrimaryButton, Screen } from '../components/ui';
 
@@ -15,7 +15,7 @@ function parseMinutes(duration?: string): number {
 }
 
 export const CheckInScreen: React.FC = () => {
-  const { t, language, tasks, today, todayCheckIn, activeAIPlan, submitCheckIn, toggleTask, navigateBack, showToast } = useApp();
+  const { t, language, tasks, today, todayCheckIn, trust, activeAIPlan, submitCheckIn, toggleTask, navigateBack, showToast } = useApp();
 
   const todayTasks = tasks.filter((tk) => tk.date === today);
   const options: { key: string; item: CheckInItem; taskId?: string }[] =
@@ -30,7 +30,10 @@ export const CheckInScreen: React.FC = () => {
           item: { title: planText(r.title, language), minutes: parseMinutes(r.duration), skill: skillForTitle(r.title) },
         }));
 
-  const [extra, setExtra] = useState<CheckInItem[]>([]);
+  // What was already sent today is shown again, so a second check-in adds to it instead of replacing it.
+  const [extra, setExtra] = useState<CheckInItem[]>(() =>
+    (todayCheckIn?.items || []).filter((it) => !options.some((o) => o.item.title === it.title))
+  );
   const [selected, setSelected] = useState<Set<string>>(() => {
     const prev = new Set(todayCheckIn?.items.map((i) => i.title));
     return new Set(options.filter((o) => prev.has(o.item.title) || (o.taskId && todayTasks.find((tk) => tk.id === o.taskId)?.completed)).map((o) => o.key));
@@ -125,7 +128,9 @@ export const CheckInScreen: React.FC = () => {
     ...(typed ? [{ title: typed, minutes: 30, skill: skillForTitle(typed) }] : []),
   ];
   const needsFile = proofType !== 'none' && !proofFile && !(todayCheckIn?.proofUrl && todayCheckIn.proofType === proofType);
-  const points = PROOF_POINTS[proofType];
+  const hadProof = Boolean(todayCheckIn && todayCheckIn.proofType !== 'none');
+  // Exactly what the trust score will get (Profile → Rules), and why when it is nothing.
+  const gain = trustGain(proofType, hadProof, trust.score);
 
   const submit = async () => {
     if (chosenItems.length === 0 || needsFile) return;
@@ -178,10 +183,18 @@ export const CheckInScreen: React.FC = () => {
       </div>
 
       <div className="mt-6 flex items-center gap-3">
-        <span className="text-[80px] leading-[0.9] font-extrabold text-amber tabular">+{points}</span>
+        <span className={`text-[80px] leading-[0.9] font-extrabold tabular ${gain ? 'text-amber' : 'text-muted'}`}>+{gain}</span>
         <div>
-          <p className="text-[22px] font-extrabold">{t('ball', 'баллов', 'points')}</p>
-          <p className="text-[15px] text-muted">{t('shu check-in uchun', 'за этот check-in', 'for this check-in')}</p>
+          <p className="text-[22px] font-extrabold">{t('ishonch', 'доверия', 'trust')}</p>
+          <p className="text-[15px] leading-snug text-muted">
+            {gain
+              ? t('shu check-in uchun', 'за этот check-in', 'for this check-in')
+              : hadProof
+              ? t('bugungisi allaqachon olingan', 'за сегодня уже начислено', 'already earned today')
+              : proofType === 'none'
+              ? t(`isbot qo‘shsangiz +${TRUST_RULES.proof}`, `с подтверждением +${TRUST_RULES.proof}`, `+${TRUST_RULES.proof} with proof`)
+              : t('ishonch eng yuqorida', 'доверие уже на максимуме', 'trust is already at the top')}
+          </p>
         </div>
       </div>
 
@@ -259,7 +272,7 @@ export const CheckInScreen: React.FC = () => {
 
       <div className="mt-8 mb-3 flex items-center justify-between">
         <p className="text-[16px] font-semibold text-muted">2. {t('Isbot (ixtiyoriy)', 'Доказательство (необязательно)', 'Proof (optional)')}</p>
-        <p className="text-[14px] text-muted">{t("isbot = ko'proq ball", 'пруф = больше баллов', 'proof = more points')}</p>
+        <p className="text-[14px] text-muted">{t(`isbot = +${TRUST_RULES.proof} ishonch`, `пруф = +${TRUST_RULES.proof} доверия`, `proof = +${TRUST_RULES.proof} trust`)}</p>
       </div>
       <div className="grid grid-cols-4 gap-2.5">
         {proofOptions.map((p) => {
@@ -276,7 +289,7 @@ export const CheckInScreen: React.FC = () => {
               style={on ? { background: 'var(--amber-grad)' } : undefined}
             >
               <span className="text-[18px] font-extrabold">{p.label}</span>
-              <span className={`text-[14px] font-semibold ${on ? '' : 'text-muted'}`}>+{PROOF_POINTS[p.id]}</span>
+              <span className={`text-[14px] font-semibold ${on ? '' : 'text-muted'}`}>+{p.id === 'none' ? 0 : TRUST_RULES.proof}</span>
             </button>
           );
         })}

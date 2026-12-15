@@ -1,10 +1,10 @@
 {
-  "build": 30,
-  "version": "1.28",
+  "build": 31,
+  "version": "1.29",
   "minBuild": 0,
   "notes": {
-    "uz": "Jonli animatsiyalar: ilova ochilganda, sherik qo‘shilganda, ishonch oshganda va PRO ochilganda.",
-    "ru": "Живые анимации: при запуске, новом партнёре, росте доверия и открытии PRO.",
-    "en": "Lively animations: at start, for a new partner, when trust goes up and when PRO opens."
+    "uz": "Check-in tuzatildi: ekranda haqiqiy ishonch bali ko‘rinadi, ikkinchi marta yuborsangiz oldingisi o‘chmaydi, internet sekin bo‘lsa ham yo‘qolmaydi.",
+    "ru": "Исправлен чек-ин: экран показывает настоящие баллы доверия, повторная отправка не стирает прежний, и он не теряется при плохом интернете.",
+    "en": "Check-in fixed: the screen shows the real trust points, sending again keeps what you sent, and a slow connection no longer loses it."
   }
 }

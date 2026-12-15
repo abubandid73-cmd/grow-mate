@@ -153,3 +153,18 @@ describe('timeAgo', () => {
     expect(timeAgo('2026-12-01T08:00:00', 'uz', now)).toBe('1-dekabr');
   });
 });
+
+describe('trust a check-in gives', () => {
+  it('is what the score really gets: 1 for proof, once a day, never past the top', async () => {
+    const { trustGain, computeTrust, TRUST_MAX } = await import('./growth');
+    expect(trustGain('none', false, 100)).toBe(0);
+    expect(['screen', 'photo', 'audio'].map((p) => trustGain(p as any, false, 100))).toEqual([1, 1, 1]);
+    expect(trustGain('audio', true, 100)).toBe(0);
+    expect(trustGain('photo', false, TRUST_MAX)).toBe(0);
+    const profile = { plannedWeekdays: [0, 1, 2, 3, 4, 5, 6], weeklyTargetMinutes: 0, trustSince: '2026-12-15' };
+    const day = (proofType: string) => [{ uid: 'a', date: '2026-12-15', items: [], plannedCount: 1, proofType, mood: 'good', createdAt: '2026-12-15T10:00:00' }] as any;
+    for (const proof of ['none', 'screen', 'photo', 'audio']) {
+      expect(computeTrust(day(proof), profile, '2026-12-15').score - 100).toBe(trustGain(proof as any, false, 100));
+    }
+  });
+});

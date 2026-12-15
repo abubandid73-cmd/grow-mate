@@ -131,7 +131,7 @@ import {
   isRequestExpired,
   matchScore,
   onTimeDates,
-  PROOF_POINTS,
+  trustGain,
   streak,
   toDateKey,
   TrustSummary,
@@ -1485,21 +1485,29 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     const isFirstToday = !todayCheckIn;
     trustBefore.current = trust.score;
     window.setTimeout(() => (trustBefore.current = null), 10_000);
-    await saveCheckInLive(
-      {
-        uid: myUidForGrowth,
-        date: today,
-        items: input.items,
-        plannedCount: input.plannedCount,
-        proofType: input.proofType,
-        proofUrl,
-        mood: input.mood,
-      },
-      isFirstToday
-    );
+    const checkIn = {
+      uid: myUidForGrowth,
+      date: today,
+      items: input.items,
+      plannedCount: input.plannedCount,
+      proofType: input.proofType,
+      proofUrl,
+      mood: input.mood,
+    };
+    // Firestore shows the check-in here at once but confirms it only when the server has it. On a bad
+    // connection that can take long, and a closed app would lose it: it waits on the phone until then.
+    saveAccount(accountUid, 'checkInOutbox', { checkIn, isFirstToday });
+    const saved = saveCheckInLive(checkIn, isFirstToday).then(() => {
+      // Only this one: a later check-in may be waiting in its place by now.
+      if (JSON.stringify(loadAccount<{ checkIn: unknown } | null>(accountUid, 'checkInOutbox', null)?.checkIn) === JSON.stringify(checkIn)) {
+        saveAccount(accountUid, 'checkInOutbox', null);
+      }
+    });
+    // A refusal after the wait below is not shown here: the check-in stays in the outbox and is tried again.
+    saved.catch((err) => console.warn('[checkin] not saved yet', err));
+    const inTime = await Promise.race([saved.then(() => true), new Promise<false>((ok) => window.setTimeout(() => ok(false), 4000))]);
 
-    const points = PROOF_POINTS[input.proofType];
-    setUser((u) => applyXpDelta(u, points));
+    const gain = trustGain(input.proofType, Boolean(todayCheckIn && todayCheckIn.proofType !== 'none'), trust.score);
     // Every partner gets the check-in in their own chat.
     const summary = input.items.map((it) => it.title).join(', ');
     for (const p of partners) {
@@ -1511,8 +1519,32 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     }
     // With proof the trust score has its own moment instead.
     if (trustBefore.current !== null) triggerConfetti();
-    showToast(t(`Check-in yuborildi! +${points} ball`, `Check-in отправлен! +${points}`, `Check-in sent! +${points} points`));
+    showToast(
+      !inTime
+        ? t(
+            'Internet sekin: check-in telefonda turibdi, internet kelishi bilan yuboriladi',
+            'Интернет медленный: чек-ин сохранён на телефоне и уйдёт, как только появится связь',
+            'Slow connection: the check-in is kept on your phone and goes out as soon as you are online'
+          )
+        : !isFirstToday
+        ? t('Check-in yangilandi', 'Чек-ин обновлён', 'Check-in updated')
+        : gain
+        ? t(`Check-in yuborildi! Ishonch +${gain}`, `Чек-ин отправлен! Доверие +${gain}`, `Check-in sent! Trust +${gain}`)
+        : t('Check-in yuborildi!', 'Чек-ин отправлен!', 'Check-in sent!')
+    );
   };
+
+  // A check-in the server never confirmed (the app was closed on a bad connection) is sent again.
+  useEffect(() => {
+    if (!isAuthenticated || !accountReady || isOffline || !myUidForGrowth) return;
+    const waiting = loadAccount<{ checkIn: Parameters<typeof saveCheckInLive>[0]; isFirstToday: boolean } | null>(accountUid, 'checkInOutbox', null);
+    if (!waiting || waiting.checkIn.uid !== myUidForGrowth) return;
+    // As new if the server has none; if it has, the rules keep its creation time and only the rest is updated.
+    saveCheckInLive(waiting.checkIn, true)
+      .catch(() => saveCheckInLive(waiting.checkIn, false))
+      .then(() => saveAccount(accountUid, 'checkInOutbox', null))
+      .catch((err) => console.warn('[checkin] still not sent', err));
+  }, [isAuthenticated, accountReady, isOffline, myUidForGrowth]);
 
   const verifyPartnerCheckIn = async (date: string, ownerUid: string = partnerUid) => {
     if (!ownerUid || !myUidForGrowth || !partners.some((p) => p.id === ownerUid)) return;
