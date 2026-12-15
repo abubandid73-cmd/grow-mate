@@ -13,7 +13,11 @@ interface Spot {
   y: number;
 }
 
-function loadSpot(): Spot {
+/** Height of the bottom navigation and its gap to the screen edge (BottomNavigation.tsx). */
+const NAV_CLEARANCE = '(max(14px, env(safe-area-inset-bottom)) + 90px)';
+
+/** A spot the person dragged the button to, or null for the default one. */
+function loadSpot(): Spot | null {
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (s && Number.isFinite(s.x) && Number.isFinite(s.y)) {
@@ -22,8 +26,7 @@ function loadSpot(): Spot {
   } catch {
     // ignore a broken saved position
   }
-  // Default: right edge, above the bottom navigation.
-  return { x: 1, y: 0.78 };
+  return null;
 }
 
 /**
@@ -32,7 +35,7 @@ function loadSpot(): Spot {
  */
 export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> = ({ onOpen, label }) => {
   const ref = useRef<HTMLButtonElement>(null);
-  const [spot, setSpot] = useState<Spot>(loadSpot);
+  const [spot, setSpot] = useState<Spot | null>(loadSpot);
   const drag = useRef<{
     id: number;
     startX: number;
@@ -48,8 +51,12 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
   // The resting spot is plain CSS (a share of the parent's free space), so the very first
   // frame is already in place on any phone. Measuring the screen first and then moving the
   // button made it come down from the top-left corner on some Android WebViews.
-  const restLeft = `calc(${MARGIN}px + ${spot.x} * (100% - ${SIZE + MARGIN * 2}px))`;
-  const restTop = `calc(${MARGIN}px + ${spot.y} * (100% - ${SIZE + MARGIN * 2}px))`;
+  // By default it sits at the right edge just above the navigation on every screen height, so it
+  // never lands on the check-in card in the middle of Home.
+  const restLeft = `calc(${MARGIN}px + ${spot?.x ?? 1} * (100% - ${SIZE + MARGIN * 2}px))`;
+  const restTop = spot
+    ? `calc(${MARGIN}px + ${spot.y} * (100% - ${SIZE + MARGIN * 2}px))`
+    : `calc(100% - ${NAV_CLEARANCE} - ${MARGIN + SIZE}px)`;
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -60,8 +67,8 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
       id: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      left: ref.current?.offsetLeft ?? MARGIN + spot.x * freeW,
-      top: ref.current?.offsetTop ?? MARGIN + spot.y * freeH,
+      left: ref.current?.offsetLeft ?? MARGIN + (spot?.x ?? 1) * freeW,
+      top: ref.current?.offsetTop ?? MARGIN + (spot?.y ?? 1) * freeH,
       freeW,
       freeH,
       moved: false,
@@ -92,7 +99,7 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
     if (live) {
       const next = {
         x: d.freeW ? (live.left - MARGIN) / d.freeW : 1,
-        y: d.freeH ? (live.top - MARGIN) / d.freeH : 0.78,
+        y: d.freeH ? (live.top - MARGIN) / d.freeH : 1,
       };
       setSpot(next);
       try {

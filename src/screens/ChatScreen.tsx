@@ -269,16 +269,17 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
           ) : null}
         </div>
 
+        {/* One card with three columns: the numbers stay, the chat gets more room. */}
         {dmPerson && isPartner && (
-          <div className="mt-3 grid grid-cols-3 gap-2.5">
+          <div className="mt-3 gm-card rounded-[20px] py-2.5 grid grid-cols-3 divide-x divide-line">
             {[
               { v: `${sharedStreakWith(dmPerson.id)} ${t('kun', 'дн', 'd')}`, l: t('ketma-ket', 'подряд', 'streak') },
               { v: `${fraction(myToday)} · ${fraction(partnerToday)}`, l: t('bugun', 'сегодня', 'today') },
               { v: `${weekPct}%`, l: t('hafta rejasi', 'план недели', 'week plan') },
             ].map((s) => (
-              <div key={s.l} className="gm-card rounded-[20px] px-4 py-3">
-                <p className="text-[20px] font-extrabold tabular truncate">{s.v}</p>
-                <p className="text-[13px] text-muted">{s.l}</p>
+              <div key={s.l} className="px-4 min-w-0">
+                <p className="text-[18px] leading-tight font-extrabold tabular truncate">{s.v}</p>
+                <p className="text-[13px] text-muted truncate">{s.l}</p>
               </div>
             ))}
           </div>

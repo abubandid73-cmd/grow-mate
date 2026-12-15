@@ -167,7 +167,7 @@ export const StatTile: React.FC<{
   >
     <span
       className={`text-[30px] leading-none font-extrabold tabular ${
-        tone === 'amber' ? 'text-amber' : tone === 'accent' ? 'text-accent-ink' : 'text-hero-ink'
+        tone === 'amber' ? 'text-amber' : tone === 'accent' ? 'text-accent-ink' : value === '—' ? 'text-hero-muted' : 'text-hero-ink'
       }`}
     >
       {value}
