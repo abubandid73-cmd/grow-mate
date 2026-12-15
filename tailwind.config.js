@@ -36,6 +36,16 @@ export default {
         amber: { DEFAULT: 'var(--amber)', soft: 'var(--amber-soft)' },
         coral: { DEFAULT: 'var(--coral)', soft: 'var(--coral-soft)' },
       },
+      // Text gets its own green (--accent-text) so it stays readable in the light theme;
+      // fills, borders and rings keep --accent.
+      textColor: {
+        accent: {
+          DEFAULT: 'var(--accent-text)',
+          strong: 'var(--accent-strong)',
+          soft: 'var(--accent-soft)',
+          ink: 'var(--accent-ink)',
+        },
+      },
       fontFamily: {
         sans: ['"Manrope Variable"', 'Manrope', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
       },

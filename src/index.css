@@ -17,12 +17,14 @@
 
   --ink: #0a0f0d;
   --muted: #5b6660;
-  --dim: #8b958f;
+  --dim: #656e69;
 
   --accent: #10b981;
   --accent-strong: #059669;
   --accent-soft: rgba(16, 185, 129, 0.12);
   --accent-ink: #04281b;
+  /* Green for text: the fill green is too light to read on white. */
+  --accent-text: #047857;
   --accent-grad: linear-gradient(90deg, #86efc0 0%, #4fdca5 45%, #22b47e 100%);
   --accent-glow: 0 10px 30px -10px rgba(16, 185, 129, 0.55);
 
@@ -73,12 +75,13 @@
 
   --ink: #f5f7f6;
   --muted: #a2a9a5;
-  --dim: #6d7470;
+  --dim: #8a918d;
 
   --accent: #34d399;
   --accent-strong: #10b981;
   --accent-soft: rgba(52, 211, 153, 0.14);
   --accent-ink: #052a1c;
+  --accent-text: #34d399;
   --accent-glow: 0 10px 34px -8px rgba(52, 211, 153, 0.45);
 
   --invert: #f3f4f3;

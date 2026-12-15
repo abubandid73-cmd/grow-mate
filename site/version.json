@@ -1,10 +1,10 @@
 {
-  "build": 32,
-  "version": "1.30",
+  "build": 33,
+  "version": "1.31",
   "minBuild": 0,
   "notes": {
-    "uz": "Ilovani yaxshilash uchun foydalanish statistikasi qo‘shildi (yozgan matnlaringiz yuborilmaydi), maxfiylik siyosati yangilandi.",
-    "ru": "Добавлена статистика использования для улучшения приложения (ваши тексты не отправляются), обновлена политика конфиденциальности.",
-    "en": "Usage statistics added to improve the app (nothing you write is sent), privacy policy updated."
+    "uz": "Bosh sahifa qulayroq: AI tugmasi check-in kartasini yopmaydi, chatdagi statistika ixchamroq, yorug‘ mavzuda matnlar o‘qilishi osonroq.",
+    "ru": "Главный экран удобнее: кнопка AI не закрывает карточку чек-ина, статистика в чате компактнее, в светлой теме текст читается легче.",
+    "en": "A friendlier Home: the AI button no longer covers the check-in card, chat stats are more compact, and text is easier to read in the light theme."
   }
 }

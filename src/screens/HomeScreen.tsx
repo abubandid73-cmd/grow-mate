@@ -13,7 +13,9 @@ const Tile: React.FC<{
   children: React.ReactNode;
   accent?: boolean;
   labelClass?: string;
-}> = ({ onClick, icon, label, children, accent, labelClass = '' }) => (
+  /** Shown at the right end of the label row. */
+  aside?: React.ReactNode;
+}> = ({ onClick, icon, label, children, accent, labelClass = '', aside }) => (
   <button
     type="button"
     onClick={onClick}
@@ -24,6 +26,7 @@ const Tile: React.FC<{
     <span className={`flex items-center gap-2 text-[16px] font-semibold ${accent ? '' : 'text-muted'} ${labelClass}`}>
       {icon}
       {label}
+      {aside && <span className="ml-auto">{aside}</span>}
     </span>
     <div className="mt-auto pt-3">{children}</div>
   </button>
@@ -69,6 +72,7 @@ export const HomeScreen: React.FC = () => {
   // With several partners the tile shows the newest 1:1 message and opens the chat list.
   const latestPartnerChat = chatList.find((c) => c.kind === 'dm' && c.lastMessage);
   const otherPartners = partners.filter((p) => p.id !== activePartner?.id);
+  const streakDays = isPartnerConnected ? sharedStreak : personalStreak;
 
   return (
     <Screen>
@@ -102,16 +106,19 @@ export const HomeScreen: React.FC = () => {
       <section className="gm-hero mt-6 p-5">
         <div className="flex items-center gap-3">
           <span className="text-[72px] leading-[0.9] font-extrabold tabular shrink-0">
-            {isPartnerConnected ? sharedStreak : personalStreak}
+            {streakDays}
           </span>
           <div className="flex-1 min-w-0">
             <p className="text-[19px] font-extrabold leading-tight whitespace-nowrap">
               {t('kun ketma-ket', 'дней подряд', 'day streak')}
             </p>
             <p className="text-[15px] text-hero-muted truncate">
+              {/* The partner's name always shows; alone, a zero streak invites to start instead of "solo". */}
               {isPartnerConnected
                 ? t(`${partnerName} bilan`, `с ${partnerName}`, `with ${partnerName}`) +
                   (otherPartners.length ? ` · +${otherPartners.length}` : '')
+                : streakDays === 0 && !todayCheckIn
+                ? t('Bugun boshlang', 'Начните сегодня', 'Start today')
                 : t('yolg‘iz', 'в одиночку', 'solo')}
             </p>
           </div>
@@ -203,18 +210,22 @@ export const HomeScreen: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-3.5">
         <div className="col-span-2">
-          <Tile onClick={() => setCurrentScreen('checkin')} icon={<Camera size={18} />} label="Check-in" accent>
+          {/* "+1" sits next to the label: the bottom right corner is where the AI button may rest. */}
+          <Tile
+            onClick={() => setCurrentScreen('checkin')}
+            icon={<Camera size={18} />}
+            label="Check-in"
+            accent
+            aside={todayCheckIn ? undefined : <span className="text-[20px] font-extrabold">+{TRUST_RULES.proof}</span>}
+          >
             {todayCheckIn ? (
-              <p className="text-[26px] leading-tight font-extrabold">
+              <p className="text-[26px] leading-tight font-extrabold pr-14">
                 {t('Bugungi check-in yuborildi', 'Чек-ин отправлен', 'Today’s check-in sent')} ✓
               </p>
             ) : (
-              <div className="flex items-end justify-between gap-3">
-                <p className="text-[26px] leading-tight font-extrabold">
-                  {t('Bugun nima qildingiz?', 'Что сделали сегодня?', 'What did you do today?')}
-                </p>
-                <p className="text-[20px] font-extrabold shrink-0">+{TRUST_RULES.proof}</p>
-              </div>
+              <p className="text-[26px] leading-tight font-extrabold pr-14">
+                {t('Bugun nima qildingiz?', 'Что сделали сегодня?', 'What did you do today?')}
+              </p>
             )}
           </Tile>
         </div>
@@ -260,6 +271,8 @@ export const HomeScreen: React.FC = () => {
           </Tile>
         )}
       </div>
+      {/* Room to scroll the last cards above the AI button and the navigation. */}
+      <div className="h-14" aria-hidden />
     </Screen>
   );
 };
