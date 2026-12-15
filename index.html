@@ -11,6 +11,86 @@
     <title>Grow Mate — Find your people. Grow together.</title>
   </head>
   <body class="antialiased overflow-x-hidden">
+    <!-- The first moments of the app: here, not in React, so they move while the code is still loading. Only transform,
+         opacity and filter change, which the phone animates without the busy main thread. src/splash.ts ends it. -->
+    <style>
+      #splash { --out: cubic-bezier(.16, 1, .3, 1); position: fixed; inset: 0; z-index: 200; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #08090a; color: #f5f6f5; font-family: 'Manrope Variable', Manrope, system-ui, sans-serif; perspective: 900px; }
+      #splash * { will-change: transform, opacity; }
+      #splash .sky { position: absolute; width: 150vmax; height: 150vmax; left: 50%; top: 50%; margin: -75vmax; opacity: 0; animation: sp-sky 2.6s var(--out) forwards; }
+      #splash .sky i { position: absolute; inset: 0; background: radial-gradient(ellipse 34% 20% at 42% 56%, rgba(16,185,129,.55), transparent 70%), radial-gradient(ellipse 24% 30% at 62% 40%, rgba(56,132,255,.34), transparent 70%); }
+      #splash .sky i + i { background: radial-gradient(ellipse 26% 14% at 57% 45%, rgba(163,255,84,.30), transparent 70%), radial-gradient(ellipse 30% 22% at 36% 40%, rgba(20,120,110,.45), transparent 70%); animation: sp-turn 3.4s ease-out forwards; }
+      #splash .cam { position: relative; display: flex; flex-direction: column; align-items: center; transform-style: preserve-3d; }
+      #splash .logo { position: relative; width: 224px; height: 224px; transform-style: preserve-3d; animation: sp-tilt 2.4s linear forwards; }
+      #splash .logo > * { position: absolute; }
+      #splash .tile { overflow: hidden; inset: 7.2%; border-radius: 24%; background: radial-gradient(120% 90% at 92% 100%, rgba(150,152,178,.5), transparent 42%), radial-gradient(90% 70% at 4% 6%, rgba(120,122,145,.34), transparent 46%), linear-gradient(150deg, #1a1b22, #0b0b10 46%, #17181f); box-shadow: inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1px 0 rgba(255,255,255,.28), 0 40px 70px -18px rgba(0,0,0,.85); opacity: 0; animation: sp-show .3s ease-out forwards; }
+      #splash .tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: linear-gradient(112deg, transparent 42%, rgba(255,255,255,.2) 50%, transparent 58%) no-repeat; background-size: 100% 100%; opacity: 0; animation: sp-glint 1s ease-out .78s; }
+      #splash svg { display: block; width: 224px; height: 224px; }
+      #splash .cut { overflow: hidden; }
+      #splash .bar { transform: translateZ(26px); }
+      #splash .bar > svg { animation: sp-rise .85s var(--out) both; }
+      #splash .b1 { clip-path: inset(0 56% 23.4% 31%); } #splash .b1 > svg { animation-delay: .14s; }
+      #splash .b2 { clip-path: inset(0 41% 23.4% 45%); } #splash .b2 > svg { animation-delay: .2s; }
+      #splash .b3 { clip-path: inset(0 23% 23.4% 60%); } #splash .b3 > svg { animation-delay: .26s; }
+      #splash .ribbon { inset: 0; transform: translateZ(48px); }
+      #splash .ribbon .cut { width: 224px; height: 224px; animation: sp-wipe .7s cubic-bezier(.5, 0, .15, 1) .2s both; }
+      #splash .ribbon svg { animation: sp-unwipe .7s cubic-bezier(.5, 0, .15, 1) .2s both; }
+      #splash .tip { inset: 0; animation: sp-tip .7s var(--out) .52s both; }
+      #splash .flare { width: 190px; height: 190px; left: 48px; top: -32px; border-radius: 50%; background: radial-gradient(circle, rgba(214,255,150,.95), rgba(120,255,60,.42) 22%, rgba(60,220,90,.12) 46%, transparent 66%); mix-blend-mode: screen; animation: sp-flare 1.15s ease-out .54s both; }
+      #splash .head { inset: 0; transform-origin: 43% 32%; animation: sp-head .75s var(--out) .34s both; }
+      #splash .name { display: flex; margin-top: 18px; font-size: 37px; font-weight: 800; letter-spacing: -.035em; white-space: pre; }
+      #splash .name span { opacity: 0; animation: sp-letter .7s var(--out) both; animation-delay: calc(.5s + var(--i) * .03s); }
+      #splash.out { pointer-events: none; animation: sp-leave .5s linear .1s forwards; }
+      #splash.out .cam { animation: sp-through .6s cubic-bezier(.55, 0, .85, .5) forwards; }
+      #splash.out .name { transition: opacity .16s; opacity: 0; }
+      @keyframes sp-sky { from { opacity: 0; transform: scale(.55) rotate(-16deg); } to { opacity: 1; transform: none; } }
+      @keyframes sp-turn { from { transform: rotate(-34deg) scale(1.2); } to { transform: rotate(8deg); } }
+      @keyframes sp-tilt {
+        0% { transform: rotateX(46deg) rotateY(-68deg) rotateZ(-12deg) translateZ(-620px); animation-timing-function: cubic-bezier(.1, .75, .2, 1); }
+        36% { transform: rotateX(13deg) rotateY(-21deg) rotateZ(-2deg) translateZ(0); animation-timing-function: cubic-bezier(.35, 0, .3, 1); }
+        100% { transform: rotateX(-7deg) rotateY(19deg) translateZ(70px); }
+      }
+      @keyframes sp-show { to { opacity: 1; } }
+      @keyframes sp-glint { from { opacity: 1; transform: translateX(-60%); } to { opacity: 0; transform: translateX(60%); } }
+      @keyframes sp-rise { from { transform: translateY(58%); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes sp-wipe { from { transform: translateX(-100%); } to { transform: none; } }
+      @keyframes sp-unwipe { from { transform: translateX(100%); } to { transform: none; } }
+      @keyframes sp-tip { from { opacity: 0; transform: translate3d(-46px, 34px, 70px) scale(.5); } to { opacity: 1; transform: translateZ(70px); } }
+      @keyframes sp-flare { 0% { opacity: 0; transform: translateZ(60px) scale(.2); } 32% { opacity: 1; transform: translateZ(60px) scale(1.25); } 100% { opacity: .34; transform: translateZ(60px) scale(1); } }
+      @keyframes sp-head { from { opacity: 0; transform: translate3d(0, -26px, 220px) scale(1.7); filter: blur(9px); } to { opacity: 1; transform: translateZ(62px); filter: blur(0); } }
+      @keyframes sp-letter { from { opacity: 0; transform: translate3d(0, 20px, 60px); filter: blur(10px); } to { opacity: 1; transform: none; filter: blur(0); } }
+      @keyframes sp-through { to { transform: translateZ(820px); } }
+      @keyframes sp-leave { 35% { opacity: 1; } to { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash *, #splash .tile::after { animation-duration: .01s !important; animation-delay: 0s !important; }
+        #splash.out, #splash.out .cam { animation: sp-leave .2s forwards !important; }
+      }
+    </style>
+    <div id="splash" aria-hidden="true">
+      <svg width="0" height="0" style="position:absolute">
+        <defs>
+          <linearGradient id="spB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d8e9b" /><stop offset="1" stop-color="#2b2c37" /></linearGradient>
+          <linearGradient id="spB3" x1=".8" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#aaf65c" /><stop offset=".45" stop-color="#5cae45" /><stop offset="1" stop-color="#20302b" /></linearGradient>
+          <linearGradient id="spR" gradientUnits="userSpaceOnUse" x1="250" y1="700" x2="730" y2="330"><stop offset="0" stop-color="#8f8f9c" /><stop offset=".28" stop-color="#d9d8e0" /><stop offset=".55" stop-color="#f1f0f2" /><stop offset=".76" stop-color="#b9e69a" /><stop offset="1" stop-color="#a6f55a" /></linearGradient>
+          <linearGradient id="spU" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4a4b59" /><stop offset="1" stop-color="#0d0e14" /></linearGradient>
+          <linearGradient id="spT" x1=".3" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#eaff9c" /><stop offset=".5" stop-color="#a4f84a" /><stop offset="1" stop-color="#35e01c" /></linearGradient>
+          <linearGradient id="spH" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fbfbfc" /><stop offset="1" stop-color="#b7b7c2" /></linearGradient>
+        </defs>
+      </svg>
+      <div class="sky"><i></i><i></i></div>
+      <div class="cam">
+        <div class="logo">
+          <div class="tile"></div>
+          <div class="bar b1"><svg viewBox="0 0 1000 1000"><path fill="url(#spB)" d="M315 765v-10c0-65 45-120 112-120h0q11 0 11 12v118Z" /></svg></div>
+          <div class="bar b2"><svg viewBox="0 0 1000 1000"><path fill="url(#spB)" d="M456 765V640c0-48 36-82 82-82h36q15 0 15 15v177q0 15-15 15Z" /></svg></div>
+          <div class="bar b3"><svg viewBox="0 0 1000 1000"><path fill="url(#spB3)" d="M610 765V550c0-46 36-82 82-82h38q31 0 31 31v186c0 46-34 80-80 80Z" /></svg></div>
+          <div class="ribbon"><div class="cut"><svg viewBox="0 0 1000 1000"><path fill="url(#spU)" d="M276 762C250 705 255 640 300 590c45-50 110-76 190-84-90 50-180 130-214 256Z" /><path fill="url(#spR)" d="M276 762C222 690 222 560 285 487c50-58 112-76 190-80 78-5 142-30 193-90l62 34c-44 84-112 136-222 152-94 14-168 34-212 92-36 48-32 110 0 167Z" /></svg></div></div>
+          <div class="flare"></div>
+          <div class="tip"><svg viewBox="0 0 1000 1000"><path fill="url(#spT)" stroke="url(#spT)" stroke-width="14" stroke-linejoin="round" d="M574 310 750 235q12-4 13 10l11 173-44-70q-24-34-62-38Z" /></svg></div>
+          <div class="head"><svg viewBox="0 0 1000 1000"><circle cx="428" cy="324" r="72" fill="url(#spH)" /></svg></div>
+        </div>
+        <div class="name"><span style="--i:0">G</span><span style="--i:1">r</span><span style="--i:2">o</span><span style="--i:3">w</span><span style="--i:4"> </span><span style="--i:5">M</span><span style="--i:6">a</span><span style="--i:7">t</span><span style="--i:8">e</span></div>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

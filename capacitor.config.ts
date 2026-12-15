@@ -12,6 +12,8 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     cleartext: isDev,
   },
+  // Until the page is drawn: the colour of the first screen, not white.
+  backgroundColor: '#08090a',
   android: {
     // Lets the https://localhost WebView reach the local dev backend over http (dev only).
     allowMixedContent: isDev,

@@ -4,6 +4,7 @@ import { SITE_URL } from '../services/inviteCode';
 import { STORAGE_KEY, forgetAccount, loadAccount, loadPhone, moveOldData, saveAccount } from '../services/accountStorage';
 import { AccountData } from '../services/accountMerge';
 import { useAccountSync } from './useAccountSync';
+import type { CelebrationEvent } from '../components/common/Celebration';
 import { ReferralStatus, isHigher, loadReferralStatus, rememberReferral, sendReferral, tierFrom } from '../services/referral';
 import { inviteOwner, listenForInviteLinks, pendingInvite } from '../services/invite';
 import { disablePush, enablePush, notifyGroup, notifyPartner, setReminderPrefs } from '../services/push';
@@ -376,6 +377,9 @@ interface AppContextType {
   };
 
   triggerConfetti: () => void;
+  /** The moment on the screen now (Celebration.tsx); more may wait behind it. */
+  celebration: CelebrationEvent | null;
+  endCelebration: () => void;
   toastMessage: string | null;
   showToast: (msg: string, undoAction?: () => void) => void;
   canUndo: boolean;
@@ -1019,6 +1023,10 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     setModalPayload(null);
   };
 
+  const [celebrations, setCelebrations] = useState<CelebrationEvent[]>([]);
+  const celebrate = (event: CelebrationEvent) => setCelebrations((prev) => [...prev, event]);
+  const endCelebration = () => setCelebrations((prev) => prev.slice(1));
+
   const triggerConfetti = () => {
     try {
       confetti({
@@ -1406,6 +1414,14 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     () => computeTrust(myCheckIns, user.growth || defaultGrowth, today),
     [myCheckIns, user.growth, today]
   );
+  // Only a check-in just sent here is celebrated: the score also moves while old ones are loading.
+  const trustBefore = useRef<number | null>(null);
+  useEffect(() => {
+    const from = trustBefore.current;
+    if (from === null || trust.score <= from) return;
+    trustBefore.current = null;
+    celebrate({ kind: 'trust', from, to: trust.score });
+  }, [trust.score]);
   const myDates = useMemo(() => onTimeDates(myCheckIns), [myCheckIns]);
   const personalStreak = streak(today, myDates);
 
@@ -1467,6 +1483,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       proofUrl = await uploadProofFile(myUidForGrowth, today, input.proofFile, input.proofExt || 'bin');
     }
     const isFirstToday = !todayCheckIn;
+    trustBefore.current = trust.score;
+    window.setTimeout(() => (trustBefore.current = null), 10_000);
     await saveCheckInLive(
       {
         uid: myUidForGrowth,
@@ -1491,7 +1509,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         checkInDate: today,
       });
     }
-    triggerConfetti();
+    // With proof the trust score has its own moment instead.
+    if (trustBefore.current !== null) triggerConfetti();
     showToast(t(`Check-in yuborildi! +${points} ball`, `Check-in отправлен! +${points}`, `Check-in sent! +${points} points`));
   };
 
@@ -1521,14 +1540,23 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   useEffect(() => {
     if (activeModal === 'pro' || activeModal === 'invite-friend') refreshReferral();
   }, [activeModal]);
+  // A friend came since the last look. Before the tier below, so "3/3" is seen first, then PRO.
+  useEffect(() => {
+    if (!referral) return;
+    const seen = loadAccount<number | null>(accountUid, 'friendsSeen', null);
+    if (seen !== referral.count) saveAccount(accountUid, 'friendsSeen', referral.count);
+    // The first look on this phone only remembers the number.
+    if (seen === null || referral.count <= seen) return;
+    const goal = seen < referral.needed ? 'PRO' : seen < referral.ultraNeeded ? 'ULTRA' : null;
+    const needed = goal === 'ULTRA' ? referral.ultraNeeded : referral.needed;
+    celebrate({ kind: 'friend', from: seen, to: goal ? Math.min(referral.count, needed) : referral.count, needed, goal });
+  }, [referral]);
   useEffect(() => {
     const opened = referral?.tier;
     // Only ever up: what was opened stays open.
     if (!opened || opened === 'free' || !isHigher(opened, tier)) return;
     setUser((prev) => ({ ...prev, isPro: true, tier: opened }));
-    triggerConfetti();
-    const [icon, name] = opened === 'ultra' ? ['💎', 'ULTRA'] : ['👑', 'PRO'];
-    showToast(t(`${icon} ${name} ochildi! Rahmat, do‘stlaringiz keldi`, `${icon} ${name} открыт! Спасибо, друзья пришли`, `${icon} ${name} unlocked! Thanks for bringing friends`));
+    celebrate({ kind: 'tier', tier: opened, perDay: referral!.aiPerDay[opened] });
   }, [referral?.tier, tier]);
   // The code this person came with, when the server has not heard of it yet.
   useEffect(() => {
@@ -1646,8 +1674,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         .catch(() => {});
     }
     track(AnalyticsEvent.FirstPartnerConnected, { personId });
-    triggerConfetti();
-    showToast(t(`${person?.name || 'Sherigingiz'} bilan sheriklik boshlandi! 🎉`, `Вы теперь партнёры: ${person?.name || 'новый партнёр'}! 🎉`, `You and ${person?.name || 'your partner'} are partners now! 🎉`));
+    celebrate({ kind: 'partner', id: personId, name: person?.name || t('Sherigingiz', 'Ваш партнёр', 'Your partner') });
   };
 
   const rejectConnectionRequest = (personId: string) => {
@@ -1905,9 +1932,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
             'match',
             'chat'
           );
-          if (notificationsAllowed('match')) {
-            showToast(t(`🤝 ${toName} so'rovingizni qabul qildi`, `🤝 ${toName} принял(а) запрос`, `🤝 ${toName} accepted`));
-          }
+          celebrate({ kind: 'partner', id: r.toUid, name: toName });
         } else if (r.status === 'rejected' && !incoming) {
           pushNotification(
             t('So‘rov rad etildi', 'Запрос отклонён', 'Request declined'),
@@ -3565,6 +3590,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         closeModal,
         todayProgress,
         triggerConfetti,
+        celebration: celebrations[0] || null,
+        endCelebration,
         toastMessage,
         showToast,
         canUndo,

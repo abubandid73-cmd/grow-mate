@@ -78,7 +78,7 @@ try {
 
   // The third friend comes while the app is open.
   await p.eval(`localStorage.setItem('e2e_count', '3'); document.dispatchEvent(new Event('visibilitychange'))`);
-  await sleep(700);
+  await sleep(5000); // First "3/3", then PRO (celebrate.mjs looks at both).
   await p.shot(`${OUT}/pro-3-unlocked.png`);
   check('PRO unlocks with a message', (await p.text()).includes('PRO ochildi!'));
   check('profile says so', (await p.text()).includes('ULTRA’ni bepul oching · 3/10') && (await p.eval(`!!document.querySelector('.tier-avatar.tier-pro')`)));
