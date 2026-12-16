@@ -100,7 +100,7 @@ const WEBM = `data:audio/webm;codecs=opus;base64,${Buffer.from('fake-webm-bytes'
 
   // Not an admin yet: nothing.
   let out = await after(() => say(STRANGER, '/odamlar'), 1, 1500);
-  check('a stranger gets no answer', out.length === 0, out);
+  check('a stranger gets only “admins only”', out.length === 1 && /faqat adminlar uchun/.test(out[0].text || '') && !/Foydalanuvchilar/.test(out[0].text || ''), out);
   out = await after(() => press(STRANGER, 'u:aziz'), 1, 1500);
   check('a stranger’s button press shows nothing', !out.some((s) => s.method === 'sendMessage'), out);
 
