@@ -390,7 +390,11 @@ export async function handleAdminCommand(db: Firestore, cmd: BotCommand): Promis
   }
 
   const admins = await adminChats(db);
-  if (!admins.includes(cmd.chatId)) return; // Other commands are only for admins; others get no answer.
+  if (!admins.includes(cmd.chatId)) {
+    // The admin commands are no secret; saying so beats silence (an admin who has not claimed yet).
+    if (ADMIN_COMMANDS.has(name)) await sendBotMessage(cmd.chatId, 'Bu buyruq faqat adminlar uchun. Admin bo‘lish: /admin KOD');
+    return;
+  }
 
   if (name === '/yordam' || name === '/help') {
     await sendBotMessage(cmd.chatId, ADMIN_HELP);
@@ -405,6 +409,10 @@ export async function handleAdminCommand(db: Firestore, cmd: BotCommand): Promis
     await handleAgentCommand(db, cmd.chatId, name, args);
   }
 }
+
+const ADMIN_COMMANDS = new Set([
+  '/stats', '/yordam', '/help', '/report_off', '/report_on', '/odamlar', '/users', '/qidir', '/tahlil', '/jonli_off', '/jonli_on',
+]);
 
 const ADMIN_HELP = [
   '/stats: umumiy statistika',
