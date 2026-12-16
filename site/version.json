@@ -3,8 +3,8 @@
   "version": "1.31",
   "minBuild": 0,
   "notes": {
-    "uz": "Bosh sahifa qulayroq: AI tugmasi check-in kartasini yopmaydi, chatdagi statistika ixchamroq, yorug‘ mavzuda matnlar o‘qilishi osonroq.",
-    "ru": "Главный экран удобнее: кнопка AI не закрывает карточку чек-ина, статистика в чате компактнее, в светлой теме текст читается легче.",
-    "en": "A friendlier Home: the AI button no longer covers the check-in card, chat stats are more compact, and text is easier to read in the light theme."
+    "uz": "Bosh sahifa qulayroq: AI tugmasi check-in kartasini yopmaydi, chatdagi statistika ixchamroq, yorug‘ mavzuda matnlar o‘qilishi osonroq. Maxfiylik: Grow Mate jamoasi endi ilovani yaxshilash va sizga yordam berish uchun check-in va isbotlarni ko‘rishi mumkin (growmate.website/privacy).",
+    "ru": "Главный экран удобнее: кнопка AI не закрывает карточку чек-ина, статистика в чате компактнее, в светлой теме текст читается легче. Конфиденциальность: команда Grow Mate теперь может видеть чек-ины и пруфы, чтобы улучшать приложение и помогать вам (growmate.website/privacy).",
+    "en": "A friendlier Home: the AI button no longer covers the check-in card, chat stats are more compact, and text is easier to read in the light theme. Privacy: the Grow Mate team can now see check-ins and proofs to improve the app and help you (growmate.website/privacy)."
   }
 }
