@@ -3,7 +3,8 @@ import { Express, Request, Response } from 'express';
 import { FieldValue, Firestore, getFirestore } from 'firebase-admin/firestore';
 import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
 import { rateLimit } from './rateLimit';
-import { BotCommand, botRunning, sendBotMessage, setBotCommandHandler } from './telegramBot';
+import { analysisMessage, handleAgentCallback, handleAgentCommand, loadAgentUsers, startLiveFeed, summarize } from './adminAgent';
+import { BotCommand, botRunning, sendBotMessage, setBotCallbackHandler, setBotCommandHandler } from './telegramBot';
 import { usageDay } from './tiers';
 
 /**
@@ -383,7 +384,7 @@ export async function handleAdminCommand(db: Firestore, cmd: BotCommand): Promis
     await adminDoc(db).set({ chatIds: FieldValue.arrayUnion(cmd.chatId) }, { merge: true });
     await sendBotMessage(
       cmd.chatId,
-      '✅ Siz endi Grow Mate admini siz.\n\n/stats: hozirgi statistika\nHar kuni soat 09:00 da (Toshkent) hisobot keladi.\n/report_off: ertalabki hisobotni o‘chirish'
+      `✅ Siz endi Grow Mate admini siz.\n\n${ADMIN_HELP}`
     );
     return;
   }
@@ -391,15 +392,30 @@ export async function handleAdminCommand(db: Firestore, cmd: BotCommand): Promis
   const admins = await adminChats(db);
   if (!admins.includes(cmd.chatId)) return; // Other commands are only for admins; others get no answer.
 
-  if (name === '/stats') {
+  if (name === '/yordam' || name === '/help') {
+    await sendBotMessage(cmd.chatId, ADMIN_HELP);
+  } else if (name === '/stats') {
     await sendBotMessage(cmd.chatId, '⏳ Hisoblanmoqda…');
     await sendBotMessage(cmd.chatId, statsMessage(await currentStats(db)));
   } else if (name === '/report_off' || name === '/report_on') {
     const on = name === '/report_on';
     await adminDoc(db).set({ muted: on ? FieldValue.arrayRemove(cmd.chatId) : FieldValue.arrayUnion(cmd.chatId) }, { merge: true });
     await sendBotMessage(cmd.chatId, on ? 'Ertalabki hisobot yoqildi.' : 'Ertalabki hisobot o‘chirildi. Qayta yoqish: /report_on');
+  } else {
+    await handleAgentCommand(db, cmd.chatId, name, args);
   }
 }
+
+const ADMIN_HELP = [
+  '/stats: umumiy statistika',
+  '/odamlar: hamma foydalanuvchilar, har birining kartasi',
+  '/qidir ism: odamni ismi bo‘yicha topish',
+  '/tahlil: kim yangi, kim sustlashyapti, kim faol',
+  '/jonli_off, /jonli_on: check-in xabarlarini o‘chirish / yoqish',
+  '/report_off, /report_on: ertalabki hisobot',
+  '',
+  'Yangi odam qo‘shilganda va har bir check-in’da xabar keladi. Har kuni 09:00 da (Toshkent) hisobot va tahlil keladi.',
+].join('\n');
 
 /** Every morning at 09:00 in Tashkent, once a day even across restarts. */
 const REPORT_HOUR = 9;
@@ -418,7 +434,11 @@ async function sendDailyReport(db: Firestore, now = Date.now()) {
   });
   if (!send?.length) return;
   const text = statsMessage(await currentStats(db, now));
-  for (const chatId of send) await sendBotMessage(chatId, text);
+  const analysis = analysisMessage((await loadAgentUsers(db, now)).map((u) => summarize(u, now)), now);
+  for (const chatId of send) {
+    await sendBotMessage(chatId, text);
+    await sendBotMessage(chatId, analysis);
+  }
 }
 
 export function startAnalyticsBot() {
@@ -426,6 +446,10 @@ export function startAnalyticsBot() {
   if (!app || !botRunning()) return;
   const db = getFirestore(app);
   setBotCommandHandler((cmd) => handleAdminCommand(db, cmd));
+  setBotCallbackHandler(async (cb) => {
+    if ((await adminChats(db)).includes(cb.chatId)) await handleAgentCallback(db, cb);
+  });
+  startLiveFeed(db);
   setInterval(() => {
     sendDailyReport(db).catch((err) => console.error('[analytics] daily report failed', err));
   }, 60_000).unref();

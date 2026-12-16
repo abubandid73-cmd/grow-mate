@@ -140,11 +140,86 @@ let commandHandler: ((cmd: BotCommand) => Promise<void>) | null = null;
 export function setBotCommandHandler(handler: (cmd: BotCommand) => Promise<void>) {
   commandHandler = handler;
 }
+/** A button under a message; `data` comes back to the callback handler (at most 64 bytes). */
+export interface BotButton {
+  text: string;
+  data: string;
+}
+export interface BotCallback {
+  id: string;
+  chatId: number;
+  fromId: number;
+  data: string;
+}
+/** Button presses other than the login approval (server/adminAgent.ts). */
+let callbackHandler: ((cb: BotCallback) => Promise<void>) | null = null;
+export function setBotCallbackHandler(handler: (cb: BotCallback) => Promise<void>) {
+  callbackHandler = handler;
+}
+
 /** True where this server runs the bot (only one server may poll it). */
 export const botRunning = () => Boolean(botToken);
-export async function sendBotMessage(chatId: number, html: string): Promise<boolean> {
-  const res = await tgCall('sendMessage', { chat_id: chatId, parse_mode: 'HTML', text: html, disable_web_page_preview: true }, 15000).catch(() => null);
+
+/** Telegram allows 4096 characters a message: longer text is cut at a line break. */
+const MAX_TEXT = 4000;
+export async function sendBotMessage(chatId: number, html: string, buttons?: BotButton[][]): Promise<boolean> {
+  let text = html;
+  if (text.length > MAX_TEXT) {
+    const cut = text.lastIndexOf('\n', MAX_TEXT);
+    text = `${text.slice(0, cut > 0 ? cut : MAX_TEXT)}\n…`;
+  }
+  const res = await tgCall(
+    'sendMessage',
+    {
+      chat_id: chatId,
+      parse_mode: 'HTML',
+      text,
+      disable_web_page_preview: true,
+      ...(buttons?.length
+        ? { reply_markup: { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data.slice(0, 64) }))) } }
+        : {}),
+    },
+    15000
+  ).catch(() => null);
+  if (!res?.ok) console.warn('[bot] message not sent', res?.description || '');
   return Boolean(res?.ok);
+}
+
+export async function answerBotCallback(id: string, text?: string): Promise<void> {
+  await tgCall('answerCallbackQuery', { callback_query_id: id, ...(text ? { text } : {}) }).catch(() => null);
+}
+
+/** A photo, voice note or file, uploaded from memory. */
+export async function sendBotFile(
+  chatId: number,
+  kind: 'photo' | 'voice' | 'document',
+  data: Buffer,
+  filename: string,
+  mime: string,
+  caption?: string
+): Promise<boolean> {
+  if (!botToken) return false;
+  const method = { photo: 'sendPhoto', voice: 'sendVoice', document: 'sendDocument' }[kind];
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  if (caption) {
+    form.append('caption', caption);
+    form.append('parse_mode', 'HTML');
+  }
+  form.append(kind, new Blob([new Uint8Array(data)], { type: mime }), filename);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60_000);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, { method: 'POST', body: form, signal: controller.signal });
+    const json = (await res.json()) as { ok?: boolean; description?: string };
+    if (!json.ok) console.warn(`[bot] ${method} failed`, json.description || '');
+    return Boolean(json.ok);
+  } catch (err) {
+    console.warn(`[bot] ${method} failed`, (err as Error).message);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function handleTelegramUpdate(update: any) {
@@ -229,7 +304,15 @@ async function handleTelegramUpdate(update: any) {
     const cq = update.callback_query;
     const data = String(cq.data || '');
     const fromId = String(cq.from?.id || '');
-    if (!data.startsWith('approve_')) return;
+    if (!data.startsWith('approve_')) {
+      const chatId = Number(cq.message?.chat?.id);
+      if (callbackHandler && chatId) {
+        await callbackHandler({ id: String(cq.id), chatId, fromId: Number(fromId), data }).catch((err) =>
+          console.error('[bot] button failed', err)
+        );
+      }
+      return;
+    }
 
     const sessionId = data.slice('approve_'.length);
     const session = sessions.get(sessionId);

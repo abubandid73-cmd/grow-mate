@@ -24,7 +24,9 @@ Nothing touches the real Firebase project.
 15. Usage events from the app (one start a day, check-in, nothing people wrote, kept while offline): `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/analytics.mjs`
 16. The server's numbers and Telegram report: `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/analytics-server.ts`
 17. Design: Home, chat and profile in both themes on three phone heights, and that the AI button leaves the check-in card readable: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/design.mjs /tmp/gm-shots`
-18. A preview video of the animations (slowed down while filming, so it plays smoothly):
+18. The admins' agent in Telegram (/odamlar, cards, proofs, new people and check-ins as they happen), with a pretend Telegram:
+    `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/agent.ts`
+19. A preview video of the animations (slowed down while filming, so it plays smoothly):
     ```bash
     node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/video/film.mjs /tmp/gm-film
     swiftc -O scripts/e2e/video/movie.swift -o /tmp/gm-movie && /tmp/gm-movie /tmp/gm-film/list.json ~/Desktop/animations.mp4 412 914
