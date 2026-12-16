@@ -79,7 +79,7 @@ The bot uses long polling: run it on one server only. Two servers with the same 
 Admins (`/admin <ADMIN_CLAIM_CODE>` once) also get the agent of `server/adminAgent.ts`: a message for every new person
 and every check-in, `/odamlar` (everyone, a card per person), `/qidir`, `/tahlil` and the analysis after the 09:00 report.
 `ADMIN_CONTENT=1` in `.env` (on since 2026-12-16) adds task titles and proofs; `/privacy` then says the team sees them,
-so never turn it on without that page. There is no ffmpeg on the server, so voice proofs (WebM) arrive as files, not voice notes.
+so never turn it on without that page. ffmpeg (installed 2026-12-16, `apt-get install --no-install-recommends ffmpeg`) turns voice proofs (WebM) into Telegram voice notes; without it they arrive as files.
 
 ## Backups
 
