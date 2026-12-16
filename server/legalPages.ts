@@ -5,6 +5,8 @@ import { Express, Request, Response } from 'express';
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
 const UPDATED = '2026-12-15';
+/** The day the team started to see check-ins and proofs (ADMIN_CONTENT=1). */
+const ADMIN_CONTENT_UPDATED = '2026-12-16';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -47,11 +49,14 @@ ${body}
 
 function privacyHtml(): string {
   const contact = contactHtml();
+  // With ADMIN_CONTENT=1 the Grow Mate team sees check-ins and proofs in its Telegram bot (server/adminAgent.ts).
+  const team = process.env.ADMIN_CONTENT?.trim() === '1';
+  const updated = team ? ADMIN_CONTENT_UPDATED : UPDATED;
   return page(
     'Maxfiylik siyosati / Privacy Policy',
     `
 <h1>Maxfiylik siyosati</h1>
-<p class="muted">Grow Mate · Oxirgi yangilanish: ${UPDATED}</p>
+<p class="muted">Grow Mate · Oxirgi yangilanish: ${updated}</p>
 
 <h2>Qanday ma’lumot yig‘amiz</h2>
 <ul>
@@ -82,7 +87,11 @@ function privacyHtml(): string {
 <h2>Kim ko‘radi</h2>
 <ul>
   <li><b>Hamma foydalanuvchilar:</b> profilingiz (ism, rasm, yosh, shahar, bio, maqsadlar, streak), maqsad e’lonlari, jamoalar va guruh chatlari.</li>
-  <li><b>Faqat tasdiqlangan sherigingiz:</b> check-in’laringiz va isbotlaringiz.</li>
+  <li><b>${team ? 'Tasdiqlangan sherigingiz va Grow Mate jamoasi' : 'Faqat tasdiqlangan sherigingiz'}:</b> check-in’laringiz va isbotlaringiz.${
+    team
+      ? ' Jamoa ularni ilova sifatini yaxshilash, sizga yordam berish va suiiste’molni to‘xtatish uchun Telegram’dagi xizmat botida ko‘radi; bu bot faqat jamoa adminlariga ochiq.'
+      : ''
+  }</li>
   <li><b>Faqat o‘zingiz:</b> vazifalaringiz, AI rejangiz va ilova sozlamalaringiz.</li>
   <li><b>Faqat ikki tomon:</b> shaxsiy (1:1) chat va sheriklik so‘rovlari.</li>
 </ul>
@@ -105,7 +114,7 @@ function privacyHtml(): string {
 <hr>
 
 <h1>Privacy Policy</h1>
-<p class="muted">Grow Mate · Last updated: ${UPDATED}</p>
+<p class="muted">Grow Mate · Last updated: ${updated}</p>
 
 <h2>What we collect</h2>
 <ul>
@@ -129,7 +138,11 @@ function privacyHtml(): string {
 <h2>Who can see it</h2>
 <ul>
   <li><b>All users:</b> your profile (name, photo, age, city, bio, goals, streak), goal posts, teams and group chats.</li>
-  <li><b>Only your accepted partner:</b> your check-ins and proofs.</li>
+  <li><b>${team ? 'Your accepted partner and the Grow Mate team' : 'Only your accepted partner'}:</b> your check-ins and proofs.${
+    team
+      ? ' The team views them in its own Telegram service bot, open only to team admins, to improve the app, help you and stop abuse.'
+      : ''
+  }</li>
   <li><b>Only you:</b> your tasks, AI plan and app settings.</li>
   <li><b>Only the two people involved:</b> 1:1 chats and partner requests.</li>
 </ul>

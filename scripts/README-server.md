@@ -76,6 +76,11 @@ APK and the site. With the old rules the app works, but nothing is saved to the 
 
 The bot uses long polling: run it on one server only. Two servers with the same `TELEGRAM_BOT_TOKEN` fight over updates (HTTP 409).
 
+Admins (`/admin <ADMIN_CLAIM_CODE>` once) also get the agent of `server/adminAgent.ts`: a message for every new person
+and every check-in, `/odamlar` (everyone, a card per person), `/qidir`, `/tahlil` and the analysis after the 09:00 report.
+`ADMIN_CONTENT=1` in `.env` (on since 2026-12-16) adds task titles and proofs; `/privacy` then says the team sees them,
+so never turn it on without that page. There is no ffmpeg on the server, so voice proofs (WebM) arrive as files, not voice notes.
+
 ## Backups
 
 Run one now: `sudo systemctl start growmate-backup`. Each file is gzipped JSON of every collection and subcollection;
