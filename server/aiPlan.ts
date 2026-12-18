@@ -1,6 +1,6 @@
+import { getStore } from './store';
 import { Express, Request, Response } from 'express';
-import { getFirestore } from 'firebase-admin/firestore';
-import { getAdminApp, requireAuth } from './firebaseAdmin';
+import { requireAuth } from './auth';
 import { AiUsage, aiUsage, returnAiMessage, takeAiMessage } from './tiers';
 
 /**
@@ -263,14 +263,14 @@ export function registerAiRoutes(app: Express) {
     const chat = parseChatRequest(req.body);
     if (!chat) return res.status(400).json({ error: 'BAD_CHAT_REQUEST' });
 
-    const uid = (req as any).firebaseUser?.uid || req.ip || 'unknown';
+    const uid = (req as any).user?.uid || req.ip || 'unknown';
     const retryAfter = overUserLimit(uid);
     if (retryAfter) {
       res.setHeader('Retry-After', String(retryAfter));
       return res.status(429).json({ error: 'RATE_LIMITED' });
     }
 
-    const db = getFirestore(getAdminApp()!);
+    const db = getStore();
     let usage: (AiUsage & { ok: boolean }) | null = null;
     try {
       usage = await takeAiMessage(db, uid);
@@ -302,7 +302,7 @@ export function registerAiRoutes(app: Express) {
 
   app.post('/api/ai/usage', requireAuth, async (req: Request, res: Response) => {
     try {
-      return res.json(await aiUsage(getFirestore(getAdminApp()!), (req as any).firebaseUser.uid));
+      return res.json(await aiUsage(getStore(), (req as any).user.uid));
     } catch (err) {
       console.error('[ai] usage failed:', err);
       return res.status(500).json({ error: 'AI_USAGE_FAILED' });

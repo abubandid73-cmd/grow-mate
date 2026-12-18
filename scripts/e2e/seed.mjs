@@ -1,30 +1,11 @@
-// Fills the local Firestore emulator with a test world for the end-to-end check (see README.md).
-// Writes with the emulator's "owner" token, so rules are bypassed only for this setup step.
+// Fills the local test server with a test world for the end-to-end check (see README.md).
+// Writes past the rules (POST /api/test/store), only for this setup step.
 //
 //   me (aaa_me, "Aziz")  has two partners, zzz_bek ("Bek") and zzz_cho ("Cho"), whose ids sort
 //   after 120 filler users, so they are NOT in the app's first page of 100 users.
 //   u_dil ("Dilnoza") is a free candidate with the same goal.
 
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
-const HEAD = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
-
-function toValue(v) {
-  if (v === null || v === undefined) return { nullValue: null };
-  if (typeof v === 'boolean') return { booleanValue: v };
-  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-  if (typeof v === 'string') return { stringValue: v };
-  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
-  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toValue(x)])) } };
-}
-
-async function put(path, data) {
-  const res = await fetch(`${BASE}/${path}`, {
-    method: 'PATCH',
-    headers: HEAD,
-    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, x]) => [k, toValue(x)])) }),
-  });
-  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
-}
+import { put, reset } from './store.mjs';
 
 const today = new Date().toISOString().slice(0, 10);
 const growth = {
@@ -37,7 +18,7 @@ const user = (uid, name, extra = {}) => ({
 });
 const minutesAgo = (m) => new Date(Date.now() - m * 60_000).toISOString();
 
-await fetch(`${BASE.replace('/v1/', '/emulator/v1/')}`, { method: 'DELETE' });
+await reset();
 
 await put('users/aaa_me', user('aaa_me', 'Aziz'));
 for (let i = 0; i < 120; i++) {

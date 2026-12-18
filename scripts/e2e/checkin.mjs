@@ -1,8 +1,8 @@
 // Check-in: twice a day, without internet, and with the app closed before it went out (see README.md).
 //   node --experimental-websocket scripts/e2e/checkin.mjs
 import { launch, sleep } from './cdp.mjs';
+import { del, get } from './store.mjs';
 const APP = (process.env.APP_URL || 'http://127.0.0.1:5174/') + '?testUid=u_dil&testName=Dilnoza';
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
 const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -10,20 +10,19 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures++;
 };
 const stored = async () => {
-  const f = (await (await fetch(`${BASE}/users/u_dil/checkins/${today}`, { headers: { Authorization: 'Bearer owner' } })).json()).fields;
-  return f ? (f.items?.arrayValue?.values || []).map((v) => v.mapValue.fields.title.stringValue) : null;
+  const f = await get(`users/u_dil/checkins/${today}`);
+  return f ? (f.items || []).map((v) => v.title) : null;
 };
-const forget = () => fetch(`${BASE}/users/u_dil/checkins/${today}`, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } });
+const forget = () => del(`users/u_dil/checkins/${today}`);
 const until = async (fn, ms = 8000) => { for (let i = 0; i < ms; i += 200) { if (await fn()) return true; await sleep(200); } return false; };
 
 const browser = await launch({ port: 9391 });
 try {
   const p = await browser.newPhone('Dilnoza', { width: 412, height: 914 });
-  // DevTools "offline" does not cut a connection that is already open, so Firestore could still deliver the write.
-  // Blocking new requests to the emulator stops it for real: a write is sent as a new request.
+  // DevTools "offline" may leave the open WebSocket to the server alone; blocking it too stops it for real.
   const net = async (offline) => {
     await p.cdp('Network.enable');
-    await p.cdp('Network.setBlockedURLs', { urls: offline ? ['*127.0.0.1:8080*'] : [] });
+    await p.cdp('Network.setBlockedURLs', { urls: offline ? ['*/api/live*'] : [] });
     await p.cdp('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   };
   const open = async () => { await p.eval(`document.querySelector('button[aria-label="Check-in"]').click()`); await sleep(900); };
@@ -67,10 +66,16 @@ try {
   // The app is closed before it went out, and opened again online.
   // The write was blocked above, so the server has not got it; removing it anyway makes sure.
   check('the server did not get it while offline', (await stored()) === null, String(await stored()));
+  // Killed before it went out: the browser may still let the write through while the page closes, so put
+  // the phone back as it was (the check-in waiting on it) and the server without it.
+  const KEY = 'growmate_clean_zero_v2@u_dil_checkInOutbox';
+  const waiting = await p.eval(`localStorage.getItem('${KEY}')`);
   await p.goto('about:blank', 300);
   await net(false);
   await forget();
-  
+  await p.goto(new URL('/src/main.tsx', APP).href, 800);
+  await p.eval(`localStorage.setItem('${KEY}', ${JSON.stringify(waiting)})`);
+
   await p.goto(APP, 6000);
   check('opened again, it is sent', await until(async () => (await stored())?.join() === 'Internetsiz ish', 8000), String(await stored()));
   await p.reload(5000);

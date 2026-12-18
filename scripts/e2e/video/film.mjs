@@ -3,13 +3,13 @@
 //   node --experimental-websocket scripts/e2e/video/film.mjs <frames dir>
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { launch, sleep } from '../cdp.mjs';
+import { put } from '../store.mjs';
 
 const DIR = process.argv[2] || 'e2e-film';
 rmSync(DIR, { recursive: true, force: true });
 mkdirSync(DIR, { recursive: true });
 const SLOW = 4;
 const APP = (process.env.APP_URL || 'http://127.0.0.1:5174/') + '?testUid=u_dil&testName=Dilnoza';
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
 const frames = [];
 let next = 0;
 
@@ -56,8 +56,7 @@ async function shoot(start, ms) {
 const request = (status) => {
   const now = new Date().toISOString();
   const f = { id: 'req__m003__u_dil', fromUid: 'u_dil', fromName: 'Dilnoza', toUid: 'm003', toName: 'Filler', status, createdAt: now, updatedAt: now };
-  return fetch(`${BASE}/connection_requests/${f.id}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { stringValue: v }])) }) });
+  return put(`connection_requests/${f.id}`, f);
 };
 const friends = (n) => p.eval(`localStorage.setItem('e2e_count', '${n}'); document.dispatchEvent(new Event('visibilitychange'))`);
 

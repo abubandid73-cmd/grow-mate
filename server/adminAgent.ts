@@ -2,7 +2,7 @@ import { execFile } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { FieldValue, Firestore } from 'firebase-admin/firestore';
+import { DocumentData, FieldValue, Firestore } from './store';
 import { addDays } from './analytics';
 import { BotCallback, BotButton, answerBotCallback, sendBotFile, sendBotMessage } from './telegramBot';
 import { usageDay } from './tiers';
@@ -571,7 +571,7 @@ async function announceCheckin(db: Firestore, uid: string, c: AgentCheckin, agai
   }
 }
 
-export function checkinFromDoc(data: FirebaseFirestore.DocumentData, id: string): AgentCheckin {
+export function checkinFromDoc(data: DocumentData, id: string): AgentCheckin {
   const items = Array.isArray(data.items) ? data.items : [];
   return {
     date: String(data.date || id),

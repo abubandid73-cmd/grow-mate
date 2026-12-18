@@ -2,11 +2,10 @@
 //   node --experimental-websocket scripts/e2e/celebrate.mjs <screenshot dir>
 import { mkdirSync } from 'node:fs';
 import { launch, sleep } from './cdp.mjs';
+import { put } from './store.mjs';
 const OUT = process.argv[2] || 'e2e-shots';
 mkdirSync(OUT, { recursive: true });
 const APP = process.env.APP_URL || 'http://127.0.0.1:5174/';
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
-const HEAD = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 let failures = 0;
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${!ok && detail ? `\n      ${detail}` : ''}`);
@@ -20,7 +19,7 @@ const request = (from, to, status) => {
   const [x, y] = [from, to].sort();
   const now = new Date().toISOString();
   const f = { id: `req__${x}__${y}`, fromUid: from, fromName: 'Dilnoza', toUid: to, toName: 'Filler 3', status, createdAt: now, updatedAt: now };
-  return fetch(`${BASE}/connection_requests/${f.id}`, { method: 'PATCH', headers: HEAD, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { stringValue: v }])) }) });
+  return put(`connection_requests/${f.id}`, f);
 };
 const API = `window.gmTestApi = async (path) => {
   const n = Number(localStorage.getItem('e2e_count') || 0); const tier = n >= 10 ? 'ultra' : n >= 3 ? 'pro' : 'free';

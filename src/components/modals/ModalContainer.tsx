@@ -30,7 +30,7 @@ import { TierAvatar, TierLabel } from '../common/TierBadge';
 import { tierFrom } from '../../services/referral';
 import { AboutSheet, SupportSheet } from './HelpSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf } from '../../services/initialData';
-import { apiPageUrl, openExternalPage } from '../../services/firebase';
+import { apiPageUrl, openExternalPage } from '../../services/auth';
 import { timeAgo } from '../../services/format';
 import { time24 } from '../../services/tasks';
 import { TaskPriority } from '../../types';

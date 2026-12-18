@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pairRequestId, resolveEvent, resolveGroupMessage, tokensByLang } from './push';
+import { pairRequestId, pruneInboxes, pushToUser, readInbox, resolveEvent, resolveGroupMessage } from './push';
+import { Store } from './store';
 
 /** Minimal stand-in for the Admin Firestore: only `doc(path).get()`. */
 function fakeDb(docs: Record<string, Record<string, unknown>>) {
@@ -116,10 +117,15 @@ describe('push languages', () => {
     }
   });
 
-  it('sorts phones by language; unknown or missing means Uzbek', () => {
-    const groups = tokensByLang([
-      { token: 'a', lang: 'ru' }, { token: 'b' }, { token: 'c', lang: 'xx' }, { token: 'd', lang: 'ru' }, { token: '', lang: 'en' },
-    ]);
-    expect(Object.fromEntries(groups)).toEqual({ ru: ['a', 'd'], uz: ['b', 'c'] });
+  it('leaves notifications in the inbox, in each phone\'s language, and prunes old ones', async () => {
+    const db = new Store(':memory:');
+    const text = { uz: { title: 'Salom', body: 'u' }, ru: { title: 'Привет', body: 'r' }, en: { title: 'Hi', body: 'e' } };
+    await pushToUser(db, A, { text, screen: 'chat', thread: B });
+    const [item] = await readInbox(db, A, 0, 'ru');
+    expect(item).toMatchObject({ title: 'Привет', body: 'r', screen: 'chat', thread: B });
+    expect(await readInbox(db, A, item.at, 'ru')).toEqual([]);
+    expect(await readInbox(db, B, 0, 'uz')).toEqual([]);
+    expect(await pruneInboxes(db, Date.now() + 4 * 24 * 3600_000)).toBe(1);
+    expect(await readInbox(db, A, 0, 'uz')).toEqual([]);
   });
 });

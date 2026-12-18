@@ -1,7 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore';
-import { firestoreDb } from './firebase';
+import { db, deleteDoc, doc, getDoc, setDoc } from './db';
 import { parseInviteCode } from './inviteCode';
 
 /**
@@ -18,14 +17,14 @@ export async function myInviteCode(uid: string, makeCode: () => string): Promise
   const saved = localStorage.getItem(key);
   if (saved) return saved;
   const code = makeCode();
-  const write = setDoc(doc(firestoreDb, 'invites', code), { uid, createdAt: new Date().toISOString() });
-  // Offline, Firestore would wait for the network without ever failing.
+  const write = setDoc(doc(db, 'invites', code), { uid, createdAt: new Date().toISOString() });
+  // Offline, the write would wait for the network without ever failing.
   const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('TIMEOUT')), 10_000));
   try {
     await Promise.race([write, timeout]);
   } catch (err) {
     // The write may still be queued: do not leave a code nobody knows.
-    write.then(() => deleteDoc(doc(firestoreDb, 'invites', code))).catch(() => {});
+    write.then(() => deleteDoc(doc(db, 'invites', code))).catch(() => {});
     throw err;
   }
   localStorage.setItem(key, code);
@@ -34,7 +33,7 @@ export async function myInviteCode(uid: string, makeCode: () => string): Promise
 
 /** Whose link this is; null when there is no such code. Throws when offline. */
 export async function inviteOwner(code: string): Promise<string | null> {
-  const snap = await getDoc(doc(firestoreDb, 'invites', code));
+  const snap = await getDoc(doc(db, 'invites', code));
   const uid = snap.exists() ? snap.data().uid : null;
   return typeof uid === 'string' && uid ? uid : null;
 }

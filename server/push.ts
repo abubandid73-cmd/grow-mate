@@ -1,14 +1,12 @@
 import { Express, Response } from 'express';
-import { Firestore, getFirestore } from 'firebase-admin/firestore';
-import { getMessaging } from 'firebase-admin/messaging';
-import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
+import { Firestore, getStore } from './store';
+import { AuthedRequest, requireAuth } from './auth';
 import { rateLimit } from './rateLimit';
 
 /**
- * Push notifications (FCM). The app calls POST /api/notify right after it writes something
- * the partner should hear about. The server never trusts the request body: it re-reads the
- * event from Firestore and only then pushes to the other person's devices
- * (`users/{uid}/devices/{token}`). Each event is pushed at most once (`push_log`).
+ * Notifications. The app calls POST /api/notify right after it writes something the partner should
+ * hear about. The server never trusts the request body: it re-reads the event from the database and only
+ * then leaves a notification in the other person's inbox (pushToUser). Each event is sent at most once (`push_log`).
  */
 
 const notifyLimiter = rateLimit({ name: 'notify', windowMs: 10 * 60 * 1000, max: 120 });
@@ -164,57 +162,71 @@ export async function resolveGroupMessage(
   };
 }
 
-/** Device tokens by the language of the app on that phone (phones from before 1.14 have none: Uzbek). */
-export function tokensByLang(devices: { token: string; lang?: unknown }[]): Map<Lang, string[]> {
-  const out = new Map<Lang, string[]>();
-  for (const d of devices) {
-    if (!d.token) continue;
-    const lang = toLang(d.lang);
-    out.set(lang, [...(out.get(lang) || []), d.token]);
-  }
-  return out;
-}
+/** Notifications wait in `users/{uid}/inbox` for this long; a phone that has not asked by then misses them. */
+const INBOX_KEEP_MS = 3 * 24 * 3600_000;
 
-/** Sends to every registered device of `uid`, each in its own language. */
-export async function pushToUser(db: Firestore, uid: string, { text, ...rest }: EventContent): Promise<number> {
-  const devices = await db.collection(`users/${uid}/devices`).get();
-  const groups = tokensByLang(devices.docs.map((d) => ({ token: String(d.get('token') || d.id), lang: d.get('lang') })));
-  const counts = await Promise.all([...groups].map(([lang, tokens]) => pushToTokens(db, uid, tokens, { ...text[lang], ...rest })));
-  return counts.reduce((a, b) => a + b, 0);
-}
-
-/** Sends to these devices of `uid`; forgets tokens FCM says are dead. */
-export async function pushToTokens(
-  db: Firestore,
-  uid: string,
-  tokens: string[],
-  content: PushContent,
-  { ttlMs }: { ttlMs?: number } = {}
-): Promise<number> {
-  if (!tokens.length) return 0;
-  const result = await getMessaging(getAdminApp()!).sendEachForMulticast({
-    tokens,
-    notification: { title: content.title, body: content.body },
-    data: content.thread ? { screen: content.screen, thread: content.thread } : { screen: content.screen },
-    android: { priority: 'high', ...(ttlMs ? { ttl: ttlMs } : {}), notification: { channelId: 'default', sound: 'default' } },
+/**
+ * Leaves a notification for every phone of `uid`. There is no Google push (FCM) any more: each phone asks
+ * the server for new ones every ~15 minutes (GET /api/inbox, see android InboxWorker.java) and shows them in its own language.
+ */
+export async function pushToUser(db: Firestore, uid: string, { text, screen, thread }: EventContent): Promise<number> {
+  await db.collection(`users/${uid}/inbox`).add({
+    text,
+    screen,
+    ...(thread ? { thread } : {}),
+    at: Date.now(),
+    createdAt: new Date().toISOString(),
   });
-  await Promise.all(
-    result.responses.map((resp, i) => {
-      const code = resp.error?.code || '';
-      if (code === 'messaging/registration-token-not-registered' || code === 'messaging/invalid-registration-token') {
-        return db.doc(`users/${uid}/devices/${tokens[i]}`).delete();
-      }
-      return null;
-    })
-  );
-  return result.successCount;
+  return 1;
 }
+
+export interface InboxItem {
+  id: string;
+  title: string;
+  body: string;
+  screen: PushContent['screen'];
+  thread?: string;
+  at: number;
+}
+
+/** Notifications newer than `after` (ms), oldest first, in the phone's language. */
+export async function readInbox(db: Firestore, uid: string, after: number, lang: Lang): Promise<InboxItem[]> {
+  const snap = await db.collection(`users/${uid}/inbox`).where('at', '>', after).orderBy('at').limit(20).get();
+  return snap.docs.map((d) => {
+    const text = (d.get('text') || {}) as EventContent['text'];
+    const t = text[lang] || text.uz || { title: 'Grow Mate', body: '' };
+    return { id: d.id, title: t.title, body: t.body, screen: d.get('screen') || 'home', ...(d.get('thread') ? { thread: d.get('thread') } : {}), at: Number(d.get('at')) };
+  });
+}
+
+/** Removes notifications nobody fetched in time. */
+export async function pruneInboxes(db: Firestore, now = Date.now()): Promise<number> {
+  const old = await db.collectionGroup('inbox').where('at', '<', now - INBOX_KEEP_MS).get();
+  const batch = db.batch();
+  old.forEach((d) => batch.delete(d.ref));
+  await batch.commit();
+  return old.size;
+}
+
+const inboxLimiter = rateLimit({ name: 'inbox', windowMs: 10 * 60 * 1000, max: 120 });
 
 export function registerPushRoutes(app: Express) {
+  // The phone's background check (and the app on start): what arrived since `after`.
+  app.get('/api/inbox', inboxLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
+    const after = Number(req.query.after) || 0;
+    try {
+      return res.json({ items: await readInbox(getStore(), req.user!.uid, after, toLang(req.query.lang)), now: Date.now() });
+    } catch (err) {
+      console.error('[inbox] read failed:', err);
+      return res.status(500).json({ error: 'INBOX_FAILED' });
+    }
+  });
+  setInterval(() => pruneInboxes(getStore()).catch((err) => console.warn('[inbox] prune failed', err)), 3600_000).unref();
+
   app.post('/api/notify', notifyLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
-    const me = req.firebaseUser!.uid;
+    const me = req.user!.uid;
     const { kind, otherUid, date, messageId, roomId } = req.body || {};
-    const db = getFirestore(getAdminApp()!);
+    const db = getStore();
     try {
       if (kind === 'group') {
         const event = await resolveGroupMessage(db, me, String(roomId || ''), String(messageId || ''));

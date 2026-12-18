@@ -1,5 +1,5 @@
-import { doc, onSnapshot, runTransaction } from 'firebase/firestore';
-import { TEST_USER, firebaseAuth, firestoreDb } from './firebase';
+import { db, doc, onSnapshot, runTransaction } from './db';
+import { currentUid } from './auth';
 import { fetchUserProfile } from './firestoreSync';
 import { AccountData, mergeAccount, same } from './accountMerge';
 
@@ -7,7 +7,7 @@ import { AccountData, mergeAccount, same } from './accountMerge';
  * The account's own data (tasks, goals, XP, plan, settings) in `users/{uid}/private/state`, which
  * only its owner can read. Each section is JSON text: Firestore has no nested lists.
  */
-const stateDoc = (uid: string) => doc(firestoreDb, 'users', uid, 'private', 'state');
+const stateDoc = (uid: string) => doc(db, 'users', uid, 'private', 'state');
 /** A Firestore document holds 1 MiB. */
 const MAX_CHARS = 900_000;
 
@@ -35,12 +35,9 @@ async function fromPublicProfile(uid: string, local: AccountData): Promise<Accou
 
 /** Merges this phone's copy with the server's, saves the result there and returns it. */
 export async function syncAccount(uid: string, base: AccountData | null, local: AccountData): Promise<AccountData> {
-  if (!TEST_USER) {
-    await firebaseAuth.authStateReady();
-    if (firebaseAuth.currentUser?.uid !== uid) throw new Error('not signed in as this account');
-  }
+  if (currentUid() !== uid) throw new Error('not signed in as this account');
   let seeded: AccountData | null = null;
-  return runTransaction(firestoreDb, async (tx) => {
+  return runTransaction(db, async (tx) => {
     const snap = await tx.get(stateDoc(uid));
     const remote = parseSections(snap.data());
     if (!remote && !base) seeded = seeded || (await fromPublicProfile(uid, local));

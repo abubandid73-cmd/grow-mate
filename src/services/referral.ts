@@ -1,5 +1,5 @@
 import { accountKey, loadAccount, saveAccount } from './accountStorage';
-import { callApi } from './firebase';
+import { callApi } from './auth';
 import { Tier } from '../types';
 
 /** How many friends came with this account's invite. The server counts them (server/referrals.ts). */

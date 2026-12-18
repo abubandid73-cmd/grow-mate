@@ -1,7 +1,6 @@
 import { Express, Response } from 'express';
-import { getAuth } from 'firebase-admin/auth';
-import { Firestore, getFirestore } from 'firebase-admin/firestore';
-import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
+import { Firestore, getStore } from './store';
+import { AuthedRequest, accountCreatedAt, requireAuth } from './auth';
 import { EventContent, pushToUser } from './push';
 import { rateLimit } from './rateLimit';
 import { AI_PER_DAY, FRIENDS_FOR_PRO, FRIENDS_FOR_ULTRA, Tier, tierForFriends, tierOf } from './tiers';
@@ -93,12 +92,11 @@ export function referralText(friend: string, count: number, unlocked?: 'pro' | '
 
 export function registerReferralRoutes(app: Express) {
   app.post('/api/referral/claim', claimLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
-    const me = req.firebaseUser!.uid;
-    const db = getFirestore(getAdminApp()!);
+    const me = req.user!.uid;
+    const db = getStore();
     try {
-      // The account's age comes from Firebase Auth: the app cannot change it.
-      const account = await getAuth(getAdminApp()!).getUser(me);
-      const result = await claimReferral(db, me, String(req.body?.code || ''), Date.parse(account.metadata.creationTime));
+      // The account's age comes from when its sign-in was first seen on the server: the app cannot change it.
+      const result = await claimReferral(db, me, String(req.body?.code || ''), await accountCreatedAt(me));
       if (!result.counted) return res.json(result);
       const name = String((await db.doc(`users/${me}`).get()).get('name') || 'Grow Mate').split(' ')[0];
       pushToUser(db, result.ownerUid, { text: referralText(name, result.count, result.unlocked), screen: 'home' }).catch((err) =>
@@ -113,7 +111,7 @@ export function registerReferralRoutes(app: Express) {
 
   app.post('/api/referral/status', statusLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
     try {
-      return res.json(await referralStatus(getFirestore(getAdminApp()!), req.firebaseUser!.uid));
+      return res.json(await referralStatus(getStore(), req.user!.uid));
     } catch (err) {
       console.error('[referral] status failed:', err);
       return res.status(500).json({ error: 'REFERRAL_FAILED' });

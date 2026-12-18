@@ -1,7 +1,6 @@
 import { Express, Response } from 'express';
-import { getAuth } from 'firebase-admin/auth';
-import { Firestore, getFirestore } from 'firebase-admin/firestore';
-import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
+import { Firestore, getStore } from './store';
+import { AuthedRequest, endAllSessions, forgetIdentities, requireAuth } from './auth';
 import { rateLimit } from './rateLimit';
 import { deleteAnalytics } from './analytics';
 
@@ -83,9 +82,9 @@ export async function deleteUserData(db: Firestore, uid: string): Promise<void> 
     });
   }
 
-  await getAuth(getAdminApp()!).deleteUser(uid).catch((err) => {
-    if (err?.code !== 'auth/user-not-found') throw err;
-  });
+  // Every phone is signed out, and signing in with the same Google or Telegram account makes a new account.
+  await endAllSessions(uid);
+  await forgetIdentities(uid);
 }
 
 type Data = Record<string, any>;
@@ -149,9 +148,9 @@ function applyScrub(data: Data, scrub: (src: Data) => Data): Data | null {
 
 export function registerAccountRoutes(app: Express) {
   app.delete('/api/account', deleteLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
-    const uid = req.firebaseUser!.uid;
+    const uid = req.user!.uid;
     try {
-      await deleteUserData(getFirestore(getAdminApp()!), uid);
+      await deleteUserData(getStore(), uid);
       console.log(`[account] deleted ${uid}`);
       return res.json({ deleted: true });
     } catch (err) {

@@ -1,5 +1,5 @@
 import { AIGeneratedPlan, GrowthProfile } from '../types';
-import { callApi } from './firebase';
+import { callApi } from './auth';
 import { areaById, PACES } from './areas';
 
 export type PlanLanguage = 'uz' | 'ru' | 'en';

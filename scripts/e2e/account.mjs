@@ -1,13 +1,12 @@
 // The account's data on the server: reinstall, two phones, no internet, two accounts (see README.md).
 //   node --experimental-websocket scripts/e2e/account.mjs <screenshot dir>
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { launch, sleep } from './cdp.mjs';
+import { get } from './store.mjs';
 
 const OUT = process.argv[2] || 'e2e-shots';
 mkdirSync(OUT, { recursive: true });
 const APP = process.env.APP_URL || 'http://127.0.0.1:5174/';
-const EMU = 'http://127.0.0.1:8080';
-const PROJECT = 'growmate-246f5';
 const K = 'growmate_clean_zero_v2';
 const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 let failures = 0;
@@ -15,17 +14,10 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'}  ${name}${!ok && detail ? `\n      ${detail}` : ''}`);
   if (!ok) failures++;
 };
-const setRules = async (content) => {
-  const res = await fetch(`${EMU}/emulator/v1/projects/${PROJECT}:securityRules`, {
-    method: 'PUT', body: JSON.stringify({ rules: { files: [{ name: 'firestore.rules', content }] } }),
-  });
-  if (!res.ok) throw new Error(await res.text());
-};
-const docOf = async (path) =>
-  (await (await fetch(`${EMU}/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer owner' } })).json()).fields;
+const docOf = get;
 const server = async (uid) => {
-  const f = (await docOf(`users/${uid}/private/state`))?.sections?.mapValue.fields;
-  return f ? Object.fromEntries(Object.entries(f).map(([k, v]) => [k, JSON.parse(v.stringValue)])) : null;
+  const f = (await docOf(`users/${uid}/private/state`))?.sections;
+  return f ? Object.fromEntries(Object.entries(f).map(([k, v]) => [k, JSON.parse(v)])) : null;
 };
 const until = async (fn, ms = 12000) => {
   for (let t = 0; t < ms; t += 400) { if (await fn()) return true; await sleep(400); }
@@ -41,8 +33,7 @@ const addTask = async (p, title) => {
 };
 const offline = async (p, off) => { await p.cdp('Network.enable'); await p.cdp('Network.emulateNetworkConditions', { offline: off, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); };
 
-// The rules of the real project, so a write they refuse fails here too.
-await setRules(readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'));
+// The server always checks the rules (server/rules.ts), so a write they refuse fails here too.
 const browser = await launch();
 try {
   const growth = { area: 'ielts', levelFrom: '5.5', levelTo: '7.0', timeSlot: 'morning', pace: 'medium',
@@ -81,7 +72,7 @@ try {
   await two.click('Profil');
   check('and the region', (await two.text()).includes('Xorazm'));
   const pub = await docOf('users/aaa_me');
-  check('the public profile kept its XP', pub.xp?.integerValue === '275', JSON.stringify(pub.xp));
+  check('the public profile kept its XP', pub.xp === 275, JSON.stringify(pub.xp));
   await two.click('Bosh');
 
   // 3. Both open at once.
@@ -109,8 +100,8 @@ try {
   const before = await docOf('users/aaa_me/private/state');
   await sleep(6000);
   const after = await docOf('users/aaa_me/private/state');
-  const moved = Object.keys(after.sections.mapValue.fields).filter((k) => after.sections.mapValue.fields[k].stringValue !== before.sections.mapValue.fields[k]?.stringValue);
-  check('no saving back and forth', after.updatedAt.stringValue === before.updatedAt.stringValue, `changed: ${moved.map((k) => `${k} ${before.sections.mapValue.fields[k]?.stringValue} -> ${after.sections.mapValue.fields[k].stringValue}`)}`);
+  const moved = Object.keys(after.sections).filter((k) => after.sections[k] !== before.sections[k]);
+  check('no saving back and forth', after.updatedAt === before.updatedAt, `changed: ${moved.map((k) => `${k} ${before.sections[k]} -> ${after.sections[k]}`)}`);
 
   // 6. Signing out right after a change.
   await addTask(two, 'Chiqishdan oldin');
@@ -140,7 +131,6 @@ try {
   check('no page errors', errors.length === 0, errors.join('\n').slice(0, 800));
 } finally {
   await browser.close();
-  await setRules("rules_version='2'; service cloud.firestore { match /databases/{d}/documents { match /{p=**} { allow read, write: if true; } } }");
 }
 console.log(failures ? `\n${failures} failed` : '\nall ok');
 process.exit(failures ? 1 : 0);
