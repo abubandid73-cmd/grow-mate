@@ -1,101 +1,102 @@
 import { Capacitor } from '@capacitor/core';
-import { PushNotifications } from '@capacitor/push-notifications';
-import { deleteDoc, doc, setDoc } from 'firebase/firestore';
-import { callApi, firestoreDb } from './firebase';
+import { db, deleteDoc, doc, setDoc } from './db';
+import { callApi } from './auth';
+import {
+  NotifyScreen,
+  askNotificationPermission,
+  checkNotificationsNow,
+  onNotificationOpen,
+  setNotifyLanguage,
+  setReminder,
+} from './notifier';
+import { reminderText } from './reminderText';
 
 /**
- * Push notifications (FCM) on the phone. The device token is stored privately under
- * `users/{uid}/devices/{token}`; the server pushes to it after checking each event
- * (see server/push.ts).
+ * Notifications on the phone (see ./notifier.ts: no Google push; the phone asks our server every
+ * ~15 minutes, and the evening reminder is an alarm on the phone).
+ *
+ * This phone is also listed under `users/{uid}/devices/{installId}` (language, last opening): the
+ * team's statistics count active phones from it. The id is random and stays with the installation.
  */
 
-let currentToken = '';
-let currentUid = '';
-let listenersAdded = false;
-/** The newest one: the listener is added once, but each signed-in account has its own screens. */
-let openScreen: (screen: PushScreen, thread?: string) => void = () => {};
+export type PushScreen = NotifyScreen;
 
-/** Evening check-in reminder on this phone; the server sends it (server/reminders.ts). */
+let currentUid = '';
+let stopOpenListener: (() => void) | null = null;
+
+const INSTALL_KEY = 'growmate_install_id';
+function installId(): string {
+  let id = localStorage.getItem(INSTALL_KEY);
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(INSTALL_KEY, id);
+  }
+  return id;
+}
+
+/** Evening check-in reminder on this phone. */
 export interface ReminderPrefs {
   on: boolean;
   /** Local time, "HH:MM". */
   time: string;
   lang: 'uz' | 'ru' | 'en';
+  /** Today's check-in is done: the reminder skips today. */
+  checkedInToday: boolean;
+  /** The partner's first name when they already checked in today (the reminder says so). */
+  partnerDone: string;
+  onStreak: boolean;
 }
-let reminder: ReminderPrefs = { on: false, time: '20:00', lang: 'uz' };
+let reminder: ReminderPrefs = { on: false, time: '20:00', lang: 'uz', checkedInToday: false, partnerDone: '', onStreak: false };
 
 async function saveDevice(): Promise<void> {
-  if (!currentUid || !currentToken) return;
-  await setDoc(doc(firestoreDb, 'users', currentUid, 'devices', currentToken), {
-    token: currentToken,
+  if (!currentUid || !Capacitor.isNativePlatform()) return;
+  const id = installId();
+  await setDoc(doc(db, 'users', currentUid, 'devices', id), {
+    token: id,
     platform: Capacitor.getPlatform() === 'ios' ? 'ios' : 'android',
     updatedAt: new Date().toISOString(),
     reminderOn: reminder.on,
     reminderTime: reminder.time,
     tzOffset: -new Date().getTimezoneOffset(),
     lang: reminder.lang,
-  }).catch((err) => console.warn('[push] could not save token', err));
+  }).catch((err) => console.warn('[push] could not save this phone', err));
 }
 
-/** Remembers the reminder choice; saved now, or with the token once the phone is registered. */
+/** Remembers the reminder choice and sets the phone's alarm to match. */
 export function setReminderPrefs(prefs: ReminderPrefs): void {
+  const changedChoice = prefs.on !== reminder.on || prefs.time !== reminder.time || prefs.lang !== reminder.lang;
   reminder = prefs;
-  void saveDevice();
+  const text = reminderText(prefs.lang, prefs.partnerDone, prefs.onStreak);
+  // On later days the partner's news is stale: the phone falls back to the plain words until the app opens again.
+  const plain = reminderText(prefs.lang, '', prefs.onStreak);
+  setReminder({ on: prefs.on, time: prefs.time, title: text.title, body: text.body, plainBody: plain.body, skipToday: prefs.checkedInToday });
+  setNotifyLanguage(prefs.lang);
+  if (changedChoice) void saveDevice();
 }
 
-export type PushScreen = 'matches' | 'chat' | 'home' | 'checkin';
-
-/** `thread` is the chat to open: the sender's uid (1:1) or a group room id. */
+/** Asks for permission, lists this phone and follows taps on notifications. `thread`: the chat to open. */
 export async function enablePush(uid: string, onOpen: (screen: PushScreen, thread?: string) => void): Promise<void> {
   if (!Capacitor.isNativePlatform() || !uid) return;
   currentUid = uid;
-  openScreen = onOpen;
-
-  if (!listenersAdded) {
-    listenersAdded = true;
-    await PushNotifications.addListener('registration', async ({ value }) => {
-      currentToken = value;
-      await saveDevice();
-    });
-    await PushNotifications.addListener('registrationError', (err) => {
-      console.warn('[push] registration failed', err);
-    });
-    await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => {
-      const screen = notification.data?.screen;
-      const thread = typeof notification.data?.thread === 'string' ? notification.data.thread : undefined;
-      if (screen === 'matches' || screen === 'chat' || screen === 'home' || screen === 'checkin') openScreen(screen, thread);
-    });
-  }
-
-  let perm = await PushNotifications.checkPermissions();
-  if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') {
-    perm = await PushNotifications.requestPermissions();
-  }
-  if (perm.receive !== 'granted') return;
-
-  await PushNotifications.createChannel({
-    id: 'default',
-    name: 'Grow Mate',
-    description: 'Sherik so‘rovlari, check-in va xabarlar',
-    importance: 4,
-    visibility: 1,
-  }).catch(() => {});
-  await PushNotifications.register();
+  stopOpenListener?.();
+  stopOpenListener = onNotificationOpen(onOpen);
+  await saveDevice();
+  await askNotificationPermission().catch(() => false);
+  checkNotificationsNow();
 }
 
-/** Forget this device for the signed-in user (logout / account deletion). */
+/** Forget this phone for the signed-in user (logout / account deletion). */
 export async function disablePush(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return;
   const uid = currentUid;
-  const token = currentToken;
   currentUid = '';
-  if (uid && token) {
-    await deleteDoc(doc(firestoreDb, 'users', uid, 'devices', token)).catch(() => {});
-  }
-  await PushNotifications.unregister().catch(() => {});
+  stopOpenListener?.();
+  stopOpenListener = null;
+  setReminder({ on: false, time: reminder.time, title: '', body: '', plainBody: '', skipToday: false });
+  if (uid) await deleteDoc(doc(db, 'users', uid, 'devices', installId())).catch(() => {});
 }
 
-/** Ask the server to push this event to the other person. Best effort; never throws. */
+/** Ask the server to tell the other person about this event. Best effort; never throws. */
 export function notifyPartner(
   kind: 'request' | 'accepted' | 'checkin' | 'message',
   otherUid: string,
@@ -105,7 +106,7 @@ export function notifyPartner(
   callApi('/api/notify', { kind, otherUid, ...extra }).catch(() => {});
 }
 
-/** Ask the server to push a partner-group message to the other members. Best effort. */
+/** Ask the server to tell the other members about a partner-group message. Best effort. */
 export function notifyGroup(roomId: string, messageId: string): void {
   if (!roomId.startsWith('grp__') || !messageId) return;
   callApi('/api/notify', { kind: 'group', roomId, messageId }).catch(() => {});

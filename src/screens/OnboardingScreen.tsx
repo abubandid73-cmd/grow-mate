@@ -12,7 +12,7 @@ import { useApp } from '../context/AppContext';
 import { BackButton, Glow, PrimaryButton, StatTile } from '../components/ui';
 import {
   openTelegramDeepLink,
-} from '../services/firebase';
+} from '../services/auth';
 
 const GoogleLogoIcon: React.FC = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">

@@ -22,7 +22,6 @@ export default defineConfig({
         // Split rarely-changing libraries out of the app bundle so updates download less.
         manualChunks: {
           react: ['react', 'react-dom'],
-          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
           motion: ['framer-motion'],
         },
       },
@@ -31,11 +30,13 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    // All API routes (auth, AI) are served by the Express server, which verifies Firebase ID tokens.
+    // All API routes (auth, AI, the live database) are served by the Express server.
     proxy: {
       '/api': {
         target: 'http://localhost:4000',
         changeOrigin: true,
+        // The app's live database connection (WebSocket at /api/live).
+        ws: true,
       },
     },
   },

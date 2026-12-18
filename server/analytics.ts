@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Express, Request, Response } from 'express';
-import { FieldValue, Firestore, getFirestore } from 'firebase-admin/firestore';
-import { AuthedRequest, getAdminApp, requireAuth } from './firebaseAdmin';
+import { FieldValue, Firestore, getStore } from './store';
+import { AuthedRequest, requireAuth } from './auth';
 import { rateLimit } from './rateLimit';
 import { analysisMessage, handleAgentCallback, handleAgentCommand, loadAgentUsers, startLiveFeed, summarize } from './adminAgent';
 import { BotCommand, botRunning, sendBotMessage, setBotCallbackHandler, setBotCommandHandler } from './telegramBot';
@@ -450,9 +450,8 @@ async function sendDailyReport(db: Firestore, now = Date.now()) {
 }
 
 export function startAnalyticsBot() {
-  const app = getAdminApp();
-  if (!app || !botRunning()) return;
-  const db = getFirestore(app);
+  if (!botRunning()) return;
+  const db = getStore();
   setBotCommandHandler((cmd) => handleAdminCommand(db, cmd));
   setBotCallbackHandler(async (cb) => {
     if ((await adminChats(db)).includes(cb.chatId)) await handleAgentCallback(db, cb);
@@ -470,10 +469,10 @@ const statsLimiter = rateLimit({ name: 'admin_stats', windowMs: 10 * 60 * 1000, 
 
 export function registerAnalyticsRoutes(app: Express) {
   app.post('/api/events', eventsLimiter, requireAuth, async (req: AuthedRequest, res: Response) => {
-    const uid = req.firebaseUser!.uid;
+    const uid = req.user!.uid;
     const events = cleanEvents(req.body?.events);
     try {
-      await recordEvents(getFirestore(getAdminApp()!), uid, events, req.body || {});
+      await recordEvents(getStore(), uid, events, req.body || {});
       return res.json({ ok: true, saved: events.length });
     } catch (err) {
       console.error('[analytics] events not saved', err);
@@ -485,10 +484,8 @@ export function registerAnalyticsRoutes(app: Express) {
     const token = process.env.ADMIN_STATS_TOKEN?.trim() || '';
     const given = (req.headers.authorization || '').replace(/^Bearer /, '');
     if (token.length < 16 || !sameSecret(given, token)) return res.status(404).json({ error: 'NOT_FOUND' });
-    const adminApp = getAdminApp();
-    if (!adminApp) return res.status(503).json({ error: 'AUTH_NOT_CONFIGURED' });
     try {
-      return res.json(await currentStats(getFirestore(adminApp)));
+      return res.json(await currentStats(getStore()));
     } catch (err) {
       console.error('[analytics] stats failed', err);
       return res.status(500).json({ error: 'STATS_FAILED' });

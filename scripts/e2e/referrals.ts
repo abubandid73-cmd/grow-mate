@@ -1,13 +1,12 @@
-// The server's counting of invited friends, against the local Firestore emulator (see README.md).
-//   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/referrals.ts
-import { initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+// The server's counting of invited friends, against a fresh database in memory (see README.md).
+//   npx tsx scripts/e2e/referrals.ts
+import { Store, useStore } from '../../server/store';
 import { claimReferral, referralStatus } from '../../server/referrals';
 import { aiUsage, returnAiMessage, takeAiMessage } from '../../server/tiers';
 import { deleteUserData } from '../../server/account';
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('only against the emulator');
-const db = getFirestore(initializeApp({ projectId: 'demo-referrals' }));
+// A fresh database in memory, also as the server's own (getStore()).
+const db = useStore(new Store(':memory:'));
 let failures = 0;
 const check = (name: string, got: unknown, want: unknown) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);

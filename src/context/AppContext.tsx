@@ -66,22 +66,21 @@ import {
   defaultAIPlan,
 } from '../services/initialData';
 import {
-  signInWithRealGoogle,
+  signInWithGoogle,
   startTelegramAuth,
   openTelegramDeepLink,
   checkTelegramAuthStatus,
   verifyTelegramOtp,
-  realFirebaseSignOut,
+  signOut,
   subscribeToAuthChanges,
   deleteAccountOnServer,
   syncUserProfileToFirestore,
-  syncGoalPostToFirestore,
   deleteGoalPostFromFirestore,
   syncTeamToFirestore,
   deleteTeamFromFirestore,
   syncThreadMessagesToFirestore,
   savedSessionUid,
-} from '../services/firebase';
+} from '../services/auth';
 import {
   getDirectThreadId,
   getGoalGroupThreadId,
@@ -1070,7 +1069,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   };
 
   const loginWithGoogle = async () => {
-    const fbUser = await signInWithRealGoogle();
+    const fbUser = await signInWithGoogle();
     completeRealAuth(fbUser);
   };
 
@@ -1115,7 +1114,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     Promise.race([accountSync.flush(), new Promise<void>((done) => window.setTimeout(done, 2500))])
       .then(disablePush)
       .catch(() => {})
-      .finally(() => realFirebaseSignOut().catch(() => {}));
+      .finally(() => signOut().catch(() => {}));
     setIsAuthenticated(false);
     setNeedsGoalSetup(false);
     closeModal();
@@ -1177,12 +1176,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const checkInWindowStart = addDays(today, -400);
 
-  // Before enablePush, so the first save of the phone already has the reminder choice.
   const reminderOn = notificationSettings.dailyReminder !== false;
   const reminderTime = reminderTimeOf(notificationSettings);
-  useEffect(() => {
-    setReminderPrefs({ on: reminderOn, time: reminderTime, lang: language });
-  }, [reminderOn, reminderTime, language]);
 
   // Push notifications: ask permission and register this phone once signed in.
   useEffect(() => {
@@ -1254,6 +1249,20 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     [partnerUid, partnerCheckIns, myDates, today, personalStreak]
   );
   const todayCheckIn = myCheckIns.find((c) => c.date === today);
+
+  // The evening reminder is an alarm on this phone: set again whenever what it should say changes.
+  const partnerDoneToday = partnerUid && partnerCheckIns.some((c) => c.date === today) ? (activePartner.name || '').split(' ')[0] : '';
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    setReminderPrefs({
+      on: reminderOn,
+      time: reminderTime,
+      lang: language,
+      checkedInToday: Boolean(todayCheckIn),
+      partnerDone: partnerDoneToday,
+      onStreak: personalStreak > 0,
+    });
+  }, [isAuthenticated, reminderOn, reminderTime, language, Boolean(todayCheckIn), partnerDoneToday, personalStreak > 0, today]);
 
   // Keep the public profile in step with what check-ins actually prove.
   useEffect(() => {
@@ -2014,7 +2023,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       deletedPost
         ? () => {
             setGoalPosts((prev) => [deletedPost, ...prev]);
-            upsertGoalPostLive(deletedPost).catch(() => syncGoalPostToFirestore(deletedPost));
+            upsertGoalPostLive(deletedPost).catch((err) => console.warn('[goal post] not saved', err));
           }
         : undefined
     );
@@ -2029,7 +2038,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           ...post,
           pendingRequests: (post.pendingRequests || []).filter((r) => !matchesCurrentUser(r.userId)),
         };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );
@@ -2086,7 +2095,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           ...gp,
           pendingRequests: [...(gp.pendingRequests || []).filter((r) => !matchesCurrentUser(r.userId)), newReq],
         };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );
@@ -2142,7 +2151,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           members: existingMembers,
           groupThreadId: roomId,
         };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );
@@ -2183,7 +2192,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           ...gp,
           pendingRequests: (gp.pendingRequests || []).filter((r) => r.userId !== requesterId),
         };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );
@@ -2204,7 +2213,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           memberIds: (gp.memberIds || []).filter((id) => !matchesCurrentUser(id)),
           members: (gp.members || []).filter((m) => !matchesCurrentUser(m.id)),
         };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );
@@ -2241,7 +2250,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           ...post,
           likedByIds: hasLiked ? liked.filter((id) => id !== user.id) : [...liked, user.id],
         };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );
@@ -2261,7 +2270,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       prev.map((post) => {
         if (post.id !== postId) return post;
         const updated = { ...post, comments: [...(post.comments || []), newComment] };
-        upsertGoalPostLive(updated).catch(() => syncGoalPostToFirestore(updated));
+        upsertGoalPostLive(updated).catch((err) => console.warn('[goal post] not saved', err));
         return updated;
       })
     );

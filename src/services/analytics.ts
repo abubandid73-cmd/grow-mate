@@ -7,7 +7,7 @@
  */
 
 import { Capacitor } from '@capacitor/core';
-import { callApi } from './firebase';
+import { callApi } from './auth';
 
 export const AnalyticsEvent = {
   AppOpened: 'app_open',

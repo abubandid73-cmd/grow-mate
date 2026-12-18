@@ -1,4 +1,4 @@
-import { Firestore } from 'firebase-admin/firestore';
+import { DocumentSnapshot, Firestore } from './store';
 
 /**
  * Free, PRO and ULTRA. Neither is sold: they open for good when enough invited friends have come
@@ -33,7 +33,7 @@ export interface AiUsage {
 }
 
 const usageRef = (db: Firestore, uid: string) => db.doc(`ai_usage/${uid}`);
-const usedToday = (snap: FirebaseFirestore.DocumentSnapshot, day: string) =>
+const usedToday = (snap: DocumentSnapshot, day: string) =>
   snap.get('day') === day ? Math.max(0, Number(snap.get('count') || 0)) : 0;
 
 export async function aiUsage(db: Firestore, uid: string, now = Date.now()): Promise<AiUsage> {

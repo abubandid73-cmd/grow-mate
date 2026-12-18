@@ -31,7 +31,7 @@ describe('messages', () => {
   });
 
   it('every error of the server that a person can see has a text', () => {
-    const codes = ['telegramBot', 'account', 'rateLimit', 'firebaseAdmin'].flatMap((f) =>
+    const codes = ['telegramBot', 'account', 'rateLimit', 'auth'].flatMap((f) =>
       [...readFileSync(`server/${f}.ts`, 'utf8').matchAll(/error: '([A-Z_]+)',\s*(?:retryAfter[^\n]*\s*)?message:/g)].map((m) => m[1])
     );
     expect(codes.length).toBeGreaterThan(5);

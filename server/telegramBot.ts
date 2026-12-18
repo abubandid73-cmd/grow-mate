@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { Express, Request, Response } from 'express';
-import { createTelegramCustomToken } from './firebaseAdmin';
+import { createSession, uidForIdentity } from './auth';
 import { rateLimit } from './rateLimit';
 import { defaultSessionFile, loadSessions, saveSessions } from './sessionStore';
 
@@ -530,12 +530,7 @@ export function registerTelegramAuthRoutes(app: Express) {
         name: telegramName || 'Telegram Member',
         username: session.telegramUser.username || null,
       };
-      let customToken: string;
-      try {
-        customToken = await createTelegramCustomToken(userPayload.uid, userPayload.username);
-      } catch {
-        return res.status(503).json({ error: 'AUTH_NOT_CONFIGURED' });
-      }
+      const token = await telegramSession(session.telegramUser.id);
       // The token is handed out once; the session cannot be replayed.
       sessions.delete(session.sessionId);
       persistSessions();
@@ -543,7 +538,7 @@ export function registerTelegramAuthRoutes(app: Express) {
         status: session.status,
         telegramName,
         approvedUser: userPayload,
-        customToken,
+        token,
       });
     }
 
@@ -612,15 +607,7 @@ export function registerTelegramAuthRoutes(app: Express) {
     const resolvedName = buildDisplayName(tgUser);
     const uid = `tg_${tgUser.id}`;
 
-    let customToken: string;
-    try {
-      customToken = await createTelegramCustomToken(uid, tgUser.username || null);
-    } catch {
-      return res.status(503).json({
-        error: 'AUTH_NOT_CONFIGURED',
-        message: "Server Firebase bilan ulanmagan (FIREBASE_SERVICE_ACCOUNT).",
-      });
-    }
+    const token = await telegramSession(tgUser.id);
     sessions.delete(session.sessionId);
     persistSessions();
 
@@ -631,7 +618,13 @@ export function registerTelegramAuthRoutes(app: Express) {
         name: resolvedName,
         username: tgUser.username || null,
       },
-      customToken,
+      token,
     });
   });
+}
+
+/** Our session for a Telegram account (uid `tg_<id>`, as it always was). */
+async function telegramSession(telegramId: number | string): Promise<string> {
+  const uid = await uidForIdentity('telegram', String(telegramId));
+  return createSession(uid, 'telegram');
 }

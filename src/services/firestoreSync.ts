@@ -13,10 +13,12 @@ import {
   limitToLast,
   serverTimestamp,
   Timestamp,
-  Unsubscribe,
   arrayRemove,
-} from 'firebase/firestore';
-import { TEST_USER, firebaseAuth, firestoreDb, syncGoalPostToFirestore } from './firebase';
+  db,
+} from './db';
+import { currentUid } from './auth';
+
+type Unsubscribe = () => void;
 import { say } from './lang';
 import { Challenge, CheckIn, GoalPost, GrowthProfile, Team, ThreadMessage, Tier } from '../types';
 import { tierFrom as tierOfProfile } from './referral';
@@ -125,7 +127,7 @@ export function subscribeToGoalPosts(
   onUpdate: (posts: GoalPost[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const colRef = collection(firestoreDb, 'goal_posts');
+  const colRef = collection(db, 'goal_posts');
   const q = query(colRef, limit(100));
   return onSnapshot(
     q,
@@ -156,7 +158,7 @@ export async function upsertGoalPostLive(post: GoalPost): Promise<void> {
   if (!post?.id) return;
   const clean = stripUndefined(post);
   await setDoc(
-    doc(firestoreDb, 'goal_posts', post.id),
+    doc(db, 'goal_posts', post.id),
     {
       ...ownerOrSharedFields(clean, post.authorId, GOAL_POST_SHARED_KEYS),
       payload: JSON.stringify(clean),
@@ -167,14 +169,13 @@ export async function upsertGoalPostLive(post: GoalPost): Promise<void> {
 }
 
 /**
- * Saves a post and says whether the server really has it. Without a connection Firestore waits
- * forever instead of failing, so after a while the plain HTTP way is tried. Saving the same
- * post (same id) again is safe.
+ * Saves a post and says whether the server really has it within 10 s. Without a connection the write
+ * waits in the queue and may still go out later; saving the same post (same id) again is safe.
  */
 export async function saveGoalPost(post: GoalPost): Promise<boolean> {
   const live = upsertGoalPostLive(post).then(() => true, () => false);
-  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8_000));
-  return (await Promise.race([live, timeout])) || syncGoalPostToFirestore(post);
+  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000));
+  return Promise.race([live, timeout]);
 }
 
 /** The owner writes every field; anyone else only the fields the rules let them change. */
@@ -183,7 +184,7 @@ function ownerOrSharedFields(
   ownerId: string | undefined,
   sharedKeys: readonly string[]
 ): Record<string, any> {
-  const me = firebaseAuth.currentUser?.uid || TEST_USER?.uid;
+  const me = currentUid();
   if (me && ownerId === me) return clean;
   const out: Record<string, any> = { id: clean.id };
   for (const key of sharedKeys) {
@@ -194,7 +195,7 @@ function ownerOrSharedFields(
 
 export async function removeGoalPostLive(postId: string): Promise<void> {
   if (!postId) return;
-  await deleteDoc(doc(firestoreDb, 'goal_posts', postId));
+  await deleteDoc(doc(db, 'goal_posts', postId));
 }
 
 /**
@@ -204,7 +205,7 @@ export function subscribeToTeams(
   onUpdate: (teams: Team[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const colRef = collection(firestoreDb, 'teams');
+  const colRef = collection(db, 'teams');
   const q = query(colRef, limit(100));
   return onSnapshot(
     q,
@@ -228,7 +229,7 @@ export async function upsertTeamLive(team: Team): Promise<void> {
   if (!team?.id) return;
   const clean = stripUndefined(team);
   await setDoc(
-    doc(firestoreDb, 'teams', team.id),
+    doc(db, 'teams', team.id),
     {
       ...ownerOrSharedFields(clean, team.ownerId, TEAM_SHARED_KEYS),
       payload: JSON.stringify(clean),
@@ -280,7 +281,7 @@ export function subscribeToUsers(
   onError?: (err: Error) => void,
   area?: string
 ): Unsubscribe {
-  const colRef = collection(firestoreDb, 'users');
+  const colRef = collection(db, 'users');
   const q = area ? query(colRef, where('growth.area', '==', area), limit(100)) : query(colRef, limit(100));
   return onSnapshot(
     q,
@@ -309,7 +310,7 @@ export function subscribeToUserProfiles(
   const found = new Map<string, LiveFirestoreUser>();
   const unsubs = uids.map((uid) =>
     onSnapshot(
-      doc(firestoreDb, 'users', uid),
+      doc(db, 'users', uid),
       (snap) => {
         const u = snap.exists() ? userFromDoc(snap.data(), snap.id) : null;
         if (u) found.set(uid, u);
@@ -324,7 +325,7 @@ export function subscribeToUserProfiles(
 
 /** One profile, once. */
 export async function fetchUserProfile(uid: string): Promise<LiveFirestoreUser | null> {
-  const snap = await getDoc(doc(firestoreDb, 'users', uid));
+  const snap = await getDoc(doc(db, 'users', uid));
   return snap.exists() ? userFromDoc(snap.data(), snap.id) : null;
 }
 
@@ -349,7 +350,7 @@ export async function upsertUserProfileLive(user: {
   const uid = user.uid || user.id;
   if (!uid) return;
   await setDoc(
-    doc(firestoreDb, 'users', uid),
+    doc(db, 'users', uid),
     stripUndefined({
       uid,
       name: user.name || 'Grow Mate Member',
@@ -383,7 +384,7 @@ export async function upsertConnectionRequestLive(
   req: LivePartnerRequest
 ): Promise<void> {
   await setDoc(
-    doc(firestoreDb, 'connection_requests', req.id),
+    doc(db, 'connection_requests', req.id),
     stripUndefined({
       ...req,
       updatedAt: new Date().toISOString(),
@@ -398,7 +399,7 @@ export function subscribeToConnectionRequests(
   onError?: (err: Error) => void
 ): Unsubscribe {
   // Rules only let the two people involved read a request, so query each side separately.
-  const colRef = collection(firestoreDb, 'connection_requests');
+  const colRef = collection(db, 'connection_requests');
   const sides: Record<'from' | 'to', Map<string, LivePartnerRequest>> = {
     from: new Map(),
     to: new Map(),
@@ -447,7 +448,7 @@ export function subscribeToChatRoom(
   onUpdate: (messages: ThreadMessage[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const msgsRef = collection(firestoreDb, 'chat_rooms', roomId, 'messages');
+  const msgsRef = collection(db, 'chat_rooms', roomId, 'messages');
   // The newest 100, oldest first. Plain `limit` would keep the first 100 ever sent and hide the rest.
   const q = query(msgsRef, orderBy('createdAt', 'asc'), limitToLast(100));
   return onSnapshot(
@@ -486,12 +487,12 @@ export async function sendChatMessageLive(
   if (!roomId || !message?.id) return;
   const clean = stripUndefined(message);
   await setDoc(
-    doc(firestoreDb, 'chat_rooms', roomId, 'messages', message.id),
+    doc(db, 'chat_rooms', roomId, 'messages', message.id),
     clean
   );
   // Update room metadata for quick inbox sorting
   await setDoc(
-    doc(firestoreDb, 'chat_rooms', roomId),
+    doc(db, 'chat_rooms', roomId),
     {
       roomId,
       lastMessage: clean.text,
@@ -527,7 +528,7 @@ export function subscribeToRoomMetas(
   const metas: Record<string, RoomMeta> = {};
   const unsubs = roomIds.map((roomId) =>
     onSnapshot(
-      doc(firestoreDb, 'chat_rooms', roomId),
+      doc(db, 'chat_rooms', roomId),
       (snap) => {
         if (snap.exists()) metas[roomId] = roomMetaFromDoc(roomId, snap.data());
         else delete metas[roomId];
@@ -563,7 +564,7 @@ export async function createPartnerGroupLive(group: {
   memberNames: Record<string, string>;
 }): Promise<void> {
   const now = new Date().toISOString();
-  await setDoc(doc(firestoreDb, 'chat_rooms', group.id), {
+  await setDoc(doc(db, 'chat_rooms', group.id), {
     roomId: group.id,
     kind: 'group',
     name: group.name,
@@ -582,7 +583,7 @@ export function subscribeToPartnerGroups(
   onUpdate: (groups: PartnerGroup[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const q = query(collection(firestoreDb, 'chat_rooms'), where('memberIds', 'array-contains', uid), limit(50));
+  const q = query(collection(db, 'chat_rooms'), where('memberIds', 'array-contains', uid), limit(50));
   return onSnapshot(
     q,
     (snap) => {
@@ -608,7 +609,7 @@ export function subscribeToPartnerGroups(
 }
 
 export async function leavePartnerGroupLive(roomId: string, uid: string): Promise<void> {
-  await updateDoc(doc(firestoreDb, 'chat_rooms', roomId), { memberIds: arrayRemove(uid) });
+  await updateDoc(doc(db, 'chat_rooms', roomId), { memberIds: arrayRemove(uid) });
 }
 
 /**
@@ -638,7 +639,7 @@ export function subscribeToCheckIns(
   onUpdate: (checkIns: CheckIn[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const q = query(collection(firestoreDb, 'users', uid, 'checkins'), where('date', '>=', sinceDate));
+  const q = query(collection(db, 'users', uid, 'checkins'), where('date', '>=', sinceDate));
   return onSnapshot(
     q,
     (snap) => onUpdate(snap.docs.map((s) => checkInFromDoc(s.data()))),
@@ -652,14 +653,14 @@ export async function saveCheckInLive(
 ): Promise<void> {
   const clean = stripUndefined(checkIn);
   await setDoc(
-    doc(firestoreDb, 'users', checkIn.uid, 'checkins', checkIn.date),
+    doc(db, 'users', checkIn.uid, 'checkins', checkIn.date),
     isFirstToday ? { ...clean, serverCreatedAt: serverTimestamp() } : clean,
     { merge: true }
   );
 }
 
 export async function verifyCheckInLive(ownerUid: string, date: string, verifierUid: string): Promise<void> {
-  await updateDoc(doc(firestoreDb, 'users', ownerUid, 'checkins', date), {
+  await updateDoc(doc(db, 'users', ownerUid, 'checkins', date), {
     verifiedBy: verifierUid,
     verifiedAt: new Date().toISOString(),
   });
@@ -668,7 +669,7 @@ export async function verifyCheckInLive(ownerUid: string, date: string, verifier
 export async function updateGrowthProfileLive(uid: string, growth: GrowthProfile, trust: number): Promise<void> {
   if (!uid) return;
   await setDoc(
-    doc(firestoreDb, 'users', uid),
+    doc(db, 'users', uid),
     { growth: stripUndefined(growth), trust, updatedAt: new Date().toISOString() },
     { merge: true }
   );
@@ -725,7 +726,7 @@ export async function uploadProofFile(uid: string, date: string, file: Blob, _ex
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      setDoc(doc(firestoreDb, 'users', uid, 'proofs', date), {
+      setDoc(doc(db, 'users', uid, 'proofs', date), {
         uid,
         date,
         dataUrl,
@@ -752,7 +753,7 @@ export function resolveProofUrl(proofUrl: string): Promise<string> {
   let p = proofCache.get(proofUrl);
   if (!p) {
     const [uid, date] = proofUrl.slice(PROOF_REF_PREFIX.length).split('/');
-    p = getDoc(doc(firestoreDb, 'users', uid, 'proofs', date)).then((snap) => String(snap.data()?.dataUrl || ''));
+    p = getDoc(doc(db, 'users', uid, 'proofs', date)).then((snap) => String(snap.data()?.dataUrl || ''));
     p.catch(() => proofCache.delete(proofUrl));
     proofCache.set(proofUrl, p);
   }
@@ -764,7 +765,7 @@ export function subscribeToChallenges(
   onUpdate: (challenges: Challenge[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const q = query(collection(firestoreDb, 'challenges'), orderBy('startsOn', 'asc'), limit(20));
+  const q = query(collection(db, 'challenges'), orderBy('startsOn', 'asc'), limit(20));
   return onSnapshot(
     q,
     (snap) =>
@@ -794,7 +795,7 @@ export async function submitReportLive(report: {
   targetId: string;
   reason: string;
 }): Promise<void> {
-  await setDoc(doc(collection(firestoreDb, 'reports')), {
+  await setDoc(doc(collection(db, 'reports')), {
     ...report,
     targetId: report.targetId.slice(0, 200),
     reason: report.reason.slice(0, 300),

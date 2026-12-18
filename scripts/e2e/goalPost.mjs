@@ -2,11 +2,11 @@
 //   node --experimental-websocket scripts/e2e/goalPost.mjs <screenshot dir>
 import { mkdirSync } from 'node:fs';
 import { launch, sleep } from './cdp.mjs';
+import { get, put } from './store.mjs';
 
 const OUT = process.argv[2] || 'e2e-shots';
 mkdirSync(OUT, { recursive: true });
 const APP = process.env.APP_URL || 'http://127.0.0.1:5174/';
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
 
 const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
 const post = (id, title, extra) => ({
@@ -31,16 +31,11 @@ posts.push(
   post('gp_book', 'Oyiga 2 ta kitob', { categoryId: 'reading', subcategoryId: 'nonfiction', peopleNeeded: 10, authorId: 'zzz_cho', authorName: 'Cho', memberIds: ['zzz_cho'], description: 'Kitob o‘qiymiz', createdAt: ago(300) }),
   post('gp_code', 'Frontend dasturchi bo‘lib ishga kirish uchun React va TypeScriptni birga o‘rganamiz', { subcategoryId: 'coding', peopleNeeded: 20, authorId: 'u_dil', authorName: 'Dilnoza Abdurahmonova', memberIds: ['u_dil'], format: 'hybrid', location: 'Farg‘ona viloyati', description: '', createdAt: ago(400) })
 );
-const str = (v) => ({ stringValue: v });
 for (const p of posts) {
   // The payload holds the whole post; the plain fields are what the rules look at.
-  const list = (k) => ({ arrayValue: { values: (p[k] || []).map((x) => (typeof x === 'string' ? str(x) : { mapValue: { fields: Object.fromEntries(Object.entries(x).map(([a, b]) => [a, typeof b === 'number' ? { integerValue: String(b) } : str(b)])) } })) } });
-  const fields = { id: str(p.id), title: str(p.title), authorId: str(p.authorId), payload: str(JSON.stringify(p)) };
-  for (const k of ['memberIds', 'members', 'pendingRequests', 'likedByIds', 'comments']) fields[k] = list(k);
-  const res = await fetch(`${BASE}/goal_posts/${p.id}`, {
-    method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }),
-  });
-  if (!res.ok) throw new Error(await res.text());
+  const fields = { id: p.id, title: p.title, authorId: p.authorId, payload: JSON.stringify(p) };
+  for (const k of ['memberIds', 'members', 'pendingRequests', 'likedByIds', 'comments']) fields[k] = p[k] || [];
+  await put(`goal_posts/${p.id}`, fields);
 }
 
 let failures = 0;
@@ -49,8 +44,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures++;
 };
 const stored = async (id) => {
-  const d = await (await fetch(`${BASE}/goal_posts/${id}`, { headers: { Authorization: 'Bearer owner' } })).json();
-  return JSON.stringify(d.fields);
+  return JSON.stringify(await get(`goal_posts/${id}`));
 };
 const openPost = async (p, title) => {
   const ok = await p.eval(`(() => { const a = [...document.querySelectorAll('article')].find((e) => e.innerText.includes(${JSON.stringify(title)})); a?.click(); return !!a; })()`);
@@ -118,7 +112,7 @@ try {
   await p.eval(`document.documentElement.classList.remove('dark-mode'); document.querySelectorAll('.dark-mode').forEach((e) => e.classList.remove('dark-mode'))`);
   await p.shot(`${OUT}/gp-6-mine-light.png`);
   await p.click('Qabul qilish', 1200);
-  check('request is accepted', JSON.parse(await stored('gp_me')).memberIds.arrayValue.values.length === 2);
+  check('request is accepted', JSON.parse(await stored('gp_me')).memberIds.length === 2);
   await scrollSheet(p, 9999);
   await p.shot(`${OUT}/gp-7-mine-bottom.png`);
   // Keyboard open: less height, the field in view, the bottom bar out of the way.

@@ -1,13 +1,12 @@
-// The admins' agent in the real bot code, against the local Firestore emulator (see README.md) and a
+// The admins' agent in the real bot code, against a fresh database in memory (see README.md) and a
 // pretend Telegram: commands and buttons go in as Telegram updates, what the bot sends is checked.
-//   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/agent.ts
+//   npx tsx scripts/e2e/agent.ts
 import express from 'express';
-import { initializeApp } from 'firebase-admin/app';
-import { Timestamp, getFirestore } from 'firebase-admin/firestore';
+import { Store, Timestamp, useStore } from '../../server/store';
 import { usageDay } from '../../server/tiers';
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('only against the emulator');
-const db = getFirestore(initializeApp({ projectId: 'demo-agent' }));
+// A fresh database in memory, also as the server's own (getStore()).
+const db = useStore(new Store(':memory:'));
 process.env.TELEGRAM_BOT_TOKEN = '123:fake';
 process.env.ADMIN_CLAIM_CODE = 'secret-code-1';
 process.env.AGENT_JOIN_WAIT_MS = '500';

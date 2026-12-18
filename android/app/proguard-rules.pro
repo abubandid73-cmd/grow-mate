@@ -29,8 +29,11 @@
     @com.getcapacitor.PluginMethod public <methods>;
     @android.webkit.JavascriptInterface <methods>;
 }
-# Capacitor Firebase Authentication plugin and the Firebase/Google sign-in SDKs it calls.
--keep class io.capawesome.capacitorjs.plugins.firebase.authentication.** { *; }
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
-# The auth plugin references providers this app does not enable (only Google is configured).
--dontwarn com.facebook.**
+# Google sign-in through Credential Manager finds its Play services part by reflection.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }

@@ -1,5 +1,5 @@
-// Adds `count` old messages to a 1:1 chat in the local emulator (see README.md).
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
+// Adds `count` old messages to a 1:1 chat on the local test server (see README.md).
+import { put } from './store.mjs';
 
 export async function seedLongChat(uidA, uidB, count) {
   const room = `dm__${[uidA, uidB].sort().join('__')}`;
@@ -13,11 +13,6 @@ export async function seedLongChat(uidA, uidB, count) {
       createdAt: new Date(Date.now() - (24 * 60 + count - i) * 60_000).toISOString(),
       kind: 'text',
     };
-    const res = await fetch(`${BASE}/chat_rooms/${room}/messages/${id}`, {
-      method: 'PATCH',
-      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fields: Object.fromEntries(Object.entries(message).map(([k, v]) => [k, { stringValue: v }])) }),
-    });
-    if (!res.ok) throw new Error(`${id}: ${res.status} ${await res.text()}`);
+    await put(`chat_rooms/${room}/messages/${id}`, message);
   }
 }

@@ -1,13 +1,12 @@
-// The server's analytics against the local Firestore emulator (see README.md): events saved,
+// The server's analytics against a fresh database in memory (see README.md): events saved,
 // numbers read back from real-looking data, the Telegram text, account deletion.
-//   FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 npx tsx scripts/e2e/analytics-server.ts
-import { initializeApp } from 'firebase-admin/app';
-import { Timestamp, getFirestore } from 'firebase-admin/firestore';
+//   npx tsx scripts/e2e/analytics-server.ts
+import { Store, Timestamp, useStore } from '../../server/store';
 import { cleanEvents, computeStats, deleteAnalytics, loadStatsInput, recordEvents, statsMessage } from '../../server/analytics';
 import { usageDay } from '../../server/tiers';
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('only against the emulator');
-const db = getFirestore(initializeApp({ projectId: 'demo-analytics' }));
+// A fresh database in memory, also as the server's own (getStore()).
+const db = useStore(new Store(':memory:'));
 let failures = 0;
 const check = (name: string, got: unknown, want: unknown) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -60,7 +59,8 @@ const daysAgo = (n: number) => usageDay(now - n * DAY);
   check('with proof / verified', [s.checkins.withProof, s.checkins.verified], [{ n: 2, of: 3 }, { n: 1, of: 3 }]);
   check('pairs and live pairs', [s.partners.pairs, s.partners.livePairs, s.partners.pending], [1, 1, 1]);
   check('funnel', s.funnel, { signedUp: 3, looked: 3, partnered: 2, checkedIn: 2, habit: 0 });
-  check('events this week', s.events, { app_open: 2, request_sent: 1 });
+  // Key order follows document ids, which are random.
+  check('events this week', Object.fromEntries(Object.entries(s.events).sort()), { app_open: 2, request_sent: 1 });
   const text = statsMessage(s);
   check('Telegram text fits', text.length < 4096, true);
   console.log('\n' + text.replace(/<\/?(b|pre)>/g, '') + '\n');

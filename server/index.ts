@@ -5,12 +5,13 @@ import { registerAccountRoutes } from './account';
 import { registerLegalPages } from './legalPages';
 import { registerPushRoutes } from './push';
 import { registerReferralRoutes } from './referrals';
-import { startReminders } from './reminders';
+import { registerAuthRoutes } from './auth';
+import { attachLive } from './live';
 import { geminiConfigured, registerAiRoutes } from './aiPlan';
 import { registerAnalyticsRoutes, startAnalyticsBot } from './analytics';
 import fs from 'fs';
 
-// Load .env (FIREBASE_SERVICE_ACCOUNT, TELEGRAM_BOT_TOKEN, ...) when present.
+// Load .env (TELEGRAM_BOT_TOKEN, STORE_FILE, ...) when present.
 if (fs.existsSync('.env')) {
   process.loadEnvFile('.env');
 }
@@ -42,6 +43,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
+registerAuthRoutes(app);
 registerTelegramAuthRoutes(app);
 registerAccountRoutes(app);
 registerLegalPages(app);
@@ -49,7 +51,6 @@ registerPushRoutes(app);
 registerReferralRoutes(app);
 registerAiRoutes(app);
 registerAnalyticsRoutes(app);
-startReminders();
 startAnalyticsBot();
 
 // HOST=127.0.0.1 on a VPS keeps the API behind the reverse proxy (Caddy); unset listens everywhere.
@@ -57,5 +58,6 @@ const HOST = process.env.HOST;
 const onListening = () => {
   console.log(`Grow Mate backend API running on http://${HOST || 'localhost'}:${PORT}`);
 };
-if (HOST) app.listen(Number(PORT), HOST, onListening);
-else app.listen(PORT, onListening);
+const server = HOST ? app.listen(Number(PORT), HOST, onListening) : app.listen(PORT, onListening);
+// The app's live database connection (WebSocket at /api/live) shares the port.
+attachLive(server);

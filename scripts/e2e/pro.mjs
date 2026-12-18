@@ -2,6 +2,7 @@
 //   node --experimental-websocket scripts/e2e/pro.mjs <screenshot dir>
 import { mkdirSync } from 'node:fs';
 import { launch, sleep } from './cdp.mjs';
+import { get, put } from './store.mjs';
 const OUT = process.argv[2] || 'e2e-shots';
 mkdirSync(OUT, { recursive: true });
 const APP = process.env.APP_URL || 'http://127.0.0.1:5174/';
@@ -33,9 +34,7 @@ const asked = (p, end) => p.eval(`JSON.parse(localStorage.getItem('e2e_api') || 
 const sheet = (p) => p.eval(`document.querySelector('.fixed.inset-0 .overflow-y-auto')?.innerText || ''`);
 
 // A code of Bek's, as his app would have made it.
-const BASE = 'http://127.0.0.1:8080/v1/projects/growmate-246f5/databases/(default)/documents';
-await fetch(`${BASE}/invites/BEKBEKBE`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
-  body: JSON.stringify({ fields: { uid: { stringValue: 'zzz_bek' }, createdAt: { stringValue: 'now' } } }) });
+await put('invites/BEKBEKBE', { uid: 'zzz_bek', createdAt: 'now' });
 
 const browser = await launch();
 try {
@@ -83,8 +82,8 @@ try {
   check('PRO unlocks with a message', (await p.text()).includes('PRO ochildi!'));
   check('profile says so', (await p.text()).includes('ULTRA’ni bepul oching · 3/10') && (await p.eval(`!!document.querySelector('.tier-avatar.tier-pro')`)));
   await sleep(2500);
-  const doc = await (await fetch(`${BASE}/users/u_dil`, { headers: { Authorization: 'Bearer owner' } })).json();
-  check('others see PRO', doc.fields.isPro?.booleanValue === true);
+  const doc = await get('users/u_dil');
+  check('others see PRO', doc?.isPro === true);
   await p.reload(4000);
   await p.click('Profil');
   check('still PRO after a restart, without a second message', (await p.text()).includes('ULTRA’ni bepul') && !(await p.text()).includes('PRO ochildi!'));
@@ -97,8 +96,8 @@ try {
   await sleep(3500);
   check('ULTRA opens', (await p.text()).includes('ULTRA sizda ochiq') && (await p.eval(`!!document.querySelector('.tier-avatar.tier-ultra')`)), await p.text());
   await p.shot(`${OUT}/pro-3c-badge-ultra.png`);
-  const doc2 = await (await fetch(`${BASE}/users/u_dil`, { headers: { Authorization: 'Bearer owner' } })).json();
-  check('others see ULTRA', doc2.fields.tier?.stringValue === 'ultra', JSON.stringify(doc2.fields.tier));
+  const doc2 = await get('users/u_dil');
+  check('others see ULTRA', doc2?.tier === 'ultra', JSON.stringify(doc2?.tier));
   await p.click('ULTRA sizda');
   await p.shot(`${OUT}/pro-3d-have-ultra.png`);
   check('the window says it is open', (await sheet(p)).includes('ULTRA sizda ochiq va doim'));
