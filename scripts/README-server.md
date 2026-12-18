@@ -85,7 +85,12 @@ so never turn it on without that page. ffmpeg (installed 2026-12-16, `apt-get in
 
 Run one now: `sudo systemctl start growmate-backup`. Each file is gzipped JSON of every collection and subcollection;
 timestamps are stored as `{"__timestamp": "<ISO>"}` and references as `{"__ref": "<path>"}`.
-Copy one off the server now and then: `scp 'admin@startup.vps.webdock.cloud:/var/backups/growmate/*.gz' ~/growmate-backups/`
+Off the server: with `BACKUP_PASSWORD` in `.env` (the unit loads it with `EnvironmentFile=/srv/growmate/.env`), each
+night's file is encrypted with openssl and the Telegram bot sends it to every admin chat as `firestore-….json.gz.enc`.
+If that fails, the admins get a ⚠️ message instead. On the server the password is only in `.env`: keep your own copy
+elsewhere, because if the server is lost, the Telegram files cannot be opened without it. Open one on any computer:
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in firestore-….json.gz.enc -out backup.json.gz`
+Manual copy still works: `scp 'admin@startup.vps.webdock.cloud:/var/backups/growmate/*.gz' ~/growmate-backups/`
 
 ## Analytics (server/analytics.ts)
 
