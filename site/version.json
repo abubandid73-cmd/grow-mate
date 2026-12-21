@@ -1,10 +1,10 @@
 {
-  "build": 34,
-  "version": "1.32",
-  "minBuild": 0,
+  "build": 35,
+  "version": "1.33",
+  "minBuild": 35,
   "notes": {
-    "uz": "Yangi ilova belgisi: Grow Mate endi telefoningiz ekranida o‘z logosi bilan. Maxfiylik: Grow Mate jamoasi ilovani yaxshilash va sizga yordam berish uchun check-in va isbotlarni ko‘rishi mumkin (growmate.website/privacy).",
-    "ru": "Новый значок приложения: Grow Mate теперь на экране телефона со своим логотипом. Конфиденциальность: команда Grow Mate может видеть чек-ины и пруфы, чтобы улучшать приложение и помогать вам (growmate.website/privacy).",
-    "en": "A new app icon: Grow Mate now shows its own logo on your home screen. Privacy: the Grow Mate team can see check-ins and proofs to improve the app and help you (growmate.website/privacy)."
+    "uz": "Grow Mate endi to‘liq o‘z serverida ishlaydi. Yangilangandan keyin Google yoki Telegram orqali bir marta qayta kiring: hisobingiz va ma’lumotlaringiz joyida qoladi.",
+    "ru": "Grow Mate теперь полностью работает на собственном сервере. После обновления войдите ещё раз через Google или Telegram: ваш аккаунт и данные сохранятся.",
+    "en": "Grow Mate now runs fully on its own server. After updating, sign in once more with Google or Telegram: your account and data stay as they were."
   }
 }

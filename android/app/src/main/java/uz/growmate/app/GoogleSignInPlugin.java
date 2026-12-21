@@ -1,6 +1,7 @@
 package uz.growmate.app;
 
 import android.os.CancellationSignal;
+import android.util.Log;
 
 import androidx.core.content.ContextCompat;
 import androidx.credentials.ClearCredentialStateRequest;
@@ -67,6 +68,8 @@ public class GoogleSignInPlugin extends Plugin {
 
                 @Override
                 public void onError(GetCredentialException e) {
+                    // A wrong app setup in Google Cloud (package or signing key not registered) also arrives as "cancelled".
+                    Log.w("GoogleSignIn", e.getClass().getSimpleName() + ": " + e.getMessage());
                     if (e instanceof GetCredentialCancellationException) {
                         call.reject("cancelled", "CANCELLED");
                     } else if (e instanceof NoCredentialException) {

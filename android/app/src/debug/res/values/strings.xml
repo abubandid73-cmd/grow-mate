@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds: a name that tells them apart from the real app on the same phone. -->
+<resources>
+    <string name="app_name">Grow Mate Test</string>
+    <string name="title_activity_main">Grow Mate Test</string>
+</resources>

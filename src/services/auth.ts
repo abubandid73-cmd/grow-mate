@@ -63,7 +63,11 @@ function readSaved(): Saved | null {
 }
 
 let session: Saved | null = TEST_USER ? null : readSaved();
-if (session) setDbSession(session.token);
+if (session) {
+  setDbSession(session.token);
+  // The phone's background check needs it too (its copy may be gone: data cleared, an older app before).
+  notifierSignedIn(session.token, apiBase());
+}
 try {
   localStorage.removeItem(OLD_SESSION_KEY);
 } catch {}

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: lets the app reach a local backend over http (adb reverse tcp:4000). -->
+<!-- Debug builds only: plain http to localhost, for a phone on USB talking to the Mac's test server
+     (`adb reverse tcp:4000 tcp:4000`). Release builds keep https only. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application
         android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         tools:replace="android:usesCleartextTraffic" />
 </manifest>
