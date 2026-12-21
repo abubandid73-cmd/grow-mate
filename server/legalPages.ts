@@ -4,9 +4,9 @@ import { Express, Request, Response } from 'express';
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
-const UPDATED = '2026-12-15';
+const UPDATED = '2026-12-21';
 /** The day the team started to see check-ins and proofs (ADMIN_CONTENT=1). */
-const ADMIN_CONTENT_UPDATED = '2026-12-16';
+const ADMIN_CONTENT_UPDATED = '2026-12-21';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -68,7 +68,7 @@ function privacyHtml(): string {
   <li><b>Takliflar:</b> sizni kim taklif qilgani va nechta do‘stingiz qo‘shilgani (PRO va ULTRA shu asosda ochiladi).</li>
   <li><b>AI murabbiy:</b> bugun nechta xabar yozganingiz (kunlik limit uchun). Suhbatning o‘zi serverimizda saqlanmaydi.</li>
   <li><b>Muloqot:</b> chat xabarlari, maqsad e’lonlari, izohlar, jamoalar va sheriklik so‘rovlari.</li>
-  <li><b>Bildirishnomalar:</b> telefoningizning bildirishnoma identifikatori, eslatma vaqti, til, vaqt mintaqasi va ilova oxirgi ochilgan vaqt.</li>
+  <li><b>Bildirishnomalar:</b> ilova o‘zi yaratadigan o‘rnatish identifikatori, eslatma vaqti, til, vaqt mintaqasi va ilova oxirgi ochilgan vaqt.</li>
   <li><b>Ilovadan foydalanish:</b> qaysi asosiy amallar bajarilgani (masalan, ilova ochildi, check-in qilindi, sherik so‘rovi yuborildi), qachonligi, ilova versiyasi va tili. Bu faqat ilovani yaxshilash uchun, faqat bizning serverimizda saqlanadi va siz yozgan matnlarni o‘z ichiga olmaydi.</li>
   <li><b>Shikoyatlar:</b> boshqa foydalanuvchi ustidan yuborgan shikoyatingiz.</li>
 </ul>
@@ -97,7 +97,7 @@ function privacyHtml(): string {
 </ul>
 
 <h2>Qayerda saqlanadi</h2>
-<p>Ma’lumotlar Google Firebase (Authentication, Cloud Firestore) xizmatida saqlanadi. Serverimiz Webdock’da (Daniya) ishlaydi va u yerda ma’lumotlarning kunlik zaxira nusxasi 14 kun saqlanadi. Bu xizmatlar ma’lumotlarni O‘zbekistondan tashqarida, jumladan AQSh va Yevropa Ittifoqida qayta ishlashi mumkin. Ulanish HTTPS orqali shifrlangan.</p>
+<p>Ma’lumotlar Grow Mate’ning o‘z serverida saqlanadi. Server Webdock’da (Daniya, Yevropa Ittifoqi) ishlaydi va u yerda ma’lumotlarning kunlik zaxira nusxasi 14 kun saqlanadi. Zaxira nusxaning shifrlangan nusxasi Telegram orqali Grow Mate adminlariga ham yuboriladi. Ulanish HTTPS orqali shifrlangan.</p>
 
 <h2>AI murabbiy</h2>
 <p>AI murabbiy bilan suhbatda yozganlaringiz va maqsad profilingiz (soha, hozirgi va maqsad daraja, kunlik vaqt, kunlar soni, zaif tomon) javob va reja tuzish uchun Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, sherik bilan chatlaringiz, check-in va isbotlaringiz yuborilmaydi. Suhbat faqat telefoningizda saqlanadi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin, shuning uchun suhbatda shaxsiy ma’lumot yozmang.</p>
@@ -126,7 +126,7 @@ function privacyHtml(): string {
   <li><b>Invites:</b> who invited you and how many friends joined with your invite (this is how PRO and ULTRA are unlocked).</li>
   <li><b>AI coach:</b> how many messages you sent today (for the daily limit). Our server does not keep the chat itself.</li>
   <li><b>Communication:</b> chat messages, goal posts, comments, teams and partner requests.</li>
-  <li><b>Notifications:</b> your phone's notification ID, reminder time, language, time zone and when the app was last opened.</li>
+  <li><b>Notifications:</b> an install ID the app makes itself, reminder time, language, time zone and when the app was last opened.</li>
   <li><b>App usage:</b> which main actions happened (for example the app was opened, a check-in was made, a partner request was sent), when, and the app version and language. This is only to improve the app, is kept on our own server only and never includes what you wrote.</li>
   <li><b>Reports:</b> reports you file about other users.</li>
 </ul>
@@ -148,7 +148,7 @@ function privacyHtml(): string {
 </ul>
 
 <h2>Where it is stored</h2>
-<p>Data is stored in Google Firebase (Authentication, Cloud Firestore). Our server runs at Webdock (Denmark), which also keeps a daily backup copy of the data for 14 days. These services may process data outside Uzbekistan, including in the US and EU. Connections are encrypted with HTTPS.</p>
+<p>Data is stored on Grow Mate's own server. It runs at Webdock (Denmark, EU), which also keeps a daily backup copy of the data for 14 days. An encrypted copy of each backup is also sent to the Grow Mate admins through Telegram. Connections are encrypted with HTTPS.</p>
 
 <h2>AI coach</h2>
 <p>What you write in the AI coach chat and your goal profile (area, current and target level, minutes a day, number of days, weak spot) are sent to Google Gemini to answer you and write your plan. Your name, ID, partner chats, check-ins and proofs are not sent. The chat is kept only on your phone. Google may use these requests to improve its services, so do not write personal details in the chat.</p>
