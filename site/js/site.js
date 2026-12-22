@@ -46,6 +46,15 @@
     (function loop(t) { if (on) draw(t || 0); requestAnimationFrame(loop); })();
   })();
 
+  /* The header stays on top; once the page moves, it gets a dark glass background so it reads over anything. */
+  (function () {
+    var top = document.querySelector('.top');
+    if (!top) return;
+    function upd() { top.classList.toggle('scrolled', window.scrollY > 8); }
+    window.addEventListener('scroll', upd, { passive: true });
+    upd();
+  })();
+
   /* Soft light that follows the pointer on glass cards. */
   document.querySelectorAll('.glass').forEach(function (el) {
     el.addEventListener('pointermove', function (e) {
