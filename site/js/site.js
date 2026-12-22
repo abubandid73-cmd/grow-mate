@@ -160,7 +160,7 @@
       if (i === cur) return;
       var prev = cur, down = prev < i;
       cur = i;
-      steps.forEach(function (s, k) { s.classList.toggle('is-on', k === i); gsap.to(s, { opacity: k === i ? 1 : 0.3, duration: 0.45, ease: 'power2.out', overwrite: true }); });
+      steps.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
       if (prev >= 0) gsap.to(scenes[prev], { autoAlpha: 0, y: down ? -36 : 36, scale: 0.97, duration: 0.4, ease: 'power2.in', overwrite: true });
       var sc = scenes[i];
       gsap.fromTo(sc, { autoAlpha: 0, y: down ? 44 : -44, scale: 0.97 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.7, ease: 'power3.out', delay: prev >= 0 ? 0.15 : 0, overwrite: true });
@@ -171,17 +171,31 @@
       if (tick) gsap.fromTo(tick, { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(2.2)', delay: 0.45 });
     }
 
-    steps.forEach(function (s, i) {
-      ScrollTrigger.create({ trigger: s, start: 'top 55%', end: 'bottom 55%', onToggle: function (self) { if (self.isActive) show(i); } });
+    /* The whole story stays on screen while you scroll through the four steps. */
+    var n = steps.length;
+    var pin = ScrollTrigger.create({
+      trigger: '.story', start: 'center center', end: '+=' + (n * 70) + '%', pin: true, scrub: true, anticipatePin: 1,
+      onUpdate: function (self) {
+        var x = Math.min(n - 0.0001, self.progress * n);
+        var i = Math.floor(x);
+        show(i);
+        steps.forEach(function (s, k) { s.style.setProperty('--p', k < i ? 1 : k === i ? (x - i).toFixed(3) : 0); });
+      }
     });
     show(0);
+    gsap.fromTo('.stage .phone', { rotateY: -8, transformPerspective: 1400 }, { rotateY: 8, ease: 'none', scrollTrigger: { trigger: '.story', start: 'center center', end: '+=' + (n * 70) + '%', scrub: 0.6 } });
 
-    gsap.fromTo('.rail i', { scaleY: 0 }, { scaleY: 1, ease: 'none', scrollTrigger: { trigger: '.steps', start: 'top 55%', end: 'bottom 55%', scrub: 0.3 } });
-    gsap.fromTo('.stage .phone', { y: 30, rotateY: -10, transformPerspective: 1400 }, { y: -30, rotateY: 6, ease: 'none', scrollTrigger: { trigger: '.story', start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
+    /* A click on a step takes you to it. */
+    steps.forEach(function (s, i) {
+      s.setAttribute('tabindex', '0');
+      function go() { if (!root.classList.contains('story-on')) return; window.scrollTo({ top: pin.start + (pin.end - pin.start) * (i + 0.5) / n, behavior: 'smooth' }); }
+      s.addEventListener('click', go);
+      s.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
 
     return function () {
       root.classList.remove('story-on');
-      steps.forEach(function (s) { s.classList.remove('is-on'); s.classList.add('rv'); });
+      steps.forEach(function (s) { s.classList.remove('is-on'); s.classList.add('rv'); s.removeAttribute('tabindex'); s.style.removeProperty('--p'); });
     };
   });
 
