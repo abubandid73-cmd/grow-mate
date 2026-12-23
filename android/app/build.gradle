@@ -12,7 +12,8 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "uz.growmate.app"
-        minSdkVersion rootProject.ext.minSdkVersion
+        // Play's automatic protection needs Android 7 (24); the APK for our site keeps the lower limit.
+        minSdkVersion project.findProperty('store') == 'play' ? 24 : rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 35
         versionName "1.33"

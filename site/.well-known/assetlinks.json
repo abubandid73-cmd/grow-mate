@@ -5,7 +5,10 @@
       "namespace": "android_app",
       "package_name": "uz.growmate.app",
       "sha256_cert_fingerprints": [
-        "E3:AC:3F:48:3B:DD:6A:58:D0:79:A5:CE:A3:5E:BC:22:4B:EE:16:03:15:A6:59:7D:B1:EA:C9:3E:28:ED:42:8E"
+        "E3:AC:3F:48:3B:DD:6A:58:D0:79:A5:CE:A3:5E:BC:22:4B:EE:16:03:15:A6:59:7D:B1:EA:C9:3E:28:ED:42:8E",
+        "ED:E2:7A:F8:88:45:A4:52:47:8C:71:A5:BB:E5:1F:9A:73:BD:AB:90:05:38:17:30:AF:19:C5:87:DC:5F:ED:5A",
+        "3D:72:4E:5A:B9:17:44:D4:54:DC:4F:A3:BF:08:85:C1:10:16:3F:CC:AF:40:5B:F8:15:9A:08:42:2A:BC:C4:3F",
+        "8C:C5:71:76:89:82:34:65:6F:36:BF:37:E9:23:2E:22:0B:1B:CF:2B:2F:D8:31:8D:FF:08:94:E3:84:F5:7A:E1"
       ]
     }
   }
