@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, Flag, ListChecks, RotateCcw, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { loadAccount, saveAccount } from '../services/accountStorage';
+import { submitReportLive } from '../services/firestoreSync';
 import { AiUsage, askCoach, loadAiUsage, CoachPlan, CoachTurn, planFromCoach, takeCoachDraft } from '../services/aiPlan';
 
 function loadTurns(uid: string): CoachTurn[] {
@@ -81,6 +82,18 @@ export const AiCoachScreen: React.FC = () => {
 
   const retry = () => {
     if (turns[turns.length - 1]?.role === 'user') void ask(turns);
+  };
+
+  // Google Play asks for a way to report AI answers inside the app. Only this one answer is sent.
+  const [reported, setReported] = useState<string[]>([]);
+  const report = (text: string) => {
+    setReported((prev) => [...prev, text]);
+    submitReportLive({ reporterId: uid, targetUid: 'ai_coach', targetType: 'message', targetId: 'ai_coach', reason: `AI: ${text}` })
+      .then(() => showToast(t("Shikoyat yuborildi. Ko'rib chiqamiz.", 'Жалоба отправлена. Мы её рассмотрим.', 'Report sent. We will look into it.')))
+      .catch(() => {
+        setReported((prev) => prev.filter((r) => r !== text));
+        showToast(t("Shikoyatni yuborib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.", 'Не удалось отправить жалобу. Проверьте интернет и попробуйте ещё раз.', 'Could not send the report. Check your connection and try again.'));
+      });
   };
 
   const restart = () => {
@@ -165,6 +178,19 @@ export const AiCoachScreen: React.FC = () => {
                 {m.text}
               </div>
             </div>
+            {m.role === 'ai' && i > 0 && (
+              <button
+                type="button"
+                onClick={() => report(m.text)}
+                disabled={reported.includes(m.text)}
+                className="!mt-0 h-11 px-3 flex items-center gap-1.5 text-[13px] text-muted disabled:opacity-60"
+              >
+                <Flag size={14} />
+                {reported.includes(m.text)
+                  ? t('Shikoyat yuborildi', 'Жалоба отправлена', 'Reported')
+                  : t('Shikoyat qilish', 'Пожаловаться', 'Report')}
+              </button>
+            )}
             {m.plan && (
               <div className="gm-card p-5">
                 <p className="text-[14px] font-semibold text-blue flex items-center gap-1.5">

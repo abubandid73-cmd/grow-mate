@@ -51,6 +51,10 @@ try {
   check('coach shows what is left', (await p.text()).includes('Bugun: 2/10 xabar'), (await p.text()).slice(0, 200));
   await say('Birinchi savol');
   check('and counts down', (await p.text()).includes('Bugun: 1/10 xabar'));
+  // An AI answer can be reported; the server's rules must accept it, or the button comes back.
+  await p.click('Shikoyat qilish', 2000);
+  await p.shot(`${OUT}/pro-0-report.png`);
+  check('an AI answer can be reported', await p.eval(`[...document.querySelectorAll('button[disabled]')].some((b) => b.innerText.includes('Shikoyat yuborildi'))`), (await p.text()).slice(-300));
   await say('Ikkinchi savol');
   await p.shot(`${OUT}/pro-0-limit.png`);
   let t0 = await p.text();

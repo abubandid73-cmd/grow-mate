@@ -32,6 +32,6 @@ describe('a release', () => {
     expect([live.build, live.version]).toEqual([build, version]);
     expect(live.minBuild).toBeLessThanOrEqual(live.build);
     const page = readFileSync('site/index.html', 'utf8');
-    for (const word of ['Versiya', 'Версия', 'Version']) expect(page).toContain(`${word} ${version} `);
+    for (const word of ['Versiya', 'Версия', 'Version']) expect(page).toMatch(new RegExp(`${word} ${version.replace('.', '\\.')}[ ,]`));
   });
 });

@@ -4,9 +4,7 @@ import { Express, Request, Response } from 'express';
  * Public pages Google Play needs as URLs: the privacy policy and how to delete an account.
  * Contact address: SUPPORT_EMAIL if set, else DEFAULT_SUPPORT_EMAIL.
  */
-const UPDATED = '2026-12-21';
-/** The day the team started to see check-ins and proofs (ADMIN_CONTENT=1). */
-const ADMIN_CONTENT_UPDATED = '2026-12-21';
+const UPDATED = '2026-12-23';
 const DEFAULT_SUPPORT_EMAIL = 'growmate.support@gmail.com';
 
 function supportEmail(): string {
@@ -51,7 +49,7 @@ function privacyHtml(): string {
   const contact = contactHtml();
   // With ADMIN_CONTENT=1 the Grow Mate team sees check-ins and proofs in its Telegram bot (server/adminAgent.ts).
   const team = process.env.ADMIN_CONTENT?.trim() === '1';
-  const updated = team ? ADMIN_CONTENT_UPDATED : UPDATED;
+  const updated = UPDATED;
   return page(
     'Maxfiylik siyosati / Privacy Policy',
     `
@@ -100,10 +98,10 @@ function privacyHtml(): string {
 <p>Ma’lumotlar Grow Mate’ning o‘z serverida saqlanadi. Server Webdock’da (Daniya, Yevropa Ittifoqi) ishlaydi va u yerda ma’lumotlarning kunlik zaxira nusxasi 14 kun saqlanadi. Zaxira nusxaning shifrlangan nusxasi Telegram orqali Grow Mate adminlariga ham yuboriladi. Ulanish HTTPS orqali shifrlangan.</p>
 
 <h2>AI murabbiy</h2>
-<p>AI murabbiy bilan suhbatda yozganlaringiz va maqsad profilingiz (soha, hozirgi va maqsad daraja, kunlik vaqt, kunlar soni, zaif tomon) javob va reja tuzish uchun Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, sherik bilan chatlaringiz, check-in va isbotlaringiz yuborilmaydi. Suhbat faqat telefoningizda saqlanadi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin, shuning uchun suhbatda shaxsiy ma’lumot yozmang.</p>
+<p>AI murabbiy bilan suhbatda yozganlaringiz va maqsad profilingiz (soha, hozirgi va maqsad daraja, kunlik vaqt, kunlar soni, zaif tomon) javob va reja tuzish uchun Google Gemini AI xizmatiga yuboriladi. Ismingiz, ID, sherik bilan chatlaringiz, check-in va isbotlaringiz yuborilmaydi. Suhbat faqat telefoningizda saqlanadi; AI javobi ustidan shikoyat qilsangiz, faqat o‘sha javob matnining boshi bizga yuboriladi. Google bu so‘rovlarni o‘z xizmatlarini yaxshilash uchun ishlatishi mumkin, shuning uchun suhbatda shaxsiy ma’lumot yozmang.</p>
 
 <h2>Qancha saqlanadi va o‘chirish</h2>
-<p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, vazifalar, AI reja, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
+<p>Ma’lumotlar hisobingiz mavjud ekan saqlanadi. Hisobni o‘chirsangiz, profil, vazifalar, AI reja, check-in, isbot, sheriklik so‘rovlari, e’lonlar, jamoalar, shaxsiy chatlar va guruhlardagi xabarlaringiz darhol o‘chiriladi. Serverdagi zaxira nusxalarda ular yana 14 kungacha qolishi mumkin. Yuborgan yoki sizga tegishli shikoyatlar xavfsizlik maqsadida 12 oygacha saqlanishi mumkin. Qanday o‘chirish: <a href="/delete-account">/delete-account</a>.</p>
 
 <h2>Bolalar</h2>
 <p>Grow Mate 13 yoshdan kichiklar uchun mo‘ljallanmagan va ulardan ataylab ma’lumot yig‘maymiz.</p>
@@ -151,10 +149,10 @@ function privacyHtml(): string {
 <p>Data is stored on Grow Mate's own server. It runs at Webdock (Denmark, EU), which also keeps a daily backup copy of the data for 14 days. An encrypted copy of each backup is also sent to the Grow Mate admins through Telegram. Connections are encrypted with HTTPS.</p>
 
 <h2>AI coach</h2>
-<p>What you write in the AI coach chat and your goal profile (area, current and target level, minutes a day, number of days, weak spot) are sent to Google Gemini to answer you and write your plan. Your name, ID, partner chats, check-ins and proofs are not sent. The chat is kept only on your phone. Google may use these requests to improve its services, so do not write personal details in the chat.</p>
+<p>What you write in the AI coach chat and your goal profile (area, current and target level, minutes a day, number of days, weak spot) are sent to Google Gemini to answer you and write your plan. Your name, ID, partner chats, check-ins and proofs are not sent. The chat is kept only on your phone; if you report an AI answer, only the beginning of that answer is sent to us. Google may use these requests to improve its services, so do not write personal details in the chat.</p>
 
 <h2>Retention and deletion</h2>
-<p>We keep your data while your account exists. Deleting your account immediately removes your profile, tasks, AI plan, check-ins, proofs, partner requests, posts, teams, private chats and your messages in group chats. Reports filed by or about you may be kept for up to 12 months for safety. How to delete: <a href="/delete-account">/delete-account</a>.</p>
+<p>We keep your data while your account exists. Deleting your account immediately removes your profile, tasks, AI plan, check-ins, proofs, partner requests, posts, teams, private chats and your messages in group chats. Copies in our server backups can remain for up to 14 more days. Reports filed by or about you may be kept for up to 12 months for safety. How to delete: <a href="/delete-account">/delete-account</a>.</p>
 
 <h2>Children</h2>
 <p>Grow Mate is not intended for children under 13, and we do not knowingly collect their data.</p>
