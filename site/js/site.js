@@ -55,6 +55,105 @@
     upd();
   })();
 
+  /* The navigation follows the page: the section on screen is marked in the menu, a light pill slides to it,
+     and on phones its name stands in the header. The same list opens under the header there. */
+  (function () {
+    var nav = document.getElementById('nav'), btn = document.querySelector('.menu');
+    if (!nav || !btn) return;
+    var ind = nav.querySelector('.ind'), name = btn.querySelector('.m-cur');
+    var links = [].slice.call(nav.querySelectorAll('a'));
+    var parts = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+    var cur = -2, over = null;
+
+    function mark() {
+      var a = links[cur], to = over || a; // under the pointer first, else the section on screen
+      ind.style.opacity = to ? 1 : 0;
+      if (to) {
+        ind.style.width = to.offsetWidth + 'px';
+        ind.style.transform = 'translateX(' + to.offsetLeft + 'px)';
+      }
+      if (a) name.textContent = a.textContent;
+      btn.classList.toggle('has-cur', !!a);
+    }
+    function upd() {
+      var line = window.innerHeight * 0.4, i = -1;
+      parts.forEach(function (p, k) { if (p && p.getBoundingClientRect().top <= line) i = k; });
+      if (i === cur) return;
+      cur = i;
+      links.forEach(function (a, k) { if (k === i) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); });
+      mark();
+    }
+    function open(on) { nav.classList.toggle('open', on); btn.setAttribute('aria-expanded', String(on)); }
+
+    window.addEventListener('scroll', upd, { passive: true });
+    window.addEventListener('resize', function () { upd(); mark(); });
+    links.forEach(function (a) { a.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = a; mark(); } }); });
+    nav.addEventListener('pointerleave', function () { over = null; mark(); });
+    document.addEventListener('gm-lang', mark);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(mark);
+    btn.addEventListener('click', function () { open(!nav.classList.contains('open')); });
+    nav.addEventListener('click', function (e) { if (e.target.closest('a')) open(false); });
+    document.addEventListener('click', function (e) { if (!nav.contains(e.target) && !btn.contains(e.target)) open(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('open')) { open(false); btn.focus(); } });
+    upd();
+  })();
+
+  /* Languages: the white pill slides to the one under the pointer and back to the chosen one. */
+  (function () {
+    var box = document.querySelector('.langs');
+    if (!box) return;
+    var ind = box.querySelector('.ind'), all = [].slice.call(box.querySelectorAll('button')), over = null;
+    function mark() {
+      var to = over || box.querySelector('[aria-pressed=true]');
+      if (!to) return;
+      all.forEach(function (b) { b.classList.toggle('at', b === to); });
+      ind.style.width = to.offsetWidth + 'px';
+      ind.style.transform = 'translateX(' + to.offsetLeft + 'px)';
+    }
+    all.forEach(function (b) { b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { over = b; mark(); } }); });
+    box.addEventListener('pointerleave', function () { over = null; mark(); });
+    document.addEventListener('gm-lang', mark);
+    window.addEventListener('resize', mark);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(mark);
+    box.classList.add('slide');
+    mark();
+  })();
+
+  /* Cursor: the dot is exactly where the mouse is, the ring catches up with it. Touch keeps the usual behaviour,
+     and the system cursor is hidden only after the mouse has really moved. */
+  (function () {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var dot = document.createElement('div'), ring = document.createElement('div');
+    dot.className = 'cur-dot'; ring.className = 'cur-ring';
+    dot.setAttribute('aria-hidden', 'true'); ring.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(ring); document.body.appendChild(dot);
+    var x = 0, y = 0, rx = 0, ry = 0, last = 0, busy = false, shown = false;
+    function put(el, a, b) { el.style.transform = 'translate3d(' + a + 'px,' + b + 'px,0)'; }
+    function hide() { shown = false; root.classList.remove('cursor'); }
+    function step(t) {
+      var k = 1 - Math.exp(-Math.max(0, Math.min(50, t - last)) / 75); // the same speed on 60 and 120 Hz screens
+      last = t;
+      rx += (x - rx) * k; ry += (y - ry) * k;
+      if (Math.abs(x - rx) + Math.abs(y - ry) < 0.1) { rx = x; ry = y; busy = false; }
+      put(ring, rx, ry);
+      if (busy) requestAnimationFrame(step);
+    }
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') { hide(); return; }
+      x = e.clientX; y = e.clientY;
+      put(dot, x, y);
+      if (!shown || reduce) { rx = x; ry = y; put(ring, x, y); }
+      if (!shown) { shown = true; root.classList.add('cursor'); }
+      if (!busy && !reduce) { busy = true; last = performance.now(); requestAnimationFrame(step); }
+    }, { passive: true });
+    document.addEventListener('pointerover', function (e) {
+      ring.classList.toggle('over', !!(e.target.closest && e.target.closest('a,button,.story-on .st')));
+    });
+    document.addEventListener('pointerdown', function () { ring.classList.add('down'); });
+    ['pointerup', 'pointercancel', 'dragend'].forEach(function (n) { document.addEventListener(n, function () { ring.classList.remove('down'); }); });
+    root.addEventListener('mouseleave', hide);
+  })();
+
   /* Soft light that follows the pointer on glass cards. */
   document.querySelectorAll('.glass').forEach(function (el) {
     el.addEventListener('pointermove', function (e) {
@@ -66,6 +165,12 @@
 
   if (!window.gsap || !window.ScrollTrigger) { root.classList.remove('anim'); return; }
   gsap.registerPlugin(ScrollTrigger);
+  /* Measuring jumps to the top and back; with smooth scrolling on, that jump is late and the pinned story lands on its heading. */
+  ScrollTrigger.addEventListener('refreshInit', function () {
+    root.style.scrollBehavior = 'auto';
+    void getComputedStyle(root).scrollBehavior; void root.offsetHeight; // apply it now: the jump comes in the same moment
+  });
+  ScrollTrigger.addEventListener('refresh', function () { root.style.scrollBehavior = ''; });
 
   var mm = gsap.matchMedia();
   mm.add({
@@ -89,7 +194,7 @@
       .fromTo('.hero .cta-note', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.9 }, 1.1)
       .fromTo('.fl', { opacity: 0, y: 30 }, { opacity: function (i, el) { return el.classList.contains('d3') ? 0.55 : el.classList.contains('d2') ? 0.75 : 1; }, y: 0, duration: 1.6, stagger: 0.08 }, 0.6)
       .fromTo('.hero-phone', { autoAlpha: 0, y: 140 }, { autoAlpha: 1, y: 0, duration: 1.8, ease: 'expo.out' }, 0.9)
-      .fromTo('.hero .screen .card, .hero .s-btn', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.09 }, 1.3)
+      .fromTo('.hero .ap-in', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.09 }, 1.3)
       .fromTo('.hero .sheen', { backgroundPosition: '120% 0' }, { backgroundPosition: '-30% 0', duration: 1.8, ease: 'power2.inOut' }, 1.6)
       .fromTo('.hero .ping', { autoAlpha: 0, y: 20, scale: 0.92 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.9, ease: 'back.out(1.5)', stagger: 0.35 }, 2.0);
 
