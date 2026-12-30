@@ -12,6 +12,7 @@ import {
   limit,
   limitToLast,
   serverTimestamp,
+  deleteField,
   Timestamp,
   arrayRemove,
   db,
@@ -174,6 +175,13 @@ export async function upsertGoalPostLive(post: GoalPost): Promise<void> {
  */
 export async function saveGoalPost(post: GoalPost): Promise<boolean> {
   const live = upsertGoalPostLive(post).then(() => true, () => false);
+  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000));
+  return Promise.race([live, timeout]);
+}
+
+/** The same for a club. */
+export async function saveTeam(team: Team): Promise<boolean> {
+  const live = upsertTeamLive(team).then(() => true, () => false);
   const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 10_000));
   return Promise.race([live, timeout]);
 }
@@ -666,6 +674,11 @@ export async function verifyCheckInLive(ownerUid: string, date: string, verifier
   });
 }
 
+/** The proof was replaced: the partner has not seen the new one, so it is not confirmed any more. */
+export async function clearCheckInVerification(uid: string, date: string): Promise<void> {
+  await updateDoc(doc(db, 'users', uid, 'checkins', date), { verifiedBy: deleteField(), verifiedAt: deleteField() });
+}
+
 export async function updateGrowthProfileLive(uid: string, growth: GrowthProfile, trust: number): Promise<void> {
   if (!uid) return;
   await setDoc(
@@ -742,7 +755,9 @@ export async function uploadProofFile(uid: string, date: string, file: Blob, _ex
   } finally {
     clearTimeout(timer);
   }
-  return `${PROOF_REF_PREFIX}${uid}/${date}`;
+  // The last part changes with every upload, so a replaced photo is not shown from the cache below.
+  // Older app versions read only the first two parts.
+  return `${PROOF_REF_PREFIX}${uid}/${date}/${Date.now()}`;
 }
 
 const proofCache = new Map<string, Promise<string>>();

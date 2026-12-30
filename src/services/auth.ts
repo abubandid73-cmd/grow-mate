@@ -407,14 +407,6 @@ export async function deleteGoalPostFromFirestore(postId: string): Promise<void>
   await deleteDoc(doc(db, 'goal_posts', postId)).catch(() => {});
 }
 
-export async function syncTeamToFirestore(team: any): Promise<void> {
-  if (!team?.id) return;
-  await setDoc(
-    doc(db, 'teams', String(team.id)),
-    { id: String(team.id), name: String(team.name || ''), ownerId: String(team.ownerId || ''), payload: JSON.stringify(team), updatedAt: Timestamp.now() }
-  ).catch(() => {});
-}
-
 export async function deleteTeamFromFirestore(teamId: string): Promise<void> {
   await deleteDoc(doc(db, 'teams', teamId)).catch(() => {});
 }

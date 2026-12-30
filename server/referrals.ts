@@ -74,19 +74,19 @@ export async function referralStatus(db: Firestore, uid: string): Promise<Referr
 
 export function referralText(friend: string, count: number, unlocked?: 'pro' | 'ultra'): EventContent['text'] {
   if (unlocked) {
-    const [icon, name, friends] = unlocked === 'ultra' ? ['💎', 'ULTRA', FRIENDS_FOR_ULTRA] : ['👑', 'PRO', FRIENDS_FOR_PRO];
+    const [name, friends] = unlocked === 'ultra' ? ['ULTRA', FRIENDS_FOR_ULTRA] : ['PRO', FRIENDS_FOR_PRO];
     return {
-      uz: { title: `${icon} ${name} ochildi!`, body: `${friend} ham qo‘shildi. ${friends} ta do‘st taklif qildingiz, ${name} endi sizniki.` },
-      ru: { title: `${icon} ${name} открыт!`, body: `${friend} теперь в Grow Mate. Приглашено друзей: ${friends}, ${name} теперь ваш.` },
-      en: { title: `${icon} ${name} unlocked!`, body: `${friend} joined too. You invited ${friends} friends, so ${name} is yours.` },
+      uz: { title: `${name} ochildi!`, body: `${friend} ham qo‘shildi. ${friends} ta do‘st taklif qildingiz, ${name} endi sizniki.` },
+      ru: { title: `${name} открыт!`, body: `${friend} теперь в Grow Mate. Приглашено друзей: ${friends}, ${name} теперь ваш.` },
+      en: { title: `${name} unlocked!`, body: `${friend} joined too. You invited ${friends} friends, so ${name} is yours.` },
     };
   }
   const next = count < FRIENDS_FOR_PRO ? ['PRO', FRIENDS_FOR_PRO] : count < FRIENDS_FOR_ULTRA ? ['ULTRA', FRIENDS_FOR_ULTRA] : null;
   const left = (words: string) => (next ? ` ${words.replace('%', String(next[0]))} ${count}/${next[1]}` : '');
   return {
-    uz: { title: '🎉 Do‘stingiz qo‘shildi', body: `${friend} taklifingiz bilan Grow Mate’ga kirdi.${left('% uchun:')}` },
-    ru: { title: '🎉 Ваш друг в Grow Mate', body: `Новый участник по вашему приглашению: ${friend}.${left('До %:')}` },
-    en: { title: '🎉 Your friend joined', body: `${friend} came to Grow Mate with your invite.${left('Towards %:')}` },
+    uz: { title: 'Do‘stingiz qo‘shildi', body: `${friend} taklifingiz bilan Grow Mate’ga kirdi.${left('% uchun:')}` },
+    ru: { title: 'Ваш друг в Grow Mate', body: `Новый участник по вашему приглашению: ${friend}.${left('До %:')}` },
+    en: { title: 'Your friend joined', body: `${friend} came to Grow Mate with your invite.${left('Towards %:')}` },
   };
 }
 

@@ -1,11 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Loader2 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ScreenType } from '../../types';
 import { BottomNavigation } from '../navigation/BottomNavigation';
-import { BackButton } from '../ui';
 import { FloatingAiButton } from '../ui/FloatingAiButton';
 import { HomeScreen } from '../../screens/HomeScreen';
 import { CreateGoalScreen } from '../../screens/CreateGoalScreen';
@@ -20,11 +19,6 @@ import { CheckInScreen } from '../../screens/CheckInScreen';
 import { MatchesScreen } from '../../screens/MatchesScreen';
 import { CommunityHubScreen } from '../../screens/CommunityHubScreen';
 
-/** Older screens that don't draw their own header get a back button from the shell. */
-const LEGACY_SCREENS: Partial<Record<ScreenType, React.FC>> = {
-  create: CreateGoalScreen,
-};
-
 const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
   home: HomeScreen,
   chat: ChatScreen,
@@ -33,6 +27,7 @@ const MAIN_SCREENS: Partial<Record<ScreenType, React.FC>> = {
   ai: AiAssistantScreen,
   aicoach: AiCoachScreen,
   checkin: CheckInScreen,
+  create: CreateGoalScreen,
   matches: MatchesScreen,
   discover: CommunityHubScreen,
   teams: CommunityHubScreen,
@@ -60,6 +55,16 @@ export const DeviceWrapper: React.FC = () => {
     };
   }, []);
 
+  const page = ['discover', 'teams'].includes(currentScreen)
+    ? 'community'
+    : currentScreen === 'chat' && activeThreadId
+    ? 'chat-thread'
+    : currentScreen;
+  // The first page has the splash's entrance; from the second on, cards appear one by one.
+  const [firstPage] = useState(page);
+  const [moved, setMoved] = useState(false);
+  if (!moved && page !== firstPage) setMoved(true);
+
   let content: React.ReactNode;
   if (!isAuthenticated) {
     content = <OnboardingScreen />;
@@ -72,16 +77,6 @@ export const DeviceWrapper: React.FC = () => {
     );
   } else if (needsGoalSetup) {
     content = <GoalOnboardingQuiz />;
-  } else if (LEGACY_SCREENS[currentScreen]) {
-    const Legacy = LEGACY_SCREENS[currentScreen]!;
-    content = (
-      <div className="pb-32">
-        <div className="px-5 pt-[max(16px,env(safe-area-inset-top))] pb-2">
-          <BackButton onClick={navigateBack} />
-        </div>
-        <Legacy />
-      </div>
-    );
   } else {
     const Main = MAIN_SCREENS[currentScreen] || HomeScreen;
     content = <Main />;
@@ -90,7 +85,10 @@ export const DeviceWrapper: React.FC = () => {
   return (
     <div className="h-[100dvh] w-full bg-bg text-ink flex justify-center overflow-hidden">
       <div className="relative w-full max-w-[480px] h-full flex flex-col overflow-hidden">
-        <main key={['discover', 'teams'].includes(currentScreen) ? 'community' : currentScreen} className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar">
+        <main
+          key={page}
+          className={`flex-1 overflow-y-auto overflow-x-hidden no-scrollbar ${moved ? 'gm-page' : ''}`}
+        >
           {content}
         </main>
         <BottomNavigation />

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Check, Target, UserPlus, Users, X } from 'lucide-react';
 import { useApp, MAX_PARTNERS } from '../context/AppContext';
 import { ChatListItem } from '../types';
-import { relativeDay } from '../services/format';
+import { relativeDay, withoutEmoji } from '../services/format';
 import { toDateKey } from '../services/growth';
 import { Avatar, IconButton, PrimaryButton, Screen } from '../components/ui';
 
@@ -35,9 +35,10 @@ export const ChatListScreen: React.FC = () => {
   const preview = (c: ChatListItem) => {
     if (!c.lastMessage) {
       return c.kind === 'dm'
-        ? t('Salom yozing 👋', 'Напишите привет 👋', 'Say hello 👋')
+        ? t('Salom yozing', 'Напишите привет', 'Say hello')
         : t('Hali xabar yo‘q', 'Пока нет сообщений', 'No messages yet');
     }
+    if (c.lastAuthorId === 'system') return withoutEmoji(c.lastMessage);
     return c.lastAuthorId === myUid ? `${t('Siz', 'Вы', 'You')}: ${c.lastMessage}` : c.lastMessage;
   };
 

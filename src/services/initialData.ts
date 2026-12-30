@@ -92,7 +92,6 @@ export const initialSubscription: SubscriptionState = {
 export const goalCategories: GoalCategory[] = [
   {
     id: 'education',
-    emoji: '🎓',
     label: { uz: "Ta'lim", ru: 'Образование', en: 'Education' },
     subcategories: [
       { id: 'ielts', label: { uz: 'IELTS / SAT', ru: 'IELTS / SAT', en: 'IELTS / SAT' } },
@@ -102,7 +101,6 @@ export const goalCategories: GoalCategory[] = [
   },
   {
     id: 'reading',
-    emoji: '📚',
     label: { uz: 'Kitobxonlik', ru: 'Чтение', en: 'Reading' },
     subcategories: [
       { id: 'nonfiction', label: { uz: 'Shaxsiy rivojlanish', ru: 'Саморазвитие', en: 'Self-Development' } },
@@ -111,7 +109,6 @@ export const goalCategories: GoalCategory[] = [
   },
   {
     id: 'business',
-    emoji: '💼',
     label: { uz: 'Biznes', ru: 'Бизнес', en: 'Business' },
     subcategories: [
       { id: 'startup', label: { uz: 'Startap hamkor', ru: 'Стартап-партнер', en: 'Co-Founder / Startup' } },
@@ -120,7 +117,6 @@ export const goalCategories: GoalCategory[] = [
   },
   {
     id: 'sport',
-    emoji: '⚽',
     label: { uz: 'Sport', ru: 'Спорт и фитнес', en: 'Sports & Fitness' },
     subcategories: [
       { id: 'football', label: { uz: "To'p o'ynash", ru: 'Футбол / Командный спорт', en: 'Football / Team Sport' } },
@@ -129,7 +125,6 @@ export const goalCategories: GoalCategory[] = [
   },
   {
     id: 'growth',
-    emoji: '🚀',
     label: { uz: 'Rivojlanish', ru: 'Личностный рост', en: 'Personal Growth' },
     subcategories: [
       { id: 'habits', label: { uz: '5 AM Intizom', ru: 'Дисциплина 5 AM', en: '5 AM Discipline' } },

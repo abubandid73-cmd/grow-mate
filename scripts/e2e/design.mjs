@@ -59,7 +59,7 @@ const coveredText = (p, within) =>
   })()`);
 const CHECKIN = `() => [...document.querySelectorAll('button')].find((b) => b.textContent.startsWith('Check-in'))`;
 const ALL = `() => document.querySelector('main')`;
-const navTop = (p) => p.eval(`document.querySelector('.gm-nav').getBoundingClientRect().top`);
+const navTop = (p) => p.eval(`document.querySelector('.gm-nav-bar').getBoundingClientRect().top`);
 const aiBottom = (p) => p.eval(`document.querySelector('button.gm-float').getBoundingClientRect().bottom`);
 
 try {

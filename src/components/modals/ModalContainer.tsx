@@ -20,21 +20,33 @@ import {
   Sun,
   Moon,
   FileText,
+  Bell,
+  Flame,
+  Target,
   ChevronRight,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { InviteFriendSheet, InviteSheet } from './InviteSheets';
 import { TasksSheet } from './TasksSheet';
+import { DaySheet } from './DaySheet';
 import { ProSheet } from './ProSheet';
+import { TeamSheet } from './TeamSheet';
+import { TeamMembersSheet } from './TeamMembersSheet';
 import { TierAvatar, TierLabel } from '../common/TierBadge';
 import { tierFrom } from '../../services/referral';
 import { AboutSheet, SupportSheet } from './HelpSheets';
 import { REMINDER_TIMES, goalCategories, reminderTimeOf } from '../../services/initialData';
 import { apiPageUrl, openExternalPage } from '../../services/auth';
-import { timeAgo } from '../../services/format';
+import { longDate, timeAgo, withoutEmoji } from '../../services/format';
 import { time24 } from '../../services/tasks';
-import { TaskPriority } from '../../types';
+import { NotificationItem, TaskPriority } from '../../types';
 import { REGION_NAMES, canonicalRegion, regionLabel } from '../../services/regions';
+
+const NOTIFICATION_ICON: Partial<Record<NotificationItem['type'], React.ReactNode>> = {
+  streak: <Flame size={19} />,
+  task: <Check size={19} />,
+  match: <Users size={19} />,
+};
 
 export const ModalContainer: React.FC = () => {
   const {
@@ -46,10 +58,6 @@ export const ModalContainer: React.FC = () => {
     today,
     updateTask,
     deleteTask,
-    createTeam,
-    updateTeam,
-    deleteTeam,
-    inviteTeamMember,
     user,
     updateUser,
     deleteAccount,
@@ -94,10 +102,6 @@ export const ModalContainer: React.FC = () => {
     language,
     setLanguage,
     t,
-    customCategories,
-    addCustomCategory,
-    customLocations,
-    addCustomLocation,
   } = useApp();
 
   // Task quick-add / edit states
@@ -108,15 +112,6 @@ export const ModalContainer: React.FC = () => {
   const [taskDate, setTaskDate] = useState(today);
   const [taskPriority, setTaskPriority] = useState<TaskPriority>('medium');
   const [taskShared, setTaskShared] = useState(true);
-
-  // Team create / edit states
-  const [teamName, setTeamName] = useState('');
-  const [teamGoal, setTeamGoal] = useState('');
-  const [teamCategory, setTeamCategory] = useState('education');
-  const [customTeamCategory, setCustomTeamCategory] = useState('');
-  const [teamLocation, setTeamLocation] = useState('Toshkent');
-  const [customTeamLocation, setCustomTeamLocation] = useState('');
-  const [teamCapacity, setTeamCapacity] = useState(8);
 
   // Profile edit states
   const [editName, setEditName] = useState(user.name);
@@ -186,28 +181,6 @@ export const ModalContainer: React.FC = () => {
       setTaskDate(modalPayload.date || today);
       setTaskPriority(modalPayload.priority || 'medium');
       setTaskShared(Boolean(modalPayload.isSharedWithPartner));
-    } else if (activeModal === 'edit-team' && modalPayload) {
-      setTeamName(modalPayload.name || '');
-      setTeamGoal(modalPayload.goal || '');
-      if (goalCategories.some((c) => c.id === modalPayload.categoryId)) {
-        setTeamCategory(modalPayload.categoryId);
-        setCustomTeamCategory('');
-      } else if (modalPayload.categoryId) {
-        setTeamCategory('other');
-        setCustomTeamCategory(modalPayload.categoryId);
-      } else {
-        setTeamCategory('education');
-      }
-      if (REGION_NAMES.includes(canonicalRegion(modalPayload.location))) {
-        setTeamLocation(canonicalRegion(modalPayload.location));
-        setCustomTeamLocation('');
-      } else if (modalPayload.location) {
-        setTeamLocation('other');
-        setCustomTeamLocation(modalPayload.location);
-      } else {
-        setTeamLocation('Toshkent');
-      }
-      setTeamCapacity(modalPayload.capacity || 8);
     } else if (activeModal === 'match-preferences') {
       setPrefMinAge(matchPreferences.minAge);
       setPrefMaxAge(matchPreferences.maxAge);
@@ -260,11 +233,12 @@ export const ModalContainer: React.FC = () => {
               {activeModal === 'match-preferences' && t('Sherik tanlash mezonlari', 'Критерии подбора', 'Match Preferences')}
               {activeModal === 'create-team' && t('Yangi klub yaratish', 'Создать новый клуб', 'Create New Club')}
               {activeModal === 'edit-team' && t('Klubni tahrirlash', 'Редактировать клуб', 'Edit Club')}
-              {activeModal === 'invite-member' && t("Jamoaga a'zo taklif qilish", 'Пригласить в клуб', 'Invite Member')}
+              {activeModal === 'invite-member' && t("Klubga sherik qo'shish", 'Добавить партнёра в клуб', 'Add a partner to the club')}
               {activeModal === 'report-block' && t('Xavfsizlik va Shikoyat', 'Безопасность и жалоба', 'Report & Block')}
               {activeModal === 'quick-add' && t('Yangi vazifa', 'Новая задача', 'New task')}
               {activeModal === 'task-detail' && t('Vazifani tahrirlash', 'Редактировать задачу', 'Edit Task')}
               {activeModal === 'all-tasks' && t('Vazifalar', 'Задачи', 'Tasks')}
+              {activeModal === 'day' && modalPayload && longDate(modalPayload, language)}
               {activeModal === 'notifications' && t('Bildirishnomalar', 'Уведомления', 'Notifications')}
               {activeModal === 'edit-profile' && t('Profilni tahrirlash', 'Редактировать профиль', 'Edit Profile')}
               {activeModal === 'support' && t('Yordam markazi', 'Центр поддержки', 'Help & support')}
@@ -678,8 +652,8 @@ export const ModalContainer: React.FC = () => {
                 }}
                 className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
-                <span>📄 {t("E'lon tafsilotlari va izohlar", 'Подробности и комментарии', 'Post details and comments')}</span>
-                <span>&rarr;</span>
+                <span>{t("E'lon tafsilotlari va izohlar", 'Подробности и комментарии', 'Post details and comments')}</span>
+                <FileText size={18} />
               </button>
 
               <button
@@ -691,10 +665,10 @@ export const ModalContainer: React.FC = () => {
               >
                 <span>
                   {savedPostIds.includes(liveGoalPost.id)
-                    ? t('🔖 Saqlanganlardan olib tashlash', '🔖 Убрать из сохранённых', '🔖 Remove from saved')
-                    : t("🔖 Saqlanganlarga qo'shish", '🔖 Сохранить', '🔖 Save')}
+                    ? t('Saqlanganlardan olib tashlash', 'Убрать из сохранённых', 'Remove from saved')
+                    : t("Saqlanganlarga qo'shish", 'Сохранить', 'Save')}
                 </span>
-                <Bookmark size={15} />
+                <Bookmark size={18} />
               </button>
 
               <button
@@ -704,8 +678,8 @@ export const ModalContainer: React.FC = () => {
                 }}
                 className="w-full p-3 rounded-2xl bg-surface-2 border border-line text-[15px] font-bold text-ink flex items-center justify-between"
               >
-                <span>🔗 {t('Havolani ulashish', 'Поделиться ссылкой', 'Share link')}</span>
-                <Share2 size={15} />
+                <span>{t('Havolani ulashish', 'Поделиться ссылкой', 'Share link')}</span>
+                <Share2 size={18} />
               </button>
 
               {isSameUser(liveGoalPost.authorId) ? (
@@ -718,14 +692,14 @@ export const ModalContainer: React.FC = () => {
                     }}
                     className="w-full p-3 rounded-2xl bg-accent-soft text-accent text-[15px] font-bold flex items-center justify-between"
                   >
-                    <span>✏️ {t("E'lonni tahrirlash", 'Редактировать объявление', 'Edit post')}</span>
-                    <Edit3 size={15} />
+                    <span>{t("E'lonni tahrirlash", 'Редактировать объявление', 'Edit post')}</span>
+                    <Edit3 size={18} />
                   </button>
                   <button
                     onClick={() => deleteGoalPost(liveGoalPost.id)}
                     className="w-full p-3 rounded-2xl bg-coral-soft text-coral text-[15px] font-bold flex items-center justify-between"
                   >
-                    <span>🗑️ {t("E'lonni o'chirish", 'Удалить объявление', 'Delete post')}</span>
+                    <span>{t("E'lonni o'chirish", 'Удалить объявление', 'Delete post')}</span>
                     <Trash2 size={15} />
                   </button>
                 </>
@@ -739,7 +713,7 @@ export const ModalContainer: React.FC = () => {
                   }}
                   className="w-full p-3 rounded-2xl bg-amber-soft text-ink text-[15px] font-bold flex items-center justify-between"
                 >
-                  <span>⚠️ {t('Shikoyat yuborish', 'Пожаловаться', 'Report post')}</span>
+                  <span>{t('Shikoyat yuborish', 'Пожаловаться', 'Report post')}</span>
                   <ShieldAlert size={15} className="text-amber" />
                 </button>
               )}
@@ -769,13 +743,16 @@ export const ModalContainer: React.FC = () => {
                     {modalPayload.name}
                     {modalPayload.age ? `, ${modalPayload.age}` : ''}
                   </h3>
-                  <p className="text-[15px] font-semibold text-muted mt-0.5 truncate">
-                    {[
-                      modalPayload.location ? `📍 ${regionLabel(modalPayload.location, language)}` : '',
-                      `🔥 ${modalPayload.streak || 0} ${t('kun', 'дн.', 'days')}`,
-                    ]
-                      .filter(Boolean)
-                      .join('  ·  ')}
+                  <p className="text-[15px] font-semibold text-muted mt-1 flex items-center gap-3 min-w-0">
+                    {modalPayload.location && (
+                      <span className="min-w-0 flex items-center gap-1">
+                        <MapPin size={16} className="shrink-0" />
+                        <span className="truncate">{regionLabel(modalPayload.location, language)}</span>
+                      </span>
+                    )}
+                    <span className="shrink-0 flex items-center gap-1">
+                      <Flame size={16} className="text-amber" /> {modalPayload.streak || 0} {t('kun', 'дн.', 'days')}
+                    </span>
                   </p>
                 </div>
                 {typeof modalPayload.matchScore === 'number' && modalPayload.matchScore > 0 && (
@@ -797,15 +774,15 @@ export const ModalContainer: React.FC = () => {
                   {(modalPayload.goals || []).length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-2">
                       {(modalPayload.goals || []).map((g: string, i: number) => (
-                        <span key={i} className="text-[14px] font-semibold bg-accent-soft text-accent px-3 py-1.5 rounded-full">
-                          🎯 {g}
+                        <span key={i} className="text-[14px] font-semibold bg-accent-soft text-accent px-3 py-1.5 rounded-full inline-flex items-center gap-1.5">
+                          <Target size={15} className="shrink-0" /> {g}
                         </span>
                       ))}
                     </div>
                   )}
                   {modalPayload.availability && (
-                    <p className="text-[15px] font-semibold text-muted">
-                      ⏰ {t("Bo'sh vaqti", 'Свободное время', 'Free time')}: {modalPayload.availability}
+                    <p className="text-[15px] font-semibold text-muted flex items-center gap-1.5">
+                      <Clock size={16} className="shrink-0" /> {t("Bo'sh vaqti", 'Свободное время', 'Free time')}: {modalPayload.availability}
                     </p>
                   )}
                 </div>
@@ -927,232 +904,11 @@ export const ModalContainer: React.FC = () => {
           )}
 
           {/* 5. CREATE TEAM & EDIT TEAM MODAL */}
-          {(activeModal === 'create-team' || activeModal === 'edit-team') && (
-            <div className="pt-2 pb-1 space-y-5">
-              <div>
-                <label className="gm-label" htmlFor="team-name">
-                  {t('Klub nomi', 'Название клуба', 'Club name')}
-                </label>
-                <input
-                  id="team-name"
-                  type="text"
-                  value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
-                  placeholder={t('Masalan: IELTS 8.0 tonggi klub', 'Например: IELTS 8.0 утренний клуб', 'e.g. IELTS 8.0 Morning Club')}
-                  className="w-full gm-input"
-                />
-              </div>
+          {activeModal === 'create-team' && <TeamSheet />}
+          {activeModal === 'edit-team' && modalPayload && <TeamSheet team={modalPayload} />}
 
-              <div>
-                <label className="gm-label" htmlFor="team-goal">
-                  {t('Umumiy maqsad', 'Общая цель', 'Shared goal')}
-                </label>
-                <input
-                  id="team-goal"
-                  type="text"
-                  value={teamGoal}
-                  onChange={(e) => setTeamGoal(e.target.value)}
-                  placeholder={t('Masalan: 60 kunda Speaking 7.5+', 'Например: Speaking 7.5+ за 60 дней', 'e.g. Speaking 7.5+ in 60 days')}
-                  className="w-full gm-input"
-                />
-              </div>
-
-              <div>
-                <span className="gm-label">{t('Yo‘nalish', 'Направление', 'Category')}</span>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    ...goalCategories.map((c) => ({ id: c.id, label: `${c.emoji} ${c.label[language as "uz" | "ru" | "en"] || c.label.uz}` })),
-                    ...customCategories.map((c) => ({ id: c, label: `🏷️ ${c}` })),
-                    { id: 'other', label: t('＋ Boshqa', '＋ Другое', '＋ Other') },
-                  ].map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-pressed={teamCategory === c.id}
-                      onClick={() => setTeamCategory(c.id)}
-                      className="gm-choice h-11 px-4"
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-                {teamCategory === 'other' && (
-                  <input
-                    type="text"
-                    value={customTeamCategory}
-                    onChange={(e) => setCustomTeamCategory(e.target.value)}
-                    placeholder={t('Yo‘nalish nomini yozing', 'Введите направление', 'Type a category')}
-                    className="w-full gm-input mt-3"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="gm-label" htmlFor="team-location">
-                  {t('Hudud', 'Регион', 'Location')}
-                </label>
-                <select
-                  id="team-location"
-                  value={teamLocation}
-                  onChange={(e) => setTeamLocation(e.target.value)}
-                  className="w-full gm-input"
-                >
-                  {REGION_NAMES.map((r) => (
-                    <option key={r} value={r}>
-                      {regionLabel(r, language)}
-                    </option>
-                  ))}
-                  {customLocations.map((cLoc) => (
-                    <option key={cLoc} value={cLoc}>
-                      {cLoc}
-                    </option>
-                  ))}
-                  <option value="other">{t('Boshqa hudud…', 'Другой регион…', 'Other location…')}</option>
-                </select>
-                {teamLocation === 'other' && (
-                  <input
-                    type="text"
-                    value={customTeamLocation}
-                    onChange={(e) => setCustomTeamLocation(e.target.value)}
-                    placeholder={t('Masalan: Andijon yoki Onlayn', 'Например: Андижан или Онлайн', 'e.g. Andijan or Online')}
-                    className="w-full gm-input mt-3"
-                  />
-                )}
-              </div>
-
-              <div className="p-4 rounded-[20px] bg-surface-2">
-                <div className="flex items-center justify-between mb-4">
-                  <label className="text-[15px] font-bold text-ink" htmlFor="team-capacity">
-                    {t('A’zolar soni', 'Участников', 'Members')}
-                  </label>
-                  <span className="text-[22px] font-extrabold text-ink tabular">
-                    {teamCapacity}
-                    <span className="text-[14px] font-bold text-muted"> / 25</span>
-                  </span>
-                </div>
-                <input
-                  id="team-capacity"
-                  type="range"
-                  min={3}
-                  max={25}
-                  value={teamCapacity}
-                  onChange={(e) => setTeamCapacity(Number(e.target.value))}
-                  className="gm-range"
-                  style={{ ['--fill' as any]: `${((teamCapacity - 3) / 22) * 100}%` }}
-                />
-              </div>
-
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  onClick={() => {
-                    if (!teamName.trim()) {
-                      showToast(t('Klub nomini kiriting', 'Введите название клуба', 'Enter a club name'));
-                      return;
-                    }
-                    if (teamCategory === 'other' && customTeamCategory.trim()) {
-                      addCustomCategory(customTeamCategory.trim());
-                    }
-                    if (teamLocation === 'other' && customTeamLocation.trim()) {
-                      addCustomLocation(customTeamLocation.trim());
-                    }
-                    const finalCat =
-                      teamCategory === 'other'
-                        ? customTeamCategory.trim() || 'education'
-                        : teamCategory;
-                    const finalLoc =
-                      teamLocation === 'other'
-                        ? customTeamLocation.trim() || 'Online'
-                        : teamLocation;
-                    if (activeModal === 'edit-team' && modalPayload) {
-                      updateTeam(modalPayload.id, {
-                        name: teamName.trim(),
-                        goal: teamGoal.trim() || 'Birgalikda maqsadga erishish',
-                        categoryId: finalCat,
-                        location: finalLoc,
-                        capacity: teamCapacity,
-                      });
-                    } else {
-                      createTeam({
-                        name: teamName.trim(),
-                        goal: teamGoal.trim() || 'Birgalikda maqsadga erishish',
-                        categoryId: finalCat,
-                        format: 'online',
-                        location: finalLoc,
-                        capacity: teamCapacity,
-                      });
-                    }
-                    setTeamName('');
-                    setTeamGoal('');
-                  }}
-                  disabled={!teamName.trim()}
-                  className="flex-1 gm-sheet-btn gm-btn-primary"
-                >
-                  {activeModal === 'edit-team'
-                    ? t('Saqlash', 'Сохранить', 'Save')
-                    : t('Klub yaratish', 'Создать клуб', 'Create club')}
-                </button>
-
-                {activeModal === 'edit-team' && modalPayload && (
-                  <button
-                    onClick={() => deleteTeam(modalPayload.id)}
-                    aria-label={t("O'chirish", 'Удалить', 'Delete')}
-                    className="w-[58px] h-[58px] shrink-0 rounded-full bg-coral-soft text-coral flex items-center justify-center"
-                  >
-                    <Trash2 size={20} />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 5B. INVITE MEMBER TO TEAM MODAL */}
-          {activeModal === 'invite-member' && modalPayload && (
-            <div className="py-3.5 space-y-2.5">
-              <p className="text-[15px] text-muted">
-                <b>{modalPayload.name}</b> jamoasiga taklif qilish uchun sherik tanlang:
-              </p>
-              <div className="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
-                {people.map((p) => {
-                  const alreadyInTeam = modalPayload.memberIds?.includes(p.id);
-                  return (
-                    <div
-                      key={p.id}
-                      className="p-2.5 rounded-2xl bg-surface-2 border border-line flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {p.avatar ? (
-                          <img
-                            src={p.avatar}
-                            alt={p.name}
-                            className="w-9 h-9 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full bg-accent-soft text-accent flex items-center justify-center font-bold text-[13px]">
-                            {p.name.charAt(0)}
-                          </div>
-                        )}
-                        <div>
-                          <p className="text-[15px] font-bold text-ink">{p.name}</p>
-                          <p className="text-[10px] text-muted">{regionLabel(p.location, language)}</p>
-                        </div>
-                      </div>
-                      <button
-                        disabled={alreadyInTeam}
-                        onClick={() => inviteTeamMember(modalPayload.id, p.id)}
-                        className={`px-3 py-1.5 rounded-xl text-[15px] font-bold ${
-                          alreadyInTeam
-                            ? 'bg-surface-2 text-muted'
-                            : 'bg-accent text-accent-ink'
-                        }`}
-                      >
-                        {alreadyInTeam ? "A'zo" : '+ Taklif qilish'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {/* 5B. ADD A PARTNER TO A CLUB */}
+          {activeModal === 'invite-member' && modalPayload && <TeamMembersSheet teamId={modalPayload.id} />}
 
           {/* 6. REPORT / BLOCK USER MODAL */}
           {activeModal === 'report-block' && modalPayload && (
@@ -1235,7 +991,7 @@ export const ModalContainer: React.FC = () => {
                     <option value="90 min">{t('90 daqiqa', '90 минут', '90 min')}</option>
                     <option value="120 min">{t('120 daqiqa', '120 минут', '120 min')}</option>
                     <option value="other">
-                      {t("✨ Boshqa (o'zim yozaman)", '✨ Другое (ввести свое)', '✨ Other (custom)')}
+                      {t("Boshqa (o'zim yozaman)", 'Другое (ввести свое)', 'Other (custom)')}
                     </option>
                   </select>
                 </div>
@@ -1249,9 +1005,9 @@ export const ModalContainer: React.FC = () => {
                     onChange={(e) => setTaskPriority(e.target.value as TaskPriority)}
                     className="w-full gm-input"
                   >
-                    <option value="high">🔥 {t('Yuqori', 'Высокий', 'High')}</option>
-                    <option value="medium">⚡ {t("O'rtacha", 'Средний', 'Medium')}</option>
-                    <option value="low">🌱 {t('Past', 'Низкий', 'Low')}</option>
+                    <option value="high">{t('Yuqori', 'Высокий', 'High')}</option>
+                    <option value="medium">{t("O'rtacha", 'Средний', 'Medium')}</option>
+                    <option value="low">{t('Past', 'Низкий', 'Low')}</option>
                   </select>
                 </div>
               </div>
@@ -1311,8 +1067,9 @@ export const ModalContainer: React.FC = () => {
                   onChange={(e) => setTaskShared(e.target.checked)}
                   className="accent-accent"
                 />
+                <Users size={18} className="text-muted shrink-0" />
                 <span>
-                  🤝 {t('Sherik bilan birgalikda bajarish', 'Выполнять вместе с партнером', 'Share with accountability partner')}
+                  {t('Sherik bilan birgalikda bajarish', 'Выполнять вместе с партнером', 'Share with accountability partner')}
                 </span>
               </label>
 
@@ -1382,6 +1139,8 @@ export const ModalContainer: React.FC = () => {
           {/* 7B. ALL TASKS MANAGER MODAL */}
           {activeModal === 'all-tasks' && <TasksSheet />}
 
+          {activeModal === 'day' && modalPayload && <DaySheet date={modalPayload} />}
+
           {/* 8. NOTIFICATIONS MODAL */}
           {activeModal === 'notifications' && (
             <div className="pt-1 pb-1 space-y-5">
@@ -1404,8 +1163,8 @@ export const ModalContainer: React.FC = () => {
 
               {notifications.length === 0 ? (
                 <div className="py-10 text-center space-y-2">
-                  <div className="w-14 h-14 rounded-full bg-surface-2 flex items-center justify-center mx-auto text-[26px]">
-                    🔔
+                  <div className="w-14 h-14 rounded-full bg-surface-2 flex items-center justify-center mx-auto text-muted">
+                    <Bell size={26} />
                   </div>
                   <p className="text-[17px] font-bold text-ink">
                     {t("Hozircha bildirishnoma yo'q", 'Пока нет уведомлений', 'No notifications yet')}
@@ -1432,10 +1191,12 @@ export const ModalContainer: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-start gap-2">
-                        {!n.read && <span className="mt-[7px] w-2 h-2 rounded-full bg-accent shrink-0" aria-hidden />}
+                        <span className={`w-10 h-10 mr-1 rounded-full bg-surface-3 flex items-center justify-center shrink-0 ${n.read ? 'text-muted' : 'text-accent'}`} aria-hidden>
+                          {NOTIFICATION_ICON[n.type] || <Bell size={19} />}
+                        </span>
                         <div className="min-w-0 flex-1">
-                          <p className="text-[16px] font-bold text-ink leading-snug">{n.title}</p>
-                          <p className="text-[15px] text-ink/80 leading-snug mt-0.5">{n.message}</p>
+                          <p className="text-[16px] font-bold text-ink leading-snug">{withoutEmoji(n.title)}</p>
+                          <p className="text-[15px] text-ink/80 leading-snug mt-0.5">{withoutEmoji(n.message)}</p>
                           <p className="text-[13px] font-semibold text-muted mt-1.5">
                             {n.createdAt ? timeAgo(n.createdAt, language) : n.time}
                           </p>

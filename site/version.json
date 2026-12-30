@@ -1,10 +1,10 @@
 {
-  "build": 35,
-  "version": "1.33",
+  "build": 36,
+  "version": "1.34",
   "minBuild": 35,
   "notes": {
-    "uz": "Grow Mate endi to‘liq o‘z serverida ishlaydi. Yangilangandan keyin Google yoki Telegram orqali bir marta qayta kiring: hisobingiz va ma’lumotlaringiz joyida qoladi.",
-    "ru": "Grow Mate теперь полностью работает на собственном сервере. После обновления войдите ещё раз через Google или Telegram: ваш аккаунт и данные сохранятся.",
-    "en": "Grow Mate now runs fully on its own server. After updating, sign in once more with Google or Telegram: your account and data stay as they were."
+    "uz": "Yangi dizayn: tekis kartalar, shishasimon navigatsiya, yangi ikonkalar. Klubga sherik qo‘shish va klubdan chiqish ishlaydi, check-in rasmi almashtirilsa sherikka yangisi ko‘rinadi.",
+    "ru": "Новый дизайн: плоские карточки, стеклянная навигация, новые иконки. Можно добавить партнёра в клуб и выйти из него, а заменённое фото чек-ина партнёр видит сразу.",
+    "en": "New design: flat cards, a glass navigation bar and new icons. You can add a partner to a club or leave it, and a replaced check-in photo shows up for your partner."
   }
 }

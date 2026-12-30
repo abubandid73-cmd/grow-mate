@@ -147,7 +147,7 @@
       if (!busy && !reduce) { busy = true; last = performance.now(); requestAnimationFrame(step); }
     }, { passive: true });
     document.addEventListener('pointerover', function (e) {
-      ring.classList.toggle('over', !!(e.target.closest && e.target.closest('a,button,.story-on .st')));
+      ring.classList.toggle('over', !!(e.target.closest && e.target.closest('a,button')));
     });
     document.addEventListener('pointerdown', function () { ring.classList.add('down'); });
     ['pointerup', 'pointercancel', 'dragend'].forEach(function (n) { document.addEventListener(n, function () { ring.classList.remove('down'); }); });
@@ -172,6 +172,146 @@
   });
   ScrollTrigger.addEventListener('refresh', function () { root.style.scrollBehavior = ''; });
 
+  /* The flying phone. It stays on screen while the page passes: every stop (a part of the page) has a pose, and the scroll
+     position says how far the phone is between two stops. In the hero and beside the install steps it belongs to a place
+     in the page (.hero-phone, .slot) and moves exactly with it. */
+  function flight(desk) {
+    var q = function (s) { return document.querySelector(s); };
+    var all = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+    root.classList.add('fly-on');
+    var layer = q('.fly'), pos = q('.fly-pos'), rot = q('.fly-rot'), front = q('.fly-front'), glare = q('.fly-glare i');
+    var from = q('.hero-phone'), slot = q('.slot'), intro = { v: 0 };
+    var H = 680, W = 340, D = 24;
+
+    /* Thickness: thin copies of the outline behind the glass. */
+    var edges = [], n = desk ? 9 : 6;
+    for (var i = 0; i < n; i++) {
+      var e = document.createElement('div');
+      e.className = 'fly-edge';
+      e.style.transform = 'translateZ(' + (-D / 2 + 0.5 + (D - 1) * i / (n - 1)) + 'px)';
+      rot.insertBefore(e, front); edges.push(e);
+    }
+    front.style.transform = 'translateZ(' + D / 2 + 'px)';
+
+    /* Words that appear beside the phone and fade as they leave. */
+    var words = all('.st > div:first-child, #how .head, #coach .head').concat(desk ? [] : all('#features .head, #features .feat'));
+    var mine = all('.st').concat(all('#how .head > *, #coach .head > *'), desk ? [] : all('#features .head > *, #features .feat'));
+    mine.forEach(function (el) { el.classList.remove('rv'); });
+
+    var stops = [], vw = 0, vh = 0;
+    function mid(el) { var b = el.getBoundingClientRect(); return b.top + window.scrollY + b.height / 2 - vh / 2; }
+    function measure() {
+      vw = root.clientWidth; vh = window.innerHeight;
+      var fit = desk ? Math.min(1.08, (vh - 150) / H) : Math.min(0.95, vh * 0.47 / H);
+      var side = Math.min(vw * 0.21, 270), up = desk ? 32 : -vh * 0.125; // under the header
+      var st = all('.st'), rev = q('.reveal');
+      var add = function (at, scene, x, y, s, rx, ry, rz) { stops.push({ at: at, scene: scene, x: x, y: y, s: s, rx: rx, ry: ry, rz: rz }); };
+      stops = [];
+      var b = from.getBoundingClientRect(), k0 = desk ? 1.02 : 0.86;
+      add(0, 'home', 0, b.top + window.scrollY + H * k0 / 2 - vh / 2, k0, 34, 0, 0);
+      add(mid(rev) - vh * 0.42, 'talk', 0, desk ? 32 : 20, desk ? fit * 1.05 : 0.9 * Math.min(1, vh * 0.7 / H), 4, -26, desk ? 3 : 2);
+      add(mid(rev) + vh * 0.38, 'stats', 0, desk ? 32 : 20, desk ? fit * 1.05 : 0.9 * Math.min(1, vh * 0.7 / H), -4, 26, desk ? -4 : -2);
+      var L = desk ? 24 : 16;
+      add(mid(q('#how .head')), 'hub', desk ? side : 0, up, fit, 4, -L, desk ? 3 : 0);
+      st.forEach(function (el, i) {
+        var left = i % 2; // words on the right, phone on the left
+        add(mid(el), i === 3 ? 'ok' : 'step' + (i + 1), desk ? (left ? -side : side) : 0, up, fit, 3, left ? L : -L, desk ? (left ? -3 : 3) : 0);
+      });
+      add(mid(q('#coach .head')), 'chat', desk ? side : 0, up, fit, 3, -L, desk ? 3 : 0);
+      if (desk) add(mid(q('#features .wrap')), 'trust', 0, 0, Math.min(fit, 330 / W), 0, 0, 0);
+      else {
+        add(mid(q('#features .head')), 'stats', 0, up, fit, 3, L, 0);
+        all('#features .feat').forEach(function (el, i) { add(mid(el), ['trust', 'step4', 'hub'][i], 0, up, fit, 3, i % 2 ? L : -L, 0); });
+      }
+      var d = slot.getBoundingClientRect(), at = mid(slot);
+      add(at, 'go', d.left + d.width / 2 - vw / 2, 0, d.height / H, 0, desk ? -10 : 0, 0);
+    }
+
+    var scenes = {}, cur = null;
+    all('.fly .scene').forEach(function (s) { scenes[s.getAttribute('data-s')] = s; });
+    function show(name) {
+      if (name === cur) return;
+      var old = scenes[cur], sc = scenes[name];
+      cur = name;
+      Object.keys(scenes).forEach(function (k) { if (scenes[k] !== old && scenes[k] !== sc) gsap.set(scenes[k], { autoAlpha: 0, overwrite: true }); });
+      if (old) gsap.to(old, { autoAlpha: 0, y: -26, duration: 0.3, ease: 'power2.in', overwrite: true });
+      gsap.fromTo(sc, { autoAlpha: 0, y: old ? 34 : 0 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: 'power3.out', delay: old ? 0.12 : 0, overwrite: true });
+      if (old) gsap.fromTo(sc.children, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: name === 'chat' || name === 'talk' ? 0.16 : 0.06, ease: 'power3.out', delay: 0.2, overwrite: true });
+      var num = sc.querySelector('.count');
+      if (num) {
+        var o = { n: 12 };
+        num.textContent = '12';
+        gsap.to(o, { n: 13, duration: 0.4, delay: 0.7, ease: 'none', onUpdate: function () { num.textContent = Math.round(o.n); } });
+        gsap.fromTo(num, { scale: 1 }, { scale: 1.18, duration: 0.18, delay: 1, yoyo: true, repeat: 1, ease: 'power2.out', transformOrigin: '0 100%' });
+      }
+    }
+
+    function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function ease(t) { t = clamp(t); return t * t * t * (t * (t * 6 - 15) + 10); }
+    function mix(a, b, t) { return a + (b - a) * t; }
+
+    var ss = window.scrollY, mx = 0, my = 0, tx = 0, ty = 0;
+    function move(e) { if (e.pointerType === 'mouse') { tx = e.clientX / vw - 0.5; ty = e.clientY / vh - 0.5; } }
+    window.addEventListener('pointermove', move, { passive: true });
+
+    function frame(time, dt) {
+      if (stops.length < 3) return;
+      var y = window.scrollY, k = 1 - Math.exp(-Math.min(60, dt) / 95);
+      ss = Math.abs(y - ss) < 0.2 ? y : mix(ss, y, k);
+      mx = mix(mx, tx, k * 0.6); my = mix(my, ty, k * 0.6);
+
+      var j = 0;
+      while (j < stops.length - 2 && ss > stops[j + 1].at) j++;
+      var a = stops[j], b = stops[j + 1], t = (ss - a.at) / Math.max(1, b.at - a.at);
+      show(t < 0.5 ? a.scene : b.scene);
+      t = ease(j === 0 ? t : (t - 0.14) / 0.72); // rests a little at every stop
+      var X = mix(a.x, b.x, t), Y = mix(a.y, b.y, t), S = mix(a.s, b.s, t), RX = mix(a.rx, b.rx, t), RY = mix(a.ry, b.ry, t), RZ = mix(a.rz, b.rz, t);
+
+      /* Tied to its place in the page at both ends. */
+      if (j === 0) Y = mix(a.y - y, b.y, t);
+      var last = stops[stops.length - 1], w = ease((ss - (last.at - vh * 0.55)) / (vh * 0.55));
+      if (w > 0) { var r = slot.getBoundingClientRect(); X = mix(X, r.left + r.width / 2 - vw / 2, w); Y = mix(Y, r.top + r.height / 2 - vh / 2, w); }
+
+      var gone = Y < -vh / 2 - H * S;
+      if (gone !== (layer.style.visibility === 'hidden')) layer.style.visibility = gone ? 'hidden' : '';
+      if (!gone) {
+        var free = 1 - w;
+        Y += Math.sin(time * 1.1) * 6 * free + (1 - intro.v) * vh * 0.35;
+        pos.style.transform = 'translate3d(' + X.toFixed(2) + 'px,' + Y.toFixed(2) + 'px,0) scale(' + S.toFixed(4) + ')';
+        pos.style.opacity = Math.min(1, intro.v * 1.4).toFixed(3);
+        var ry = RY + mx * 14 + Math.sin(time * 0.7) * 2 * free;
+        rot.style.transform = 'rotateX(' + (RX - my * 8).toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) rotateZ(' + RZ.toFixed(2) + 'deg)';
+        var turn = ((ry + 180) % 360 + 360) % 360 - 180;
+        glare.style.transform = 'translateX(' + (25 - turn * 3).toFixed(1) + '%) skewX(-12deg)';
+      }
+
+      words.forEach(function (el) {
+        var r = el.getBoundingClientRect(), o;
+        if (r.bottom < -50 || r.top > vh + 50) return;
+        if (desk) o = 1 - ease((Math.abs(r.top + r.height / 2 - vh / 2) / vh - 0.2) / 0.34);
+        else { var p = parseFloat(getComputedStyle(el).paddingTop) || 0, top = (r.top + p) / vh; o = Math.min(clamp((top - 0.47) / 0.12), clamp((1.02 - top) / 0.14)); }
+        el.style.opacity = o.toFixed(3);
+      });
+    }
+
+    measure(); show('home');
+    ScrollTrigger.addEventListener('refresh', measure);
+    gsap.ticker.add(frame);
+    return {
+      intro: intro,
+      owns: function (el) { return mine.indexOf(el) >= 0; },
+      stop: function () {
+        gsap.ticker.remove(frame);
+        ScrollTrigger.removeEventListener('refresh', measure);
+        window.removeEventListener('pointermove', move);
+        edges.forEach(function (e) { e.remove(); });
+        words.forEach(function (el) { el.style.opacity = ''; });
+        mine.forEach(function (el) { el.classList.add('rv'); });
+        root.classList.remove('fly-on');
+      }
+    };
+  }
+
   var mm = gsap.matchMedia();
   mm.add({
     motion: '(prefers-reduced-motion: no-preference)',
@@ -181,7 +321,7 @@
     if (!c.motion) { root.classList.remove('anim'); return; }
 
     /* Hero: the light switches on, the words rise, the phone lifts out of the dark. */
-    var phone = document.querySelector('.hero .phone');
+    var fly = flight(c.desk);
     var tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
     tl.fromTo('.beam', { opacity: 0, scaleY: 0.55 }, { opacity: 1, scaleY: 1, duration: 2.2, ease: 'power2.out' }, 0)
       .fromTo('.beam-core', { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 1.6 }, 0)
@@ -193,9 +333,8 @@
       .fromTo('.hero .cta', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.9 }, 0.95)
       .fromTo('.hero .cta-note', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.9 }, 1.1)
       .fromTo('.fl', { opacity: 0, y: 30 }, { opacity: function (i, el) { return el.classList.contains('d3') ? 0.55 : el.classList.contains('d2') ? 0.75 : 1; }, y: 0, duration: 1.6, stagger: 0.08 }, 0.6)
-      .fromTo('.hero-phone', { autoAlpha: 0, y: 140 }, { autoAlpha: 1, y: 0, duration: 1.8, ease: 'expo.out' }, 0.9)
-      .fromTo('.hero .ap-in', { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.09 }, 1.3)
-      .fromTo('.hero .sheen', { backgroundPosition: '120% 0' }, { backgroundPosition: '-30% 0', duration: 1.8, ease: 'power2.inOut' }, 1.6)
+      .set('.hero-phone', { autoAlpha: 1 }, 0)
+      .fromTo(fly.intro, { v: 0 }, { v: 1, duration: 2, ease: 'expo.out' }, 0.7)
       .fromTo('.hero .ping', { autoAlpha: 0, y: 20, scale: 0.92 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.9, ease: 'back.out(1.5)', stagger: 0.35 }, 2.0);
 
     /* The light breathes a little. */
@@ -221,96 +360,23 @@
 
     /* Scrolling down: the phone stands up to face you, marks fly past at their own depth. */
     var heroST = { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 0.6 };
-    gsap.fromTo(phone, { rotateX: 22 }, { rotateX: 0, ease: 'none', scrollTrigger: { trigger: '.hero-phone', start: 'top 95%', end: 'top 25%', scrub: 0.6 } });
     gsap.to('.floaters', { yPercent: -25, ease: 'none', scrollTrigger: heroST });
     gsap.to('.beam', { yPercent: -12, ease: 'none', scrollTrigger: heroST });
 
     /* Reveal: one style for the whole page. */
-    var story = c.desk;
-    if (story) gsap.utils.toArray('.st').forEach(function (s) { s.classList.remove('rv'); });
-    ScrollTrigger.batch(gsap.utils.toArray('.rv:not(.msg)'), {
+    ScrollTrigger.batch(gsap.utils.toArray('.rv:not(.msg)').filter(function (el) { return !fly.owns(el); }), {
       start: 'top 88%',
       once: true,
       onEnter: function (els) { gsap.to(els, { opacity: 1, y: 0, duration: 1, ease: 'power3.out', stagger: 0.09, overwrite: true }); }
     });
 
-    /* Coach chat: messages arrive one after another. */
-    gsap.timeline({ scrollTrigger: { trigger: '.chat', start: 'top 75%', once: true } })
-      .to('.msg', { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.55 })
-      .fromTo('.msg.ai li', { autoAlpha: 0, x: -10 }, { autoAlpha: 1, x: 0, duration: 0.4, stagger: 0.15 }, 0.8);
-
     /* The giant line slides sideways as you scroll. */
-    gsap.fromTo('.marq p', { xPercent: 8 }, { xPercent: -38, ease: 'none', scrollTrigger: { trigger: '.marq', start: 'top bottom', end: 'bottom top', scrub: 0.5 } });
+    var past = { trigger: '.reveal', start: 'top bottom', end: 'bottom top', scrub: 0.5 };
+    gsap.fromTo('.marq p:not(.line)', { xPercent: 12 }, { xPercent: -72, ease: 'none', scrollTrigger: past });
+    gsap.fromTo('.marq .line', { xPercent: -72 }, { xPercent: 4, ease: 'none', scrollTrigger: past });
     gsap.fromTo('.word', { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, ease: 'none', scrollTrigger: { trigger: 'footer', start: 'top bottom', end: 'bottom bottom', scrub: 0.5 } });
 
-    function countUp(el) {
-      var o = { n: 12 };
-      el.textContent = '12';
-      return gsap.timeline()
-        .to(o, { n: 13, duration: 0.5, ease: 'none', onUpdate: function () { el.textContent = Math.round(o.n); } }, 0.35)
-        .fromTo(el, { scale: 1 }, { scale: 1.18, duration: 0.18, yoyo: true, repeat: 1, ease: 'power2.out', transformOrigin: '0 100%' }, 0.75);
-    }
-
-    if (!story) {
-      gsap.utils.toArray('.st .scene').forEach(function (sc) {
-        var cnt = sc.querySelector('.count');
-        ScrollTrigger.create({ trigger: sc, start: 'top 80%', once: true, onEnter: function () {
-          gsap.fromTo(sc.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.6, stagger: 0.08, ease: 'power3.out', delay: 0.2 });
-          if (cnt) countUp(cnt).delay(0.5);
-        } });
-      });
-      return;
-    }
-
-    /* Desktop story: the phone stays in view, its screen follows the step being read. */
-    root.classList.add('story-on');
-    ScrollTrigger.refresh();
-    var steps = gsap.utils.toArray('.st');
-    var scenes = gsap.utils.toArray('.stage .scene');
-    gsap.set(scenes, { autoAlpha: 0 });
-    var cur = -1;
-
-    function show(i) {
-      if (i === cur) return;
-      var prev = cur, down = prev < i;
-      cur = i;
-      steps.forEach(function (s, k) { s.classList.toggle('is-on', k === i); });
-      if (prev >= 0) gsap.to(scenes[prev], { autoAlpha: 0, y: down ? -36 : 36, scale: 0.97, duration: 0.4, ease: 'power2.in', overwrite: true });
-      var sc = scenes[i];
-      gsap.fromTo(sc, { autoAlpha: 0, y: down ? 44 : -44, scale: 0.97 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.7, ease: 'power3.out', delay: prev >= 0 ? 0.15 : 0, overwrite: true });
-      gsap.fromTo(sc.children, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.07, ease: 'power3.out', delay: 0.25, overwrite: true });
-      var cnt = sc.querySelector('.count');
-      if (cnt) countUp(cnt).delay(0.3);
-      var tick = sc.querySelector('.tick');
-      if (tick) gsap.fromTo(tick, { scale: 0 }, { scale: 1, duration: 0.5, ease: 'back.out(2.2)', delay: 0.45 });
-    }
-
-    /* The whole story stays on screen while you scroll through the four steps. */
-    var n = steps.length;
-    var pin = ScrollTrigger.create({
-      trigger: '.story', start: 'center center', end: '+=' + (n * 70) + '%', pin: true, scrub: true, anticipatePin: 1,
-      onUpdate: function (self) {
-        var x = Math.min(n - 0.0001, self.progress * n);
-        var i = Math.floor(x);
-        show(i);
-        steps.forEach(function (s, k) { s.style.setProperty('--p', k < i ? 1 : k === i ? (x - i).toFixed(3) : 0); });
-      }
-    });
-    show(0);
-    gsap.fromTo('.stage .phone', { rotateY: -8, transformPerspective: 1400 }, { rotateY: 8, ease: 'none', scrollTrigger: { trigger: '.story', start: 'center center', end: '+=' + (n * 70) + '%', scrub: 0.6 } });
-
-    /* A click on a step takes you to it. */
-    steps.forEach(function (s, i) {
-      s.setAttribute('tabindex', '0');
-      function go() { if (!root.classList.contains('story-on')) return; window.scrollTo({ top: pin.start + (pin.end - pin.start) * (i + 0.5) / n, behavior: 'smooth' }); }
-      s.addEventListener('click', go);
-      s.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-    });
-
-    return function () {
-      root.classList.remove('story-on');
-      steps.forEach(function (s) { s.classList.remove('is-on'); s.classList.add('rv'); s.removeAttribute('tabindex'); s.style.removeProperty('--p'); });
-    };
+    return fly.stop;
   });
 
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ScrollTrigger.refresh(); });

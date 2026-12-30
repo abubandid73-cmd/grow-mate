@@ -32,6 +32,8 @@ Nothing touches the real server.
     node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/video/film.mjs /tmp/gm-film
     swiftc -O scripts/e2e/video/movie.swift -o /tmp/gm-movie && /tmp/gm-movie /tmp/gm-film/list.json ~/Desktop/animations.mp4 412 914
     ```
+20. Home's week row, the navigation and moving between pages: `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/week.mjs /tmp/gm-shots`
+21. Everything between people, live on three phones (partner request, tasks, photo and voice proofs, confirming, chat, clubs): `node scripts/e2e/seed.mjs && node --experimental-websocket scripts/e2e/together.mjs /tmp/gm-shots`
 
 Test sign-in: in the dev server only, `?testUid=<uid>&testName=<name>` signs in as that user on the
 test server (`TEST_USER` in `src/services/auth.ts`). Production builds drop this code.

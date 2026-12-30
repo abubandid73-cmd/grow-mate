@@ -4,7 +4,7 @@ const toLang = (lang: unknown): Lang => (lang === 'ru' || lang === 'en' ? lang :
 
 export function reminderText(lang: string | undefined, partner: string, onStreak: boolean): { title: string; body: string } {
   const l: Lang = toLang(lang);
-  const title = { uz: '🌱 Bugun check-in qilmadingiz', ru: '🌱 Сегодня ещё нет чек-ина', en: '🌱 No check-in yet today' }[l];
+  const title = { uz: 'Bugun check-in qilmadingiz', ru: 'Сегодня ещё нет чек-ина', en: 'No check-in yet today' }[l];
   if (partner) {
     return {
       title,

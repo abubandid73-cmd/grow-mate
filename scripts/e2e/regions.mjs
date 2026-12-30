@@ -46,7 +46,7 @@ try {
   await p.shot(`${OUT}/rg-2-toast.png`);
   const gap = await p.eval(`(() => {
     const toast = document.querySelector('[data-toast]')?.getBoundingClientRect();
-    const nav = document.querySelector('.gm-nav')?.getBoundingClientRect();
+    const nav = document.querySelector('.gm-nav-bar')?.getBoundingClientRect();
     return toast && nav ? Math.round(nav.top - toast.bottom) : null;
   })()`);
   check('toast does not touch the bottom menu', gap !== null && gap >= 8, `gap ${gap}`);

@@ -67,7 +67,7 @@ try {
   await sleep(1500);
   await two.shot(`${OUT}/ac-2-restored.png`);
   let text = await two.text();
-  check('the new phone shows Home, not the goal questions', text.includes('Salom, Aziz') && !text.includes('Sherik topish\n'), text.slice(0, 300));
+  check('the new phone shows Home, not the goal questions', text.includes('Bu hafta') && !text.includes('Sherik topish\n'), text.slice(0, 300));
   check('and has the tasks and goals', (await titles(two, 'aaa_me')).join() === 'Birinchi,Ikkinchi', (await titles(two, 'aaa_me')).join());
   await two.click('Profil');
   check('and the region', (await two.text()).includes('Xorazm'));
@@ -114,18 +114,18 @@ try {
   s = await server('u_dil');
   const leak = await one.eval(`Object.keys(localStorage).filter((k) => k.startsWith('${K}@u_dil_') && !k.endsWith('_people')).map((k) => localStorage.getItem(k)).join(' ')`);
   check('another account sees nothing of the first', !/Ikkinchi|IELTS 7\.0|Aziz Karimov|Maxfiy/.test(leak) && s?.tasks.length === 0 && s.profile.xp === 0, leak.slice(0, 200));
-  check('it gets its goal from its public profile, without the questions', s?.profile.growth?.area === 'ielts' && (await one.text()).includes('Salom, Dilnoza'), (await one.text()).slice(0, 200));
+  check('it gets its goal from its public profile, without the questions', s?.profile.growth?.area === 'ielts' && (await one.text()).includes('Bu hafta'), (await one.text()).slice(0, 200));
   await one.goto(url('zzz_bek', 'Bek', true), 5000);
   check('tasks of a second account from 1.23 went to it', (await titles(one, 'zzz_bek')).join() === 'Bekniki');
   await one.goto(url('aaa_me', 'Aziz', true), 5000);
-  check('the first account is back as it was', (await titles(one, 'aaa_me')).length === 5 && (await one.text()).includes('Salom, Aziz'), String(await titles(one, 'aaa_me')));
+  check('the first account is back as it was', (await titles(one, 'aaa_me')).length === 5 && (await one.text()).includes('Bu hafta'), String(await titles(one, 'aaa_me')));
 
   // 8. Someone new still answers the goal questions.
   const three = await browser.newPhone('three', { width: 411, height: 914 });
   await three.goto(url('u_new', 'Yangi', true), 6000);
   await three.shot(`${OUT}/ac-3-new.png`);
   text = await three.text();
-  check('a new person gets the goal questions', !text.includes('Salom, Yangi') && !text.includes('yuklanmoqda'), text.slice(0, 200));
+  check('a new person gets the goal questions', !text.includes('Bu hafta') && !text.includes('yuklanmoqda'), text.slice(0, 200));
 
   const errors = [...one.errors, ...two.errors, ...three.errors].filter((e) => !/net::|Failed to load|offline|unavailable/i.test(e));
   check('no page errors', errors.length === 0, errors.join('\n').slice(0, 800));

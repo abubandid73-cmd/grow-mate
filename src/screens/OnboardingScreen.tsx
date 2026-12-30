@@ -9,7 +9,7 @@ import {
   Send,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { BackButton, Glow, PrimaryButton, StatTile } from '../components/ui';
+import { BackButton, PrimaryButton, StatTile } from '../components/ui';
 import {
   openTelegramDeepLink,
 } from '../services/auth';
@@ -171,7 +171,6 @@ export const OnboardingScreen: React.FC = () => {
 
   return (
     <div className="relative min-h-full flex flex-col">
-      <Glow tone="green" />
       <div className="relative flex-1 flex flex-col px-5 pt-[max(20px,env(safe-area-inset-top))] pb-[max(20px,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">

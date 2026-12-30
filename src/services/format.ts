@@ -68,3 +68,7 @@ export function timeAgo(iso: string, lang: Lang, now: number = Date.now()): stri
   const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
   return dayMonth(key, lang);
 }
+
+/** The app's own words without emoji: older versions wrote them into saved messages and notifications. */
+export const withoutEmoji = (text: string): string =>
+  text.replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\uFE0F]/gu, '').replace(/ {2,}/g, ' ').trim();

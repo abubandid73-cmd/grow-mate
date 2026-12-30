@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, Users, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { CategoryIcon } from '../components/ui/CategoryIcon';
 import { regionLabel } from '../services/regions';
 
 export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
@@ -42,25 +43,25 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
         </h1>
       )}
 
-      {/* Search + + New CTA */}
-      <div className="flex items-center gap-2">
-        <div className="gm-input flex-1 h-10 flex items-center gap-2 px-3.5">
-          <Search size={15} className="text-[var(--dim)] shrink-0" />
+      {/* Search + new club, as on the posts tab */}
+      <div className="flex items-center gap-2.5">
+        <label className="flex-1 min-w-0 h-12 rounded-full bg-surface border border-line px-4 flex items-center gap-2.5">
+          <Search size={18} className="text-dim shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('Guruhlarni qidirish', 'Поиск групп', 'Search groups')}
-            className="w-full bg-transparent text-[15px] font-medium text-[var(--ink)] placeholder:text-[var(--dim)] focus:outline-none"
+            className="w-full bg-transparent text-[16px] font-semibold text-ink placeholder:text-dim focus:outline-none"
           />
-        </div>
-
+        </label>
         <button
+          type="button"
           onClick={() => openModal('create-team')}
           aria-label={t('Guruh yaratish', 'Создать группу', 'Create group')}
-          className="h-12 px-4 rounded-xl bg-invert text-invert-ink text-[15px] font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+          className="h-12 px-5 rounded-full gm-pill-accent text-[15px] font-extrabold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform"
         >
-          <Plus size={14} className="stroke-[2.5]" />
+          <Plus size={18} strokeWidth={2.6} />
           <span>{t('Yangi', 'Создать', 'New')}</span>
         </button>
       </div>
@@ -104,7 +105,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
           </p>
           <button
             onClick={() => openModal('create-team')}
-            className="px-4 py-2 rounded-xl bg-invert text-invert-ink text-[15px] font-bold inline-flex items-center gap-1.5"
+            className="h-11 px-5 rounded-full gm-pill-accent text-[15px] font-extrabold inline-flex items-center gap-1.5"
           >
             <Plus size={14} />
             <span>{t('Guruh yaratish', 'Создать группу', 'Create group')}</span>
@@ -126,9 +127,7 @@ export const TeamsScreen: React.FC<{ embedded?: boolean }> = ({ embedded = false
                 className="gm-bento-card p-3.5 flex items-center justify-between gap-3 cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-lg shrink-0">
-                    {club.emoji}
-                  </div>
+                  <CategoryIcon id={club.categoryId} size={48} />
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--dim)]">
                       {regionLabel(club.location, language) || t('Guruh', 'Группа', 'Group')}

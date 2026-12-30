@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch({ port = 9333 } = {}) {
+export async function launch({ port = Number(process.env.CDP_PORT) || 9333 } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'gm-e2e-'));
   const proc = spawn(CHROME, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,

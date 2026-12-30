@@ -18,7 +18,7 @@ export const Toast: React.FC = () => {
       {toastMessage && !celebration && (
         <div
           className={`fixed inset-x-0 z-[70] flex justify-center px-4 pointer-events-none ${
-            atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : 'bottom-[calc(max(14px,env(safe-area-inset-bottom))+102px)]'
+            atTop ? 'top-[max(16px,env(safe-area-inset-top))]' : 'bottom-[calc(max(14px,env(safe-area-inset-bottom))+86px)]'
           }`}
         >
           <motion.div

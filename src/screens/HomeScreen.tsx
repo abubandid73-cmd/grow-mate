@@ -3,7 +3,8 @@ import { Bell, Camera, Check, ChevronRight, Flame, ListChecks, MessageSquare, Us
 import { useApp, MAX_PARTNERS } from '../context/AppContext';
 import { TRUST_RULES, weekDays } from '../services/growth';
 import { longDate, shortWeekdays } from '../services/format';
-import { Avatar, Screen, StatTile } from '../components/ui';
+import { Avatar, IconButton, Screen, StatTile } from '../components/ui';
+import { LiquidFlame } from '../components/common/LiquidFlame';
 import { UpdateNotice } from '../components/common/UpdateNotice';
 
 const Tile: React.FC<{
@@ -13,20 +14,20 @@ const Tile: React.FC<{
   children: React.ReactNode;
   accent?: boolean;
   labelClass?: string;
-  /** Shown at the right end of the label row. */
+  /** Shown right after the label. */
   aside?: React.ReactNode;
 }> = ({ onClick, icon, label, children, accent, labelClass = '', aside }) => (
   <button
     type="button"
     onClick={onClick}
-    className={`text-left p-5 rounded-[26px] min-h-[132px] flex flex-col active:scale-[0.98] transition-transform ${
+    className={`w-full text-left p-5 rounded-[20px] min-h-[124px] flex flex-col active:scale-[0.98] transition-transform ${
       accent ? 'gm-pill-accent !shadow-none' : 'gm-card'
     }`}
   >
     <span className={`flex items-center gap-2 text-[16px] font-semibold ${accent ? '' : 'text-muted'} ${labelClass}`}>
       {icon}
       {label}
-      {aside && <span className="ml-auto">{aside}</span>}
+      {aside}
     </span>
     <div className="mt-auto pt-3">{children}</div>
   </button>
@@ -56,7 +57,6 @@ export const HomeScreen: React.FC = () => {
     setActiveThreadId,
   } = useApp();
 
-  const firstName = (user.name || '').split(' ')[0] || t('do‘st', 'друг', 'friend');
   const partnerName = isPartnerConnected ? activePartner.name.split(' ')[0] : '';
 
   const todayTasks = tasks.filter((tk) => tk.date === today);
@@ -65,6 +65,7 @@ export const HomeScreen: React.FC = () => {
 
   const week = weekDays(today);
   const checkedDays = new Set(myCheckIns.map((c) => c.date));
+  const weekDone = week.filter((d) => checkedDays.has(d)).length;
   const labels = shortWeekdays(language);
 
   const partnerThread = isPartnerConnected ? threadMessages[activePartner.id] || [] : [];
@@ -76,40 +77,59 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <Screen>
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[16px] text-muted">{longDate(today, language)}</p>
-          <h1 className="mt-1 text-[34px] leading-tight font-extrabold tracking-tight truncate">
-            {t('Salom', 'Привет', 'Hi')}, {firstName}
-          </h1>
-        </div>
-        <div className="flex items-center gap-1 p-1.5 rounded-full bg-surface border border-line shrink-0">
-          <button
-            type="button"
-            onClick={() => openModal('notifications')}
-            aria-label={t('Bildirishnomalar', 'Уведомления', 'Notifications')}
-            className="relative w-12 h-12 rounded-full flex items-center justify-center text-ink"
-          >
-            <Bell size={22} />
-            {unreadNotificationCount > 0 && (
-              <span className="absolute top-2.5 right-3 w-2.5 h-2.5 rounded-full bg-coral" />
-            )}
-          </button>
-          <button type="button" onClick={() => setCurrentScreen('profile')} aria-label={t('Profil', 'Профиль', 'Profile')}>
-            <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={52} />
-          </button>
-        </div>
+      <header className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setCurrentScreen('profile')}
+          aria-label={t('Profil', 'Профиль', 'Profile')}
+          className="min-w-0 rounded-full flex items-center gap-3 active:scale-[0.97] transition-transform"
+        >
+          <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={56} />
+          <span className="min-w-0 truncate text-[20px] font-extrabold tracking-tight">{user.name}</span>
+        </button>
+        <IconButton
+          label={t('Bildirishnomalar', 'Уведомления', 'Notifications')}
+          onClick={() => openModal('notifications')}
+          className="relative"
+        >
+          <Bell size={22} />
+          {unreadNotificationCount > 0 && (
+            <span className="absolute top-3.5 right-4 w-2.5 h-2.5 rounded-full bg-coral" />
+          )}
+        </IconButton>
       </header>
 
       <UpdateNotice />
 
       <section className="gm-hero mt-6 p-5">
         <div className="flex items-center gap-3">
-          <span className="text-[72px] leading-[0.9] font-extrabold tabular shrink-0">
-            {streakDays}
-          </span>
+          <LiquidFlame
+            level={weekDone / 7}
+            label={t(`Bu hafta ${weekDone}/7 kun`, `На этой неделе ${weekDone}/7 дней`, `${weekDone}/7 days this week`)}
+          />
           <div className="flex-1 min-w-0">
-            <p className="text-[19px] font-extrabold leading-tight whitespace-nowrap">
+            {/* The faces share the row with the number, so any number of partners leaves the words clear. */}
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[44px] leading-none font-extrabold tabular">{streakDays}</p>
+              {isPartnerConnected ? (
+                <div className={`flex shrink-0 ${otherPartners.length ? '-space-x-3' : '-space-x-2.5'}`}>
+                  {/* Smaller faces with more partners, so the row never covers the streak label. */}
+                  <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={otherPartners.length ? 34 : 44} className="ring-2 ring-[var(--hero-tile-line)]" />
+                  {[activePartner, ...otherPartners].map((p) => (
+                    <Avatar key={p.id} name={p.name} seed={p.id} size={otherPartners.length ? 34 : 44} className="ring-2 ring-[var(--hero-tile-line)]" />
+                  ))}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCurrentScreen('matches')}
+                  className="h-11 px-4 rounded-full bg-invert text-invert-ink text-[14px] font-bold flex items-center gap-1.5 shrink-0"
+                >
+                  <UserPlus size={16} /> {t('Sherik', 'Партнёр', 'Partner')}
+                </button>
+              )}
+            </div>
+            <p className="mt-1 text-[17px] font-extrabold leading-tight whitespace-nowrap">
               {t('kun ketma-ket', 'дней подряд', 'day streak')}
             </p>
             <p className="text-[15px] text-hero-muted truncate">
@@ -122,23 +142,6 @@ export const HomeScreen: React.FC = () => {
                 : t('yolg‘iz', 'в одиночку', 'solo')}
             </p>
           </div>
-          {isPartnerConnected ? (
-            <div className={`flex shrink-0 ${otherPartners.length ? '-space-x-3' : '-space-x-2.5'}`}>
-              {/* Smaller faces with more partners, so the row never covers the streak label. */}
-              <Avatar name={user.name || 'A'} seed={user.uid || user.id} size={otherPartners.length ? 34 : 44} className="ring-2 ring-[var(--hero-tile-line)]" />
-              {[activePartner, ...otherPartners].map((p) => (
-                <Avatar key={p.id} name={p.name} seed={p.id} size={otherPartners.length ? 34 : 44} className="ring-2 ring-[var(--hero-tile-line)]" />
-              ))}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setCurrentScreen('matches')}
-              className="h-11 px-4 rounded-full bg-invert text-invert-ink text-[14px] font-bold flex items-center gap-1.5 shrink-0"
-            >
-              <UserPlus size={16} /> {t('Sherik', 'Партнёр', 'Partner')}
-            </button>
-          )}
         </div>
         <div className="mt-5 flex gap-3">
           <StatTile
@@ -164,8 +167,8 @@ export const HomeScreen: React.FC = () => {
       <section className="gm-card mt-4 p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-[19px] font-extrabold">{t('Bu hafta', 'Эта неделя', 'This week')}</h2>
-          <span className="flex items-center gap-1 text-amber font-bold">
-            <Flame size={18} /> <span className="tabular">{personalStreak}</span>
+          <span className="flex items-center gap-1 text-accent font-bold">
+            <Flame size={18} fill="currentColor" /> <span className="tabular">{personalStreak}</span>
           </span>
         </div>
         <div className="mt-4 grid grid-cols-7 gap-1">
@@ -173,29 +176,34 @@ export const HomeScreen: React.FC = () => {
             const done = checkedDays.has(d);
             const isToday = d === today;
             return (
-              <div
+              <button
+                type="button"
                 key={d}
-                className={`flex flex-col items-center gap-2 py-2.5 rounded-full ${isToday ? 'bg-accent-soft' : ''}`}
+                onClick={() => openModal('day', d)}
+                aria-label={longDate(d, language)}
+                className="flex flex-col items-center gap-2 py-1 active:scale-95 transition-transform"
               >
+                <span className={`text-[14px] ${isToday ? 'font-bold text-ink' : 'text-muted'}`}>{labels[i]}</span>
                 <span
-                  className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                  className={`w-9 h-9 rounded-full flex items-center justify-center ${
                     done
                       ? 'gm-pill-accent !shadow-none'
                       : isToday
                       ? 'border-2 border-accent'
-                      : 'bg-surface-3'
+                      : d < today
+                      ? 'bg-surface-2'
+                      : 'border-2 border-line-strong'
                   }`}
                 >
-                  {done ? <Check size={20} strokeWidth={3} /> : isToday ? <span className="w-1.5 h-1.5 rounded-full bg-accent" /> : null}
+                  {done ? <Check size={20} strokeWidth={3} /> : isToday ? <Flame size={18} fill="currentColor" className="text-accent" /> : null}
                 </span>
-                <span className={`text-[14px] ${isToday ? 'font-bold text-ink' : 'text-muted'}`}>{labels[i]}</span>
-              </div>
+              </button>
             );
           })}
         </div>
       </section>
 
-      <div className="mt-8 mb-4 flex items-center justify-between">
+      <div className="mt-7 mb-4 flex items-center justify-between">
         <h2 className="text-[24px] font-extrabold tracking-tight">{t('Bugun', 'Сегодня', 'Today')}</h2>
         {user.growth && (
           <button
@@ -210,17 +218,17 @@ export const HomeScreen: React.FC = () => {
 
       <div className="grid grid-cols-2 gap-3.5">
         <div className="col-span-2">
-          {/* "+1" sits next to the label: the bottom right corner is where the AI button may rest. */}
+          {/* "+1" sits next to the label: the right edge is where the AI button may rest. */}
           <Tile
             onClick={() => setCurrentScreen('checkin')}
             icon={<Camera size={18} />}
             label="Check-in"
             accent
-            aside={todayCheckIn ? undefined : <span className="text-[20px] font-extrabold">+{TRUST_RULES.proof}</span>}
+            aside={todayCheckIn ? undefined : <span className="px-2.5 py-0.5 rounded-full bg-black/10 text-[15px] font-extrabold">+{TRUST_RULES.proof}</span>}
           >
             {todayCheckIn ? (
               <p className="text-[26px] leading-tight font-extrabold pr-14">
-                {t('Bugungi check-in yuborildi', 'Чек-ин отправлен', 'Today’s check-in sent')} ✓
+                {t('Bugungi check-in yuborildi', 'Чек-ин отправлен', 'Today’s check-in sent')} <Check size={26} strokeWidth={3} className="inline align-[-4px]" />
               </p>
             ) : (
               <p className="text-[26px] leading-tight font-extrabold pr-14">

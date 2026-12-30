@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronLeft, Image as ImageIcon, LogOut, MoreVertical, Plus, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, Image as ImageIcon, LogOut, MoreVertical, Pencil, Plus, Sparkles, Users, UserPlus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CheckIn, ThreadMessage } from '../types';
 import { checkInMinutes, TRUST_RULES, toDateKey, weekDays } from '../services/growth';
-import { relativeDay } from '../services/format';
+import { relativeDay, withoutEmoji } from '../services/format';
 import { getDirectThreadId, getGoalGroupThreadId, resolveProofUrl } from '../services/firestoreSync';
 import { Avatar } from '../components/ui';
 import { ChatListScreen } from './ChatListScreen';
@@ -131,6 +131,7 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
     openModal,
     markRoomRead,
     leavePartnerGroup,
+    toggleJoinTeam,
   } = useApp();
 
   const [input, setInput] = useState('');
@@ -146,13 +147,32 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
     const post = goalPosts.find((p) => getGoalGroupThreadId(p.id) === groupId);
     return post?.title || teams.find((tm) => tm.id === groupId)?.name || t('Guruh', 'Группа', 'Group');
   }, [groupId, partnerGroup, goalPosts, teams]);
+  const club = teams.find((tm) => tm.id === groupId);
+  const inClub = Boolean(club?.memberIds.includes(myUid));
   const groupSubtitle = partnerGroup
     ? partnerGroup.memberIds
         .filter((id) => id !== myUid)
         .map((id) => (people.find((p) => p.id === id)?.name || partnerGroup.memberNames[id] || '').split(' ')[0])
         .filter(Boolean)
         .join(', ')
+    : club
+    ? `${t('a’zolar', 'участников', 'members')} ${club.memberIds.length}/${club.capacity}`
     : '';
+  const leave = (action: () => void) => () => {
+    if (window.confirm(t('Guruhdan chiqasizmi?', 'Выйти из группы?', 'Leave this group?'))) action();
+  };
+  const groupMenu: { label: string; icon: React.ReactNode; run: () => void; danger?: boolean }[] = partnerGroup
+    ? [{ label: t('Guruhdan chiqish', 'Выйти из группы', 'Leave group'), icon: <LogOut size={18} />, run: leave(() => leavePartnerGroup(partnerGroup.roomId)), danger: true }]
+    : club && !inClub
+    ? [{ label: t('Klubga qo‘shilish', 'Вступить в клуб', 'Join the club'), icon: <Plus size={18} />, run: () => toggleJoinTeam(club.id) }]
+    : club
+    ? [
+        { label: t('Sherik qo‘shish', 'Добавить партнёра', 'Add a partner'), icon: <UserPlus size={18} />, run: () => openModal('invite-member', club) },
+        club.ownerId === myUid
+          ? { label: t('Tahrirlash', 'Редактировать', 'Edit'), icon: <Pencil size={18} />, run: () => openModal('edit-team', club) }
+          : { label: t('Klubdan chiqish', 'Выйти из клуба', 'Leave the club'), icon: <LogOut size={18} />, run: leave(() => toggleJoinTeam(club.id)), danger: true },
+      ]
+    : [];
 
   // 1:1 chat: the person on the other side, and whether they are still a partner.
   const dmPerson = groupId ? undefined : partners.find((p) => p.id === threadId) || people.find((p) => p.id === threadId);
@@ -196,12 +216,6 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
 
   return (
     <div className="relative h-[100dvh] flex flex-col">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
-        style={{ background: 'radial-gradient(60% 50% at 10% 0%, var(--glow-green), transparent 70%), radial-gradient(40% 50% at 100% 25%, var(--glow-blue), transparent 72%)' }}
-      />
-
       <div className="relative shrink-0 px-5 pt-[max(16px,env(safe-area-inset-top))]">
         <div className="gm-nav rounded-full p-2 pr-3 flex items-center gap-3">
           <button type="button" onClick={back} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-12 h-12 rounded-full flex items-center justify-center">
@@ -216,7 +230,7 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
                 <p className="text-[20px] font-extrabold truncate">{groupTitle}</p>
                 {groupSubtitle && <p className="text-[14px] text-muted truncate">{groupSubtitle}</p>}
               </div>
-              {partnerGroup && (
+              {groupMenu.length > 0 && (
                 <div className="relative">
                   <button
                     type="button"
@@ -229,18 +243,19 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
                   </button>
                   {menuOpen && (
                     <div className="absolute right-0 top-12 z-20 gm-card p-1.5 min-w-[200px]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          if (window.confirm(t('Guruhdan chiqasizmi?', 'Выйти из группы?', 'Leave this group?'))) {
-                            leavePartnerGroup(partnerGroup.roomId);
-                          }
-                        }}
-                        className="w-full h-12 px-4 rounded-[16px] flex items-center gap-2.5 text-coral font-bold text-[16px]"
-                      >
-                        <LogOut size={18} /> {t('Guruhdan chiqish', 'Выйти из группы', 'Leave group')}
-                      </button>
+                      {groupMenu.map((m) => (
+                        <button
+                          key={m.label}
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            m.run();
+                          }}
+                          className={`w-full h-12 px-4 rounded-[16px] flex items-center gap-2.5 font-bold text-[16px] whitespace-nowrap ${m.danger ? 'text-coral' : ''}`}
+                        >
+                          {m.icon} {m.label}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -317,7 +332,7 @@ const Conversation: React.FC<{ threadId: string }> = ({ threadId }) => {
                 <div className="rounded-[24px] p-4 bg-blue-soft border border-line text-[16px] leading-relaxed flex gap-2.5">
                   <Sparkles size={18} className="text-blue shrink-0 mt-1" />
                   <p>
-                    <b>Grow Mate:</b> {m.text}
+                    <b>Grow Mate:</b> {m.isSystem ? withoutEmoji(m.text) : m.text}
                   </p>
                 </div>
               ) : (

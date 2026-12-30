@@ -137,7 +137,9 @@ export function canWrite(w: WriteCheck): boolean {
     const own =
       uid === id0 &&
       PROOF_TYPES.includes(req.proofType as string) &&
-      !keys.some((k) => ['uid', 'date', 'serverCreatedAt', 'verifiedBy', 'verifiedAt'].includes(k));
+      !keys.some((k) => ['uid', 'date', 'serverCreatedAt'].includes(k)) &&
+      // The owner may only take a confirmation away (after replacing the proof), never write one.
+      !keys.some((k) => ['verifiedBy', 'verifiedAt'].includes(k) && k in req);
     const verify = isPartnerOf(store, uid, id0) && onlyAffects(before, after, ['verifiedBy', 'verifiedAt']) && req.verifiedBy === uid;
     return own || verify;
   }

@@ -25,8 +25,8 @@
   --accent-ink: #04281b;
   /* Green for text: the fill green is too light to read on white. */
   --accent-text: #047857;
-  --accent-grad: linear-gradient(90deg, #86efc0 0%, #4fdca5 45%, #22b47e 100%);
-  --accent-glow: 0 10px 30px -10px rgba(16, 185, 129, 0.55);
+  --accent-grad: var(--accent);
+  --accent-glow: none;
 
   --invert: #0a0f0d;
   --invert-ink: #ffffff;
@@ -35,28 +35,32 @@
   --blue-soft: rgba(37, 99, 235, 0.1);
   --amber: #d97706;
   --amber-soft: rgba(217, 119, 6, 0.12);
-  --amber-grad: linear-gradient(135deg, #fcd34d 0%, #f59e0b 100%);
+  --amber-grad: #fbbf24;
   --coral: #e11d48;
   --coral-soft: rgba(225, 29, 72, 0.1);
-  --sky-grad: linear-gradient(90deg, #38bdf8 0%, #0ea5e9 100%);
+  --sky-grad: #0ea5e9;
 
-  --hero-grad: linear-gradient(150deg, #c6efdb 0%, #e2f7ec 55%, #cdeedd 100%);
-  --hero-line: rgba(16, 185, 129, 0.28);
-  --hero-tile: rgba(255, 255, 255, 0.62);
-  --hero-tile-line: rgba(16, 185, 129, 0.18);
-  --hero-ink: #052419;
-  --hero-muted: rgba(5, 36, 25, 0.62);
+  --hero-grad: var(--surface);
+  --hero-line: var(--line);
+  --hero-tile: var(--surface-2);
+  --hero-tile-line: transparent;
+  --hero-ink: var(--ink);
+  --hero-muted: var(--muted);
 
-  --card-green: linear-gradient(150deg, rgba(16, 185, 129, 0.16) 0%, rgba(255, 255, 255, 0) 70%);
-  --blue-grad: linear-gradient(150deg, #dbe7ff 0%, #c2d6fd 100%);
+  --blue-grad: #d3e1fe;
   --blue-grad-ink: #0b1b3d;
 
-  --glow-green: rgba(16, 185, 129, 0.2);
-  --glow-blue: rgba(59, 130, 246, 0.12);
-  --glow-amber: rgba(245, 158, 11, 0.18);
 
   --shadow-card: 0 1px 2px rgba(10, 25, 18, 0.04), 0 10px 28px -16px rgba(10, 25, 18, 0.18);
-  --nav-bg: rgba(255, 255, 255, 0.86);
+  --glass: rgba(255, 255, 255, 0.66);
+  --glass-line: rgba(10, 25, 18, 0.08);
+  --glass-shine: rgba(255, 255, 255, 0.95);
+  --glass-pill: rgba(10, 25, 18, 0.09);
+  --lens: #dfe5e2;
+  --lens-band: #fbfcfc;
+  --lens-line: rgba(10, 25, 18, 0.16);
+  --lens-shine: rgba(255, 255, 255, 1);
+  --nav-bg: #ffffff;
 
   /* Chart series, validated for lightness band, CVD separation and contrast on --surface. */
   --series-you: #0f9f6e;
@@ -66,23 +70,23 @@
 .dark-mode {
   color-scheme: dark;
 
-  --bg: #08090a;
-  --surface: #17191b;
-  --surface-2: #232527;
-  --surface-3: #2d3032;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.14);
+  --bg: #12161d;
+  --surface: #1c212b;
+  --surface-2: #272d39;
+  --surface-3: #343b49;
+  --line: rgba(255, 255, 255, 0.05);
+  --line-strong: rgba(255, 255, 255, 0.12);
 
   --ink: #f5f7f6;
-  --muted: #a2a9a5;
-  --dim: #8a918d;
+  --muted: #a3abb9;
+  --dim: #929baa;
 
   --accent: #34d399;
   --accent-strong: #10b981;
   --accent-soft: rgba(52, 211, 153, 0.14);
   --accent-ink: #052a1c;
   --accent-text: #34d399;
-  --accent-glow: 0 10px 34px -8px rgba(52, 211, 153, 0.45);
+  --accent-glow: none;
 
   --invert: #f3f4f3;
   --invert-ink: #0a0f0d;
@@ -94,23 +98,27 @@
   --coral: #fb7185;
   --coral-soft: rgba(251, 113, 133, 0.14);
 
-  --hero-grad: linear-gradient(150deg, rgba(120, 230, 185, 0.42) 0%, rgba(22, 128, 94, 0.4) 55%, rgba(12, 86, 64, 0.5) 100%);
-  --hero-line: rgba(167, 243, 208, 0.22);
-  --hero-tile: rgba(255, 255, 255, 0.09);
-  --hero-tile-line: rgba(255, 255, 255, 0.12);
-  --hero-ink: #ffffff;
-  --hero-muted: rgba(255, 255, 255, 0.72);
+  --hero-grad: var(--surface);
+  --hero-line: var(--line);
+  --hero-tile: var(--surface-2);
+  --hero-tile-line: transparent;
+  --hero-ink: var(--ink);
+  --hero-muted: var(--muted);
 
-  --card-green: linear-gradient(150deg, rgba(52, 211, 153, 0.16) 0%, rgba(23, 25, 27, 0) 70%);
-  --blue-grad: linear-gradient(150deg, #3d6fcf 0%, #1d3d86 100%);
+  --blue-grad: #2c56ad;
   --blue-grad-ink: #ffffff;
 
-  --glow-green: rgba(16, 185, 129, 0.34);
-  --glow-blue: rgba(37, 99, 235, 0.24);
-  --glow-amber: rgba(217, 119, 6, 0.32);
 
   --shadow-card: none;
-  --nav-bg: rgba(30, 32, 34, 0.84);
+  --glass: rgba(52, 60, 76, 0.6);
+  --glass-line: rgba(255, 255, 255, 0.09);
+  --glass-shine: rgba(255, 255, 255, 0.2);
+  --glass-pill: rgba(255, 255, 255, 0.14);
+  --lens: #0d1117;
+  --lens-band: #2b3240;
+  --lens-line: rgba(255, 255, 255, 0.2);
+  --lens-shine: rgba(255, 255, 255, 0.55);
+  --nav-bg: #272d39;
 
   --series-you: #22b07c;
   --series-partner: #d48c0c;
@@ -161,29 +169,27 @@
 .gm-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: 20px;
   box-shadow: var(--shadow-card);
   color: var(--ink);
 }
 
 .gm-card-accent {
-  background: var(--card-green), var(--surface);
+  background: var(--surface);
   border: 1px solid var(--hero-line);
 }
 
 .gm-hero {
   background: var(--hero-grad);
   border: 1px solid var(--hero-line);
-  border-radius: 28px;
+  border-radius: 20px;
   color: var(--hero-ink);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
 }
 
 .gm-hero-tile {
   background: var(--hero-tile);
   border: 1px solid var(--hero-tile-line);
-  border-radius: 18px;
+  border-radius: 14px;
 }
 
 .gm-pill-accent {
@@ -195,8 +201,65 @@
 .gm-nav {
   background: var(--nav-bg);
   border: 1px solid var(--line);
-  backdrop-filter: blur(22px) saturate(1.4);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+}
+
+/* Liquid glass (LiquidBar.tsx): a see-through bar, a quiet pill at rest, a clear lens under the finger. */
+.gm-glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 var(--glass-line);
+  backdrop-filter: blur(16px) saturate(1.7);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
+}
+.gm-nav-bar .gm-glass {
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 var(--glass-line), 0 10px 28px -10px rgba(0, 0, 0, 0.45);
+}
+.gm-liquid-rest {
+  background: var(--glass-pill);
+}
+.gm-lens {
+  background: var(--lens);
+  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.5);
+}
+.gm-lens-band {
+  background: var(--lens-band);
+}
+/* Colours split only at the left and right ends, where thick glass bends light most. */
+.gm-lens-edge {
+  background: var(--lens-band);
+  -webkit-mask-image: linear-gradient(90deg, #000 4px, transparent 20px, transparent calc(100% - 20px), #000 calc(100% - 4px));
+  mask-image: linear-gradient(90deg, #000 4px, transparent 20px, transparent calc(100% - 20px), #000 calc(100% - 4px));
+}
+.gm-lens-rim {
+  border: 1px solid var(--lens-line);
+  box-shadow:
+    inset 0 1.5px 1px -0.5px var(--lens-shine),
+    inset 0 -1.5px 1px -0.5px var(--lens-shine),
+    inset 5px 0 7px -5px rgba(255, 90, 110, 0.75),
+    inset 9px 0 9px -8px rgba(255, 214, 90, 0.5),
+    inset -5px 0 7px -5px rgba(79, 160, 255, 0.85),
+    inset -9px 0 9px -8px rgba(90, 255, 200, 0.5);
+}
+
+/* The streak flame on Home (LiquidFlame.tsx) */
+.gm-pour {
+  transition: transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.gm-wave {
+  animation: gm-wave 2.6s linear infinite;
+}
+.gm-wave-back {
+  animation-duration: 4.1s;
+  animation-direction: reverse;
+  translate: 0 -0.9px;
+}
+@keyframes gm-wave {
+  to { transform: translateX(12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gm-wave {
+    animation: none;
+  }
 }
 
 /* Legacy class names still used by modals and secondary screens */
@@ -502,7 +565,7 @@ textarea.gm-input {
 #root.enter main > div > div:last-child > :nth-child(4) { animation-delay: 0.51s; }
 #root.enter main > div > div:last-child > :nth-child(5) { animation-delay: 0.58s; }
 #root.enter main > div > div:last-child > :nth-child(6) { animation-delay: 0.65s; }
-#root.enter .gm-nav {
+#root.enter .gm-nav-bar {
   animation: app-nav 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.55s backwards;
 }
 #root.enter .gm-float {
@@ -519,6 +582,25 @@ textarea.gm-input {
 }
 @keyframes app-nav {
   from { opacity: 0; transform: translateY(120px); }
+}
+
+/* Moving between pages: the cards of the new page simply appear one after another. */
+.gm-page > div > div:last-child > * {
+  animation: page-part 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.27s backwards;
+}
+.gm-page > div > div:last-child > :nth-child(1) { animation-delay: 0.000s; }
+.gm-page > div > div:last-child > :nth-child(2) { animation-delay: 0.045s; }
+.gm-page > div > div:last-child > :nth-child(3) { animation-delay: 0.090s; }
+.gm-page > div > div:last-child > :nth-child(4) { animation-delay: 0.135s; }
+.gm-page > div > div:last-child > :nth-child(5) { animation-delay: 0.180s; }
+.gm-page > div > div:last-child > :nth-child(6) { animation-delay: 0.225s; }
+@keyframes page-part {
+  from { opacity: 0; transform: translateY(24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gm-page > div > div:last-child > * {
+    animation: none;
+  }
 }
 
 /* Moments on the whole screen (Celebration.tsx): light and depth, no confetti shapes. */

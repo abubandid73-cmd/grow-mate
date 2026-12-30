@@ -76,7 +76,6 @@ import {
   deleteAccountOnServer,
   syncUserProfileToFirestore,
   deleteGoalPostFromFirestore,
-  syncTeamToFirestore,
   deleteTeamFromFirestore,
   syncThreadMessagesToFirestore,
   savedSessionUid,
@@ -90,7 +89,7 @@ import {
   saveGoalPost,
   removeGoalPostLive,
   subscribeToTeams,
-  upsertTeamLive,
+  saveTeam,
   subscribeToUsers,
   subscribeToUserProfiles,
   fetchUserProfile,
@@ -111,6 +110,7 @@ import {
   subscribeToCheckIns,
   saveCheckInLive,
   verifyCheckInLive,
+  clearCheckInVerification,
   updateGrowthProfileLive,
   uploadProofFile,
   subscribeToChallenges,
@@ -203,7 +203,8 @@ interface AppContextType {
 
   teams: Team[];
   joinedTeamIds: string[];
-  toggleJoinTeam: (teamId: string) => void;
+  toggleJoinTeam: (teamId: string) => Promise<void>;
+  /** False: the server does not have it. The same `id` can then be sent again. */
   createTeam: (data: {
     name: string;
     goal: string;
@@ -211,10 +212,10 @@ interface AppContextType {
     format: 'online' | 'offline' | 'hybrid';
     location: string;
     capacity: number;
-  }) => void;
-  updateTeam: (teamId: string, updates: Partial<Team>) => void;
+  }, id?: string) => Promise<boolean>;
+  updateTeam: (teamId: string, updates: Partial<Team>) => Promise<boolean>;
   deleteTeam: (teamId: string) => void;
-  inviteTeamMember: (teamId: string, personId: string) => void;
+  inviteTeamMember: (teamId: string, personId: string) => Promise<void>;
   setSelectedTeamId: (id: string) => void;
 
   threadMessages: Record<string, ThreadMessage[]>;
@@ -486,9 +487,8 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
   );
 
   const [teams, setTeams] = useState<Team[]>(() => loadJson('teams', initialTeams));
-  const [joinedTeamIds, setJoinedTeamIds] = useState<string[]>(() =>
-    loadJson('joinedTeams', [])
-  );
+  // The club's own list decides: someone a partner added is in it without doing anything on their phone.
+  const joinedTeamIds = useMemo(() => teams.filter((tm) => tm.memberIds.includes(user.id)).map((tm) => tm.id), [teams, user.id]);
   const [selectedTeamId, setSelectedTeamId] = useState<string>('');
 
   const [threadMessages, setThreadMessages] = useState<Record<string, ThreadMessage[]>>(() =>
@@ -626,7 +626,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     document.documentElement.classList.toggle('dark-mode', themeMode === 'dark');
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', themeMode === 'dark' ? '#08090a' : '#f3f5f4');
+      ?.setAttribute('content', themeMode === 'dark' ? '#12161d' : '#f3f5f4');
   }, [themeMode]);
   const setThemePreference = (pref: ThemePreference) => {
     setThemePreferenceState(pref);
@@ -863,7 +863,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       undoCallbackRef.current = null;
       setCanUndo(false);
       fn();
-      showToast(t('Amal bekor qilindi ↩️', 'Действие отменено ↩️', 'Action undone ↩️'));
+      showToast(t('Amal bekor qilindi', 'Действие отменено', 'Action undone'));
     }
   };
 
@@ -996,9 +996,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       if (fbUser.uid !== accountUid) {
         accountClosed.current = true;
         toastAfterSwitch = t(
-          `Xush kelibsiz, ${fbUser.name}! 🚀`,
-          `Добро пожаловать, ${fbUser.name}! 🚀`,
-          `Welcome to Grow Mate, ${fbUser.name}! 🚀`
+          `Xush kelibsiz, ${fbUser.name}!`,
+          `Добро пожаловать, ${fbUser.name}!`,
+          `Welcome to Grow Mate, ${fbUser.name}!`
         );
         switchAccount(fbUser.uid);
         return;
@@ -1059,9 +1059,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     triggerConfetti();
     showToast(
       t(
-        `Xush kelibsiz, ${fbUser.name}! 🚀`,
-        `Добро пожаловать, ${fbUser.name}! 🚀`,
-        `Welcome to Grow Mate, ${fbUser.name}! 🚀`
+        `Xush kelibsiz, ${fbUser.name}!`,
+        `Добро пожаловать, ${fbUser.name}!`,
+        `Welcome to Grow Mate, ${fbUser.name}!`
       )
     );
     setCurrentScreen('home');
@@ -1283,7 +1283,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         {
           id: `g-${Date.now()}`,
           title: goalTitle,
-          icon: '🎯',
+          icon: 'target',
           completedSessions: 0,
           totalSessions: 7,
           progress: 0,
@@ -1323,6 +1323,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         saveAccount(accountUid, 'checkInOutbox', null);
       }
     });
+    if (todayCheckIn?.verifiedBy && (input.proofFile || input.proofType !== todayCheckIn.proofType)) {
+      saved.then(() => clearCheckInVerification(myUidForGrowth, today)).catch(() => {});
+    }
     // A refusal after the wait below is not shown here: the check-in stays in the outbox and is tried again.
     saved.catch((err) => console.warn('[checkin] not saved yet', err));
     const inTime = await Promise.race([saved.then(() => true), new Promise<false>((ok) => window.setTimeout(() => ok(false), 4000))]);
@@ -1495,7 +1498,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     }
     track(AnalyticsEvent.ConnectionRequestSent, { source: 'person' });
     pushNotification(
-      t('📤 So‘rov yuborildi', '📤 Запрос отправлен', '📤 Request sent'),
+      t('So‘rov yuborildi', 'Запрос отправлен', 'Request sent'),
       t(
         `${person?.name || 'Sherigingiz'}ga sheriklik so'rovi yubordingiz. Javobini shu yerda ko'rasiz.`,
         `Вы отправили запрос ${person?.name || 'партнёру'}. Ответ появится здесь.`,
@@ -1504,7 +1507,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       'match',
       'matches'
     );
-    showToast(t(`So'rov yuborildi: ${person?.name || 'Sherigingiz'} 🤝`, `Запрос отправлен: ${person?.name || 'партнёр'} 🤝`, `Request sent: ${person?.name || 'your partner'} 🤝`));
+    showToast(t(`So'rov yuborildi: ${person?.name || 'Sherigingiz'}`, `Запрос отправлен: ${person?.name || 'партнёр'}`, `Request sent: ${person?.name || 'your partner'}`));
   };
 
   const acceptConnectionRequest = (personId: string) => {
@@ -1645,7 +1648,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
             const key = `${post.id}:${req.userId}`;
             if (initialPostsLoadedRef.current && !seenGoalJoinRequestsRef.current.has(key)) {
               pushNotification(
-                t('🙋 Yangi qo‘shilish so‘rovi!', '🙋 Новая заявка на вступление!', '🙋 New join request!'),
+                t('Yangi qo‘shilish so‘rovi!', 'Новая заявка на вступление!', 'New join request!'),
                 t(
                   `${req.userName} «${post.title}» maqsadingizga qo‘shilmoqchi.`,
                   `${req.userName} хочет присоединиться к вашей цели «${post.title}».`,
@@ -1656,9 +1659,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
               );
               showToast(
                 t(
-                  `🙋 ${req.userName} «${post.title}» maqsadingizga so'rov yubordi!`,
-                  `🙋 ${req.userName} хочет присоединиться к «${post.title}»!`,
-                  `🙋 ${req.userName} requested to join «${post.title}»!`
+                  `${req.userName} «${post.title}» maqsadingizga so'rov yubordi!`,
+                  `${req.userName} хочет присоединиться к «${post.title}»!`,
+                  `${req.userName} requested to join «${post.title}»!`
                 )
               );
             }
@@ -1698,7 +1701,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
         const toName = r.toName || 'Grow Mate';
         if (r.status === 'pending' && incoming) {
           pushNotification(
-            t('📩 Yangi sheriklik so‘rovi', '📩 Новый запрос', '📩 New partner request'),
+            t('Yangi sheriklik so‘rovi', 'Новый запрос', 'New partner request'),
             t(
               `${fromName} sizga sheriklik so'rovi yubordi.`,
               `${fromName} отправил(а) вам запрос на партнёрство.`,
@@ -1708,14 +1711,14 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
             'matches'
           );
           if (notificationsAllowed('match')) {
-            showToast(t(`📩 ${fromName} sizga so'rov yubordi`, `📩 Запрос от ${fromName}`, `📩 Request from ${fromName}`));
+            showToast(t(`${fromName} sizga so'rov yubordi`, `Запрос от ${fromName}`, `Request from ${fromName}`));
           }
           continue;
         }
         if (isFirstLoad) continue;
         if (r.status === 'accepted' && !incoming) {
           pushNotification(
-            t('🤝 So‘rov qabul qilindi', '🤝 Запрос принят', '🤝 Request accepted'),
+            t('So‘rov qabul qilindi', 'Запрос принят', 'Request accepted'),
             t(
               `${toName} so'rovingizni qabul qildi. Endi siz sheriklarsiz!`,
               `${toName} принял(а) ваш запрос. Теперь вы партнёры!`,
@@ -1960,7 +1963,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       authorId: 'system',
       systemBy: myUidForGrowth,
       authorName: 'Grow Mate',
-      text: `🎯 «${newPost.title}» guruh chati ochildi!`,
+      text: `«${newPost.title}» guruh chati ochildi!`,
       isSystem: true,
       createdAt: nowIso,
       read: true,
@@ -1975,7 +1978,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     const newGoal: Goal = {
       id: `g-${Date.now()}`,
       title: postData.title,
-      icon: '🎯',
+      icon: 'target',
       completedSessions: 0,
       totalSessions: postData.durationDays,
       progress: 0,
@@ -1992,9 +1995,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     triggerConfetti();
     showToast(
       t(
-        "Maqsadingiz e'lon qilindi! Ro'yxatga qo'shildi 🚀",
-        'Цель опубликована и добавлена в список! 🚀',
-        'Goal published to the Matching feed! 🚀'
+        "Maqsadingiz e'lon qilindi! Ro'yxatga qo'shildi",
+        'Цель опубликована и добавлена в список!',
+        'Goal published to the Matching feed!'
       )
     );
     setCurrentScreen('discover');
@@ -2007,7 +2010,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     setGoalPosts((prev) => prev.map((gp) => (gp.id === id ? { ...gp, ...updates } : gp)));
     setEditingGoalPost(null);
     showToast(
-      t("Maqsad e'loni yangilandi! ✅", 'Объявление обновлено! ✅', 'Goal post updated! ✅')
+      t("Maqsad e'loni yangilandi!", 'Объявление обновлено!', 'Goal post updated!')
     );
     setCurrentScreen('discover');
     return true;
@@ -2052,9 +2055,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     if (!post || !isUserPostMember(post)) {
       showToast(
         t(
-          "Guruh chatiga kirish uchun avval muallif so'rovingizni tasdiqlashi kerak 🔒",
-          'Доступ к чату откроется после одобрения автора 🔒',
-          'Group chat unlocks once the author approves your request 🔒'
+          "Guruh chatiga kirish uchun avval muallif so'rovingizni tasdiqlashi kerak",
+          'Доступ к чату откроется после одобрения автора',
+          'Group chat unlocks once the author approves your request'
         )
       );
       return;
@@ -2073,7 +2076,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       return;
     }
     if (hasUserPendingGoalRequest(post)) {
-      showToast(t("So'rov allaqachon yuborilgan ⏳", 'Запрос уже отправлен ⏳', 'Request already pending ⏳'));
+      showToast(t("So'rov allaqachon yuborilgan", 'Запрос уже отправлен', 'Request already pending'));
       return;
     }
     if ((post.memberIds?.length || 1) >= post.peopleNeeded) {
@@ -2161,7 +2164,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       authorId: 'system',
       systemBy: myUidForGrowth,
       authorName: 'Grow Mate',
-      text: `🎉 ${req?.userName || "Yangi a'zo"} guruhga qo'shildi!`,
+      text: `${req?.userName || "Yangi a'zo"} guruhga qo'shildi!`,
       isSystem: true,
       createdAt: nowIso,
       read: true,
@@ -2175,9 +2178,9 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
     triggerConfetti();
     showToast(
       t(
-        `${req?.userName || "A'zo"} qabul qilindi va guruh chatiga qo'shildi! 💬`,
-        `${req?.userName || 'Участник'} принят в групповой чат! 💬`,
-        `${req?.userName || 'Member'} accepted into the group chat! 💬`
+        `${req?.userName || "A'zo"} qabul qilindi va guruh chatiga qo'shildi!`,
+        `${req?.userName || 'Участник'} принят в групповой чат!`,
+        `${req?.userName || 'Member'} accepted into the group chat!`
       )
     );
   };
@@ -2223,7 +2226,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       authorId: 'system',
       systemBy: myUidForGrowth,
       authorName: 'Grow Mate',
-      text: `👋 ${user.name || "A'zo"} guruhdan chiqdi`,
+      text: `${user.name || "A'zo"} guruhdan chiqdi`,
       isSystem: true,
       createdAt: nowIso,
       read: true,
@@ -2294,70 +2297,54 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       showToast(
         exists
           ? t('Saqlanganlardan olib tashlandi', 'Удалено из сохранённых', 'Removed from saved')
-          : t("Saqlanganlarga qo'shildi 🔖", 'Добавлено в сохранённые 🔖', 'Saved 🔖')
+          : t("Saqlanganlarga qo'shildi", 'Добавлено в сохранённые', 'Saved')
       );
       return exists ? prev.filter((id) => id !== postId) : [postId, ...prev];
     });
   };
 
   // --- TEAMS & GROUPS ---
-  const toggleJoinTeam = (teamId: string) => {
-    const team = teams.find((t) => t.id === teamId);
-    const isJoined = joinedTeamIds.includes(teamId);
+  /** Saved on the server or not; a failed change is not shown as done. */
+  const teamNotSaved = () =>
+    showToast(t('Saqlanmadi. Internetni tekshirib, qayta urinib ko‘ring.', 'Не сохранено. Проверьте интернет и попробуйте ещё раз.', 'Not saved. Check your connection and try again.'));
+  const putTeam = (team: Team) => setTeams((prev) => (prev.some((x) => x.id === team.id) ? prev.map((x) => (x.id === team.id ? team : x)) : [team, ...prev]));
+  const clubIsFull = (team: Team) => {
+    if (team.memberIds.length < team.capacity) return false;
+    showToast(t('Bu klubda bo‘sh joy qolmagan', 'В этом клубе нет свободных мест', 'This club is full'));
+    return true;
+  };
 
-    setJoinedTeamIds((prev) =>
-      isJoined ? prev.filter((id) => id !== teamId) : [...prev, teamId]
-    );
-
-    setTeams((prev) =>
-      prev.map((t) => {
-        if (t.id !== teamId) return t;
-        const members = isJoined
-          ? t.memberIds.filter((id) => id !== user.id)
-          : t.memberIds.includes(user.id)
-          ? t.memberIds
-          : [...t.memberIds, user.id];
-        const updatedTeam = {
-          ...t,
-          memberIds: members,
-          invitedUserIds: (t.invitedUserIds || []).filter((id) => id !== user.id),
-        };
-        upsertTeamLive(updatedTeam).catch(() => syncTeamToFirestore(updatedTeam));
-        return updatedTeam;
-      })
-    );
-
+  const toggleJoinTeam = async (teamId: string) => {
+    const team = teams.find((x) => x.id === teamId);
+    if (!team) return;
+    const isJoined = team.memberIds.includes(user.id);
+    if (!isJoined && clubIsFull(team)) return;
+    const updated: Team = {
+      ...team,
+      memberIds: isJoined ? team.memberIds.filter((id) => id !== user.id) : [...team.memberIds, user.id],
+      invitedUserIds: (team.invitedUserIds || []).filter((id) => id !== user.id),
+    };
+    putTeam(updated);
+    if (!(await saveTeam(updated))) {
+      putTeam(team);
+      teamNotSaved();
+      return;
+    }
     if (!isJoined) {
       track(AnalyticsEvent.TeamJoined, { kind: 'joined' });
       triggerConfetti();
-      showToast(t(`${team?.name || 'Jamoa'}ga muvaffaqiyatli qo'shildingiz! 🎉`, `Вы вступили в «${team?.name || 'клуб'}»! 🎉`, `You joined ${team?.name || 'the club'}! 🎉`));
+      showToast(t(`${team.name}ga muvaffaqiyatli qo'shildingiz!`, `Вы вступили в «${team.name}»!`, `You joined ${team.name}!`));
     } else {
-      showToast(t(`${team?.name || 'Jamoa'}dan chiqdingiz`, `Вы вышли из «${team?.name || 'клуб'}»`, `You left ${team?.name || 'the club'}`));
+      if (activeThreadId === teamId) setActiveThreadId('');
+      showToast(t(`${team.name}dan chiqdingiz`, `Вы вышли из «${team.name}»`, `You left ${team.name}`));
     }
   };
 
-  const createTeam = ({
-    name,
-    goal,
-    categoryId,
-    format,
-    location,
-    capacity,
-  }: {
-    name: string;
-    goal: string;
-    categoryId: string;
-    format: 'online' | 'offline' | 'hybrid';
-    location: string;
-    capacity: number;
-  }) => {
+  const createTeam: AppContextType['createTeam'] = async (data, id = `team-${Date.now()}`) => {
     const newTeam: Team = {
-      id: `team-${Date.now()}`,
-      name,
-      emoji: '🚀',
-      categoryId,
-      goal,
-      description: goal,
+      ...data,
+      id,
+      description: data.goal,
       memberIds: [user.id],
       ownerId: user.id,
       memberRoles: { [user.id]: 'owner' },
@@ -2370,9 +2357,6 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
           completed: false,
         },
       ],
-      capacity,
-      format,
-      location,
       matchScore: 98,
       reasons: ['sameGoal', 'nearby'],
       teamStreak: 1,
@@ -2380,81 +2364,80 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       challengeTitle: 'Birinchi haftalik sprint (1/7)',
       nextSession: { dayOffset: 0, time: '20:00' },
     };
-    setTeams((prev) => [newTeam, ...prev]);
-    syncTeamToFirestore(newTeam);
-    setJoinedTeamIds((prev) => [newTeam.id, ...prev]);
-    setSelectedTeamId(newTeam.id);
-    setThreadMessages((prev) => ({
-      ...prev,
-      [newTeam.id]: [
-        {
-          id: `tm-${Date.now()}`,
-          authorId: user.id,
-          text: `🎉 "${name}" jamoasiga xush kelibsiz! Maqsadimiz: ${goal}`,
-          createdAt: new Date().toISOString(),
-          read: true,
-        },
-      ],
-    }));
+    if (!(await saveTeam(newTeam))) return false;
+    putTeam(newTeam);
+    setSelectedTeamId(id);
+    // Saved like any message, so everyone who joins later reads it too.
+    const welcome: ThreadMessage = {
+      id: `sys-open-${Date.now()}`,
+      authorId: 'system',
+      systemBy: myUidForGrowth,
+      authorName: 'Grow Mate',
+      text: `"${data.name}" klubiga xush kelibsiz! Maqsadimiz: ${data.goal}`.slice(0, 300),
+      isSystem: true,
+      createdAt: new Date().toISOString(),
+      read: true,
+    };
+    setThreadMessages((prev) => ({ ...prev, [id]: [welcome] }));
+    sendChatMessageLive(id, welcome).catch(() => {});
     track(AnalyticsEvent.TeamJoined, { kind: 'created' });
     triggerConfetti();
-    showToast(t(`"${name}" jamoasi yaratildi!`, `Клуб «${name}» создан!`, `Club "${name}" created!`));
+    showToast(t(`"${data.name}" klubi yaratildi!`, `Клуб «${data.name}» создан!`, `Club "${data.name}" created!`));
     closeModal();
+    return true;
   };
 
-  const updateTeam = (teamId: string, updates: Partial<Team>) => {
-    setTeams((prev) =>
-      prev.map((tm) => {
-        if (tm.id !== teamId) return tm;
-        const updated = { ...tm, ...updates };
-        syncTeamToFirestore(updated);
-        return updated;
-      })
-    );
-    showToast(t('Jamoa ma’lumotlari yangilandi!', 'Данные клуба обновлены!', 'Club details updated!'));
+  const updateTeam = async (teamId: string, updates: Partial<Team>): Promise<boolean> => {
+    const team = teams.find((x) => x.id === teamId);
+    if (!team) return false;
+    const updated: Team = {
+      ...team,
+      ...updates,
+    };
+    if (!(await saveTeam(updated))) return false;
+    putTeam(updated);
+    showToast(t('Klub ma’lumotlari yangilandi!', 'Данные клуба обновлены!', 'Club details updated!'));
     closeModal();
+    return true;
   };
 
   const deleteTeam = (teamId: string) => {
     const team = teams.find((tm) => tm.id === teamId);
     if (team?.ownerId && team.ownerId !== user.id) {
-      showToast(t('Faqat jamoa asoschisi jamoani o‘chira oladi', 'Удалить клуб может только его основатель', 'Only the founder can delete the club'));
+      showToast(t('Faqat klub asoschisi uni o‘chira oladi', 'Удалить клуб может только его основатель', 'Only the founder can delete the club'));
       return;
     }
     const remaining = teams.filter((tm) => tm.id !== teamId);
     setTeams(remaining);
-    setJoinedTeamIds((prev) => prev.filter((id) => id !== teamId));
     deleteTeamFromFirestore(teamId);
+    if (activeThreadId === teamId) setActiveThreadId('');
     if (selectedTeamId === teamId && remaining[0]) {
       setSelectedTeamId(remaining[0].id);
     }
     showToast(
-      t("Jamoa o'chirildi", 'Клуб удален', 'Club deleted'),
+      t("Klub o'chirildi", 'Клуб удален', 'Club deleted'),
       team
         ? () => {
-            setTeams((prev) => [team, ...prev]);
-            setJoinedTeamIds((prev) => [team.id, ...prev]);
-            syncTeamToFirestore(team);
+            putTeam(team);
+            saveTeam(team).then((ok) => !ok && teamNotSaved());
           }
         : undefined
     );
     closeModal();
   };
 
-  const inviteTeamMember = (teamId: string, personId: string) => {
+  const inviteTeamMember = async (teamId: string, personId: string) => {
+    const team = teams.find((x) => x.id === teamId);
+    if (!team || team.memberIds.includes(personId) || clubIsFull(team)) return;
     const person = people.find((p) => p.id === personId);
-    setTeams((prev) =>
-      prev.map((t) => {
-        if (t.id !== teamId) return t;
-        if (t.memberIds.includes(personId)) return t;
-        return {
-          ...t,
-          memberIds: [...t.memberIds, personId],
-          memberRoles: { ...(t.memberRoles || {}), [personId]: 'member' },
-        };
-      })
-    );
-    showToast(t(`${person?.name || 'Sherigingiz'} jamoaga qo'shildi! 🤝`, `Новый участник клуба: ${person?.name || 'ваш партнёр'}! 🤝`, `${person?.name || 'Your partner'} joined the club! 🤝`));
+    const updated: Team = { ...team, memberIds: [...team.memberIds, personId] };
+    putTeam(updated);
+    if (!(await saveTeam(updated))) {
+      putTeam(team);
+      teamNotSaved();
+      return;
+    }
+    showToast(t(`${person?.name || 'Sherigingiz'} klubga qo'shildi!`, `Новый участник клуба: ${person?.name || 'ваш партнёр'}!`, `${person?.name || 'Your partner'} joined the club!`));
   };
 
   // --- CHAT & MESSAGING (Real-Time Cloud Firestore Canonical DM Rooms) ---
@@ -2472,7 +2455,7 @@ const AccountProvider: React.FC<{ accountUid: string; switchAccount: (uid: strin
       authorId: myUid,
       authorName: user.name || 'Member',
       authorAvatar: user.avatar,
-      text: text.trim() || `📎 Attachment: ${attachmentName}`,
+      text: text.trim() || `Attachment: ${attachmentName}`,
       attachmentName,
       createdAt: new Date().toISOString(),
       read: true,

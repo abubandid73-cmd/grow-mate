@@ -72,7 +72,7 @@ export const AiAssistantScreen: React.FC = () => {
 
   if (!growth || weeks.length === 0) {
     return (
-      <Screen tone="blue" withNav={false}>
+      <Screen withNav={false}>
         <BackButton onClick={navigateBack} />
         <p className="mt-10 text-[17px] text-muted">{t('Avval maqsadingizni tanlang.', 'Сначала выберите цель.', 'Pick your goal first.')}</p>
       </Screen>
@@ -122,7 +122,7 @@ export const AiAssistantScreen: React.FC = () => {
   const weekStartLabel = addDays(startedOn, selected * 7);
 
   return (
-    <Screen tone="blue" withNav={false} className="min-h-[100dvh] flex flex-col">
+    <Screen withNav={false} className="min-h-[100dvh] flex flex-col">
       <div className="flex items-center gap-4">
         <BackButton onClick={navigateBack} />
         <h1 className="flex-1 text-[28px] font-extrabold tracking-tight">{t('AI yordamchi', 'AI помощник', 'AI assistant')}</h1>

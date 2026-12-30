@@ -12,7 +12,7 @@ export const CommunityHubScreen: React.FC = () => {
   const tab: Tab = currentScreen === 'teams' ? 'teams' : 'discover';
 
   return (
-    <Screen tone="green">
+    <Screen>
       <h1 className="text-[34px] font-extrabold tracking-tight">{t('Jamiyat', 'Сообщество', 'Community')}</h1>
       <Segmented<Tab>
         className="mt-4"

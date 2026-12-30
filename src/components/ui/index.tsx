@@ -2,34 +2,14 @@ import { say } from '../../services/lang';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, Loader2 } from 'lucide-react';
-
-export type GlowTone = 'green' | 'blue' | 'amber';
-
-const GLOW_A: Record<GlowTone, string> = {
-  green: 'var(--glow-green)',
-  blue: 'var(--glow-blue)',
-  amber: 'var(--glow-amber)',
-};
-
-/** Soft colored light at the top of a screen, as in the reference design. */
-export const Glow: React.FC<{ tone?: GlowTone }> = ({ tone = 'green' }) => (
-  <div
-    aria-hidden
-    className="pointer-events-none absolute inset-x-0 top-0 h-[420px] -z-0"
-    style={{
-      background: `radial-gradient(70% 60% at 12% 0%, ${GLOW_A[tone]} 0%, transparent 70%), radial-gradient(45% 45% at 100% 22%, var(--glow-blue) 0%, transparent 72%)`,
-    }}
-  />
-);
+import { LiquidBar } from './LiquidBar';
 
 export const Screen: React.FC<{
   children: React.ReactNode;
-  tone?: GlowTone;
   withNav?: boolean;
   className?: string;
-}> = ({ children, tone = 'green', withNav = true, className = '' }) => (
-  <div className={`relative min-h-full ${withNav ? 'pb-32' : 'pb-8'}`}>
-    <Glow tone={tone} />
+}> = ({ children, withNav = true, className = '' }) => (
+  <div className={`relative min-h-full ${withNav ? 'pb-28' : 'pb-8'}`}>
     <div
       className={`relative px-5 pt-[max(16px,env(safe-area-inset-top))] ${className}`}
     >
@@ -105,25 +85,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   className?: string;
 }) {
-  return (
-    <div className={`flex p-1.5 rounded-full bg-surface border border-line backdrop-blur-xl ${className}`}>
-      {options.map((o) => {
-        const active = o.id === value;
-        return (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onChange(o.id)}
-            className={`flex-1 h-12 px-4 rounded-full text-[16px] font-bold transition-colors ${
-              active ? 'bg-surface-3 text-ink' : 'text-muted'
-            }`}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <LiquidBar items={options} value={value} onSelect={onChange} height={60} className={className} scrollable />;
 }
 
 export const AVATAR_COLORS = ['#34d399', '#93c5fd', '#fcd34d', '#f9a8d4', '#c4b5fd', '#fdba74'];
@@ -161,7 +123,7 @@ export const StatTile: React.FC<{
   className?: string;
 }> = ({ value, label, tone = 'default', className = '' }) => (
   <div
-    className={`flex-1 min-w-0 py-4 px-2 flex flex-col items-center justify-center text-center ${
+    className={`flex-1 min-w-0 py-4 px-1 flex flex-col items-center justify-center text-center ${
       tone === 'accent' ? 'gm-pill-accent rounded-[18px] !shadow-none' : 'gm-hero-tile'
     } ${className}`}
   >
@@ -173,7 +135,7 @@ export const StatTile: React.FC<{
       {value}
     </span>
     <span
-      className={`mt-2 text-[13px] font-medium truncate max-w-full ${
+      className={`mt-2 text-[13px] tracking-tight font-medium truncate max-w-full ${
         tone === 'accent' ? 'text-accent-ink opacity-75' : 'text-hero-muted'
       }`}
     >

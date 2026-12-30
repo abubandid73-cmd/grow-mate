@@ -43,10 +43,17 @@ export const DiscoverScreen: React.FC = () => {
     customCategories,
     customLocations,
     setCurrentScreen,
+    setEditingGoalPost,
     openModal,
     language,
     t,
   } = useApp();
+
+  // Leaving the form with the phone's Back button keeps the post being edited; "new" must not open it.
+  const newPost = () => {
+    setEditingGoalPost(null);
+    setCurrentScreen('create');
+  };
 
   const isSameUser = (id?: string) =>
     Boolean(id && (id === user.id || (user.uid && id === user.uid)));
@@ -209,7 +216,7 @@ export const DiscoverScreen: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => setCurrentScreen('create')}
+          onClick={newPost}
           className="h-12 px-5 rounded-full gm-pill-accent text-[15px] font-extrabold flex items-center gap-1.5 shrink-0 active:scale-95 transition-transform"
         >
           <Plus size={18} strokeWidth={2.6} />
@@ -419,7 +426,7 @@ export const DiscoverScreen: React.FC = () => {
             )}
             <button
               type="button"
-              onClick={() => setCurrentScreen('create')}
+              onClick={newPost}
               className="px-5 py-2.5 rounded-full bg-invert text-invert-ink text-[15px] font-bold inline-flex items-center gap-1.5 shadow-xs active:scale-95 transition-transform"
             >
               <Plus size={15} />

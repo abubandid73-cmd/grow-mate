@@ -117,12 +117,6 @@ export const AiCoachScreen: React.FC = () => {
 
   return (
     <div className="relative h-[100dvh] flex flex-col">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[360px]"
-        style={{ background: 'radial-gradient(60% 50% at 10% 0%, var(--glow-blue), transparent 70%), radial-gradient(40% 50% at 100% 25%, var(--glow-green), transparent 72%)' }}
-      />
-
       <div className="relative shrink-0 px-5 pt-[max(16px,env(safe-area-inset-top))]">
         <div className="gm-nav rounded-full p-2 pr-3 flex items-center gap-3">
           <button type="button" onClick={navigateBack} aria-label={t('Orqaga', 'Назад', 'Back')} className="w-12 h-12 rounded-full flex items-center justify-center">

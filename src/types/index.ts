@@ -158,7 +158,6 @@ export interface GoalSubcategory {
 
 export interface GoalCategory {
   id: string;
-  emoji: string;
   label: LocalizedText;
   subcategories: GoalSubcategory[];
 }
@@ -258,7 +257,6 @@ export interface TeamTask {
 export interface Team {
   id: string;
   name: string;
-  emoji: string;
   categoryId: string;
   goal: string;
   description: string;

@@ -124,7 +124,7 @@ export const ProfileScreen: React.FC = () => {
   ];
 
   return (
-    <Screen tone="blue">
+    <Screen>
       <h1 className="text-[34px] font-extrabold tracking-tight">{t('Ishonch balli', 'Доверие', 'Trust score')}</h1>
 
       <section

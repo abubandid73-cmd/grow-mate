@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Target, Plus, ChevronDown, AlignLeft, Check } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { goalCategories } from '../services/initialData';
 import { GenderPreference, GoalFormat } from '../types';
-import { REGION_NAMES, canonicalRegion, regionLabel } from '../services/regions';
+import { REGION_NAMES, canonicalRegion } from '../services/regions';
+import { IconButton, PrimaryButton, Screen, Segmented } from '../components/ui';
+import { CategoryTiles, FormCard, FormIcon, FormError, RegionSelect, Stepper, bigInputClass } from '../components/ui/form';
+
+const MAX_WORDS = 5;
+const PEOPLE = [5, 10, 20];
+const DAYS = [7, 30, 90];
 
 export const CreateGoalScreen: React.FC = () => {
   const {
@@ -16,8 +21,8 @@ export const CreateGoalScreen: React.FC = () => {
     addCustomCategory,
     customSubcategories,
     addCustomSubcategory,
-    customLocations,
     addCustomLocation,
+    navigateBack,
     language,
     user,
     t,
@@ -60,12 +65,13 @@ export const CreateGoalScreen: React.FC = () => {
           setCustomSubcategory(editingGoalPost.subcategoryId || '');
         }
       } else {
-        setCategoryId('other');
-        setCustomCategory(editingGoalPost.categoryId || '');
+        const saved = customCategories.includes(editingGoalPost.categoryId);
+        setCategoryId(saved ? editingGoalPost.categoryId : 'other');
+        setCustomCategory(saved ? '' : editingGoalPost.categoryId || '');
         setSubcategoryId('other');
         setCustomSubcategory(editingGoalPost.subcategoryId || '');
       }
-      if ([5, 10, 20].includes(editingGoalPost.peopleNeeded)) {
+      if (PEOPLE.includes(editingGoalPost.peopleNeeded)) {
         setPeoplePreset(editingGoalPost.peopleNeeded);
       } else {
         setPeoplePreset('other');
@@ -79,7 +85,7 @@ export const CreateGoalScreen: React.FC = () => {
         setLocation('other');
         setCustomLocation(editingGoalPost.location || '');
       }
-      if ([7, 30, 90].includes(editingGoalPost.durationDays)) {
+      if (DAYS.includes(editingGoalPost.durationDays)) {
         setDaysPreset(editingGoalPost.durationDays);
       } else {
         setDaysPreset('other');
@@ -89,8 +95,9 @@ export const CreateGoalScreen: React.FC = () => {
     }
   }, [editingGoalPost]);
 
-  const selectedCategory =
-    goalCategories.find((c) => c.id === categoryId) || goalCategories[0];
+  // An own category has no ready sub-categories: the person types one or leaves it empty.
+  const subcategories = goalCategories.find((c) => c.id === categoryId)?.subcategories || [];
+  const ownSubcategory = subcategories.length === 0 || subcategoryId === 'other';
 
   const wordCount = title.trim() ? title.trim().split(/\s+/).length : 0;
 
@@ -101,7 +108,7 @@ export const CreateGoalScreen: React.FC = () => {
       setErrorMsg(t('Iltimos, maqsad nomini kiriting.', 'Введите название цели.', 'Enter a goal title.'));
       return;
     }
-    if (wordCount > 5) {
+    if (wordCount > MAX_WORDS) {
       setErrorMsg(t("Maqsad nomi 5 ta so'zdan oshmasin.", 'Название: не больше 5 слов.', 'The title can have up to 5 words.'));
       return;
     }
@@ -112,7 +119,7 @@ export const CreateGoalScreen: React.FC = () => {
       return;
     }
     const finalSubcategory =
-      categoryId === 'other' || subcategoryId === 'other'
+      ownSubcategory
         ? customSubcategory.trim() || finalCategory
         : subcategoryId;
     const finalLocation =
@@ -130,7 +137,7 @@ export const CreateGoalScreen: React.FC = () => {
     if (categoryId === 'other' && customCategory.trim()) {
       addCustomCategory(customCategory.trim());
     }
-    if ((categoryId === 'other' || subcategoryId === 'other') && customSubcategory.trim()) {
+    if (ownSubcategory && customSubcategory.trim()) {
       addCustomSubcategory(customSubcategory.trim());
     }
     if (location === 'other' && customLocation.trim()) {
@@ -180,429 +187,210 @@ export const CreateGoalScreen: React.FC = () => {
     }
   };
 
+  const chooseCategory = (id: string) => {
+    setCategoryId(id);
+    setSubcategoryId(goalCategories.find((c) => c.id === id)?.subcategories[0]?.id || 'other');
+    setErrorMsg(null);
+  };
+  const close = () => {
+    navigateBack();
+    setEditingGoalPost(null);
+  };
+  const numbers = (presets: number[]) => [
+    ...presets.map((n) => ({ id: String(n), label: String(n) })),
+    { id: 'other', label: t('Boshqa', 'Другое', 'Other') },
+  ];
+  const pickNumber = (set: (v: number | 'other') => void) => (id: string) => set(id === 'other' ? 'other' : Number(id));
+  const words = t("so'z", 'слов', 'words');
+  const chips = [
+    ...subcategories.map((s) => ({ id: s.id, label: s.label[language] || s.label.uz })),
+    ...customSubcategories.map((s) => ({ id: s, label: s })),
+    { id: 'other', label: t('Boshqa', 'Другое', 'Other') },
+  ];
+
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="pb-28 px-4 pt-3 space-y-4 max-w-md mx-auto"
-    >
-      {editingGoalPost && (
-        <div className="p-3 rounded-2xl bg-accent-soft border border-accent-soft flex items-center justify-between text-[15px]">
-          <span className="font-bold text-accent">
-            ✏️ {t('Maqsad tahrirlanmoqda', 'Редактирование цели', 'Editing your post')}: {editingGoalPost.title}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingGoalPost(null);
-              setTitle('');
-              setDescription('');
-            }}
-            className="text-accent font-bold underline"
-          >
-            {t('Yangi yaratish', 'Создать новую', 'Start a new one')}
-          </button>
-        </div>
-      )}
-
-      {/* 1. Maqsad nomi (Max 5 words) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between px-1">
-          <label
-            htmlFor="goal-title"
-            className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
-          >
-            <Target size={16} className="text-ink" />
-            <span>{t('Maqsad nomi', 'Название цели', 'Goal Title')}</span>
-          </label>
-          <span
-            className={`text-[11px] font-semibold ${
-              wordCount > 5 ? 'text-coral' : 'text-muted'
-            }`}
-          >
-            {wordCount}/5 {t("so'z", 'слов', 'words')}
-          </span>
-        </div>
-
-        <input
-          id="goal-title"
-          type="text"
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            setErrorMsg(null);
-          }}
-          placeholder={t(
-            "Maqsad nomi, maksimum 5 ta so'z",
-            'Название цели, максимум 5 слов',
-            'Goal title, max 5 words'
-          )}
-          className="w-full gm-input"
-        />
+    <Screen withNav={false}>
+      <div className="relative flex items-center justify-center">
+        <IconButton label={t('Yopish', 'Закрыть', 'Close')} onClick={close} className="absolute left-0">
+          <X size={24} />
+        </IconButton>
+        <h1 className="h-14 flex items-center text-[22px] font-extrabold">
+          {editingGoalPost ? t("E'lonni tahrirlash", 'Правка объявления', 'Edit post') : t("Yangi e'lon", 'Новое объявление', 'New post')}
+        </h1>
       </div>
 
-      {/* 2. Kategoriya & Sub kategoriya */}
-      <div className="space-y-2.5">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <label className="block px-1 text-[12px] font-semibold text-muted">
-              {t('Kategoriya', 'Категория', 'Category')}
-            </label>
-            <div className="relative">
-              <select
-                aria-label={t('Kategoriya', 'Категория', 'Category')}
-                value={categoryId}
+      <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+        <FormCard>
+          <div className="flex items-center gap-4">
+            <FormIcon categoryId={categoryId} />
+            <div className="flex-1 min-w-0">
+              <label htmlFor="goal-title" className="block mb-1 text-[14px] font-semibold text-muted">
+                {t('Maqsad nomi', 'Название цели', 'Goal title')}
+              </label>
+              <input
+                id="goal-title"
+                type="text"
+                value={title}
                 onChange={(e) => {
-                  const nextCat = e.target.value;
-                  setCategoryId(nextCat);
+                  setTitle(e.target.value);
                   setErrorMsg(null);
-                  if (nextCat === 'other') {
-                    setSubcategoryId('other');
-                  } else {
-                    const firstSub = goalCategories.find((c) => c.id === nextCat)?.subcategories[0];
-                    if (firstSub) setSubcategoryId(firstSub.id);
-                  }
                 }}
-                className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
-              >
-                {goalCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.emoji} {cat.label[language] || cat.label.uz}
-                  </option>
-                ))}
-                {customCategories.map((cCat) => (
-                  <option key={cCat} value={cCat}>
-                    🏷️ {cCat}
-                  </option>
-                ))}
-                <option value="other">
-                  {t("✨ Boshqa (o'zim yozaman)", '✨ Другое (ввести свое)', '✨ Other (write custom)')}
-                </option>
-              </select>
-              <Plus
-                size={17}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink"
+                placeholder={t('IELTS 7 birga', 'IELTS 7 вместе', 'IELTS 7 together')}
+                className={bigInputClass}
               />
             </div>
           </div>
-
-          <div className="space-y-1.5">
-            <label className="block px-1 text-[12px] font-semibold text-muted">
-              {t('Sub kategoriya', 'Подкатегория', 'Sub-category')}
-            </label>
-            <div className="relative">
-              <select
-                aria-label={t('Sub kategoriya', 'Подкатегория', 'Sub-category')}
-                value={categoryId === 'other' ? 'other' : subcategoryId}
-                onChange={(e) => {
-                  setSubcategoryId(e.target.value);
-                  setErrorMsg(null);
-                }}
-                className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
-              >
-                {categoryId !== 'other' &&
-                  selectedCategory.subcategories.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.label[language] || sub.label.uz}
-                    </option>
-                  ))}
-                {customSubcategories.map((cSub) => (
-                  <option key={cSub} value={cSub}>
-                    🏷️ {cSub}
-                  </option>
-                ))}
-                <option value="other">
-                  {t("✨ Boshqa (o'zim yozaman)", '✨ Другое (ввести свое)', '✨ Other (write custom)')}
-                </option>
-              </select>
-              <Plus
-                size={17}
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+          {/* One dash per word: the limit is seen filling up, not only read. */}
+          <div className="mt-4 flex items-center gap-1.5">
+            {Array.from({ length: MAX_WORDS }, (_, i) => (
+              <span
+                key={i}
+                className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+                  wordCount > MAX_WORDS ? 'bg-coral' : i < wordCount ? 'bg-accent' : 'bg-surface-3'
+                }`}
               />
+            ))}
+            <span className={`ml-2 text-[13px] font-semibold tabular ${wordCount > MAX_WORDS ? 'text-coral' : 'text-muted'}`}>
+              {wordCount}/{MAX_WORDS} {words}
+            </span>
+          </div>
+        </FormCard>
+
+        <FormCard label={t('Yo‘nalish', 'Направление', 'Category')}>
+          <CategoryTiles value={categoryId} onChange={chooseCategory} />
+          {categoryId === 'other' && (
+            <input
+              type="text"
+              maxLength={40}
+              value={customCategory}
+              onChange={(e) => {
+                setCustomCategory(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder={t("Yo‘nalish, masalan: San'at", 'Направление, например: Искусство', 'Category, e.g. Art')}
+              className="w-full gm-input mt-3"
+            />
+          )}
+          {subcategories.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {chips.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={subcategoryId === s.id}
+                  onClick={() => {
+                    setSubcategoryId(s.id);
+                    setErrorMsg(null);
+                  }}
+                  className={`h-11 px-4 max-w-full truncate rounded-full text-[15px] font-bold transition-colors ${
+                    subcategoryId === s.id ? 'bg-invert text-invert-ink' : 'bg-surface-2 text-muted'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
             </div>
-          </div>
-        </div>
+          )}
+          {ownSubcategory && (
+            <input
+              type="text"
+              maxLength={40}
+              value={customSubcategory}
+              onChange={(e) => setCustomSubcategory(e.target.value)}
+              placeholder={t('Aniqroq: Grafik dizayn', 'Точнее: Графический дизайн', 'More exactly: Graphic design')}
+              className="w-full gm-input mt-3"
+            />
+          )}
+        </FormCard>
 
-        {categoryId === 'other' && (
-          <input
-            type="text"
-            value={customCategory}
-            onChange={(e) => {
-              setCustomCategory(e.target.value);
-              setErrorMsg(null);
-            }}
-            placeholder={t(
-              "Kategoriyani yozing (masalan: San'at, Tibbiyot, Musiqa...)",
-              'Введите категорию (напр.: Искусство, Медицина...)',
-              'Enter custom category (e.g. Art, Medicine, Music...)'
-            )}
-            className="w-full gm-input"
+        <FormCard label={t('Necha kishi kerak?', 'Сколько человек нужно?', 'How many people?')}>
+          <Segmented options={numbers(PEOPLE)} value={String(peoplePreset)} onChange={pickNumber(setPeoplePreset)} />
+          {peoplePreset === 'other' && (
+            <Stepper value={customPeople} onChange={setCustomPeople} min={2} max={1000} label={t('Kishilar soni', 'Количество людей', 'Number of people')} />
+          )}
+        </FormCard>
+
+        <FormCard label={t('Necha kun?', 'На сколько дней?', 'How many days?')}>
+          <Segmented options={numbers(DAYS)} value={String(daysPreset)} onChange={pickNumber(setDaysPreset)} />
+          {daysPreset === 'other' && (
+            <Stepper value={customDays} onChange={setCustomDays} min={1} max={999} label={t('Kunlar soni', 'Количество дней', 'Number of days')} />
+          )}
+        </FormCard>
+
+        <FormCard label={t('Qanday uchrashasiz?', 'Как встречаетесь?', 'How do you meet?')}>
+          <Segmented<GoalFormat>
+            value={format}
+            onChange={setFormat}
+            options={[
+              { id: 'online', label: t('Onlayn', 'Онлайн', 'Online') },
+              { id: 'offline', label: t('Oflayn', 'Офлайн', 'Offline') },
+              { id: 'hybrid', label: t('Aralash', 'Гибрид', 'Hybrid') },
+            ]}
           />
-        )}
-
-        {(categoryId === 'other' || subcategoryId === 'other') && (
-          <input
-            type="text"
-            value={customSubcategory}
-            onChange={(e) => {
-              setCustomSubcategory(e.target.value);
-              setErrorMsg(null);
-            }}
-            placeholder={t(
-              'Sub-kategoriyani yozing (masalan: Grafik dizayn, Arab tili...)',
-              'Введите подкатегорию (напр.: Графический дизайн...)',
-              'Enter custom sub-category (e.g. Graphic Design...)'
-            )}
-            className="w-full gm-input"
-          />
-        )}
-      </div>
-
-      {/* 3. Necha kishi kerak? (5 | 10 | 20 | Boshqa) */}
-      <div className="space-y-1.5">
-        <label className="block px-1 text-[12px] font-semibold text-muted">
-          {t('Necha kishi kerak?', 'Сколько человек нужно?', 'How many people needed?')}
-        </label>
-        <div className="grid grid-cols-4 gap-2.5">
-          {([5, 10, 20, 'other'] as const).map((item) => {
-            const active = peoplePreset === item;
-            return (
-              <button
-                type="button"
-                key={String(item)}
-                onClick={() => setPeoplePreset(item)}
-                className={`h-[52px] rounded-2xl text-[14px] font-bold transition-all border ${
-                  active
-                    ? 'bg-accent-soft border-accent text-accent shadow-2xs'
-                    : 'bg-surface border-line text-ink hover:bg-surface-2'
-                }`}
-              >
-                {item === 'other' ? t('Boshqa', 'Другое', 'Other') : item}
-              </button>
-            );
-          })}
-        </div>
-        {peoplePreset === 'other' && (
-          <input
-            type="number"
-            min={2}
-            max={1000}
-            value={customPeople}
-            onChange={(e) => setCustomPeople(e.target.value)}
-            placeholder={t(
-              'Kishilar sonini kiriting (masalan: 15)',
-              'Введите количество людей (напр.: 15)',
-              'Enter number of people (e.g. 15)'
-            )}
-            className="w-full gm-input mt-2"
-          />
-        )}
-      </div>
-
-      {/* 4. Format & Gender + Hudud */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <label className="block px-1 text-[12px] font-semibold text-muted">
-            {t('Format', 'Формат', 'Format')}
-          </label>
-          <div className="relative">
-            <select
-              aria-label={t('Format', 'Формат', 'Format')}
-              value={format}
-              onChange={(e) => setFormat(e.target.value as GoalFormat)}
-              className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
-            >
-              <option value="online">{t('Onlayn', 'Онлайн', 'Online')}</option>
-              <option value="offline">{t('Oflayn', 'Офлайн', 'Offline')}</option>
-              <option value="hybrid">{t('Aralash', 'Гибрид', 'Hybrid')}</option>
-            </select>
-            <ChevronDown
-              size={16}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+          <div className="mt-3">
+            <RegionSelect
+              value={location}
+              onChange={(v) => {
+                setLocation(v);
+                setErrorMsg(null);
+              }}
             />
           </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block px-1 text-[12px] font-semibold text-muted">
-            {t('Jins', 'Пол', 'Gender')}
-          </label>
-          <div className="relative">
-            <select
-              aria-label={t('Jins', 'Пол', 'Gender')}
-              value={gender}
-              onChange={(e) => setGender(e.target.value as GenderPreference)}
-              className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
-            >
-              <option value="any">{t("Farqi yo'q", 'Не важно', 'Any')}</option>
-              <option value="male">{t('Faqat yigitlar', 'Только парни', 'Male only')}</option>
-              <option value="female">{t('Faqat qizlar', 'Только девушки', 'Female only')}</option>
-            </select>
-            <ChevronDown
-              size={16}
-              className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+          {location === 'other' && (
+            <input
+              type="text"
+              maxLength={40}
+              value={customLocation}
+              onChange={(e) => {
+                setCustomLocation(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder={t('Hududni yozing', 'Введите город или регион', 'Enter a location')}
+              className="w-full gm-input mt-3"
             />
-          </div>
-        </div>
-      </div>
-
-      {/* Hudud selector */}
-      <div className="space-y-1.5">
-        <label className="block px-1 text-[12px] font-semibold text-muted">
-          {t('Hudud', 'Регион / Город', 'Location')}
-        </label>
-        <div className="relative">
-          <select
-            aria-label={t('Hudud', 'Регион', 'Location')}
-            value={location}
-            onChange={(e) => {
-              setLocation(e.target.value);
-              setErrorMsg(null);
-            }}
-            className="w-full h-[52px] px-3.5 pr-8 rounded-2xl bg-surface border border-line text-[13px] font-semibold text-ink appearance-none focus:outline-none focus:border-accent"
-          >
-            {REGION_NAMES.map((reg) => (
-              <option key={reg} value={reg}>
-                {regionLabel(reg, language)}
-              </option>
-            ))}
-            {customLocations.map((cLoc) => (
-              <option key={cLoc} value={cLoc}>
-                📍 {cLoc}
-              </option>
-            ))}
-            <option value="other">
-              {t("📍 Boshqa hudud (o'zim yozaman)", '📍 Другой регион (ввести свой)', '📍 Other location (write custom)')}
-            </option>
-          </select>
-          <ChevronDown
-            size={16}
-            className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted"
-          />
-        </div>
-        {location === 'other' && (
-          <input
-            type="text"
-            value={customLocation}
-            onChange={(e) => {
-              setCustomLocation(e.target.value);
-              setErrorMsg(null);
-            }}
-            placeholder={t(
-              'Hududni yozing (masalan: Andijon, Qarshi, Online...)',
-              'Введите город или регион (напр.: Андижан, Онлайн...)',
-              'Enter location (e.g. Andijan, Online...)'
-            )}
-            className="w-full gm-input mt-2"
-          />
-        )}
-      </div>
-
-      {/* 5. Necha kun? (7 | 30 | 90 | Boshqa) */}
-      <div className="space-y-1.5">
-        <label className="block px-1 text-[12px] font-semibold text-muted">
-          {t('Necha kun?', 'На сколько дней?', 'Duration (Days)')}
-        </label>
-        <div className="grid grid-cols-4 gap-2.5">
-          {([7, 30, 90, 'other'] as const).map((item) => {
-            const active = daysPreset === item;
-            return (
-              <button
-                type="button"
-                key={String(item)}
-                onClick={() => setDaysPreset(item)}
-                className={`h-[52px] rounded-2xl text-[14px] font-bold transition-all border ${
-                  active
-                    ? 'bg-accent-soft border-accent text-accent shadow-2xs'
-                    : 'bg-surface border-line text-ink hover:bg-surface-2'
-                }`}
-              >
-                {item === 'other' ? t('Boshqa', 'Другое', 'Other') : item}
-              </button>
-            );
-          })}
-        </div>
-        {daysPreset === 'other' && (
-          <input
-            type="number"
-            min={1}
-            max={999}
-            value={customDays}
-            onChange={(e) => setCustomDays(e.target.value)}
-            placeholder={t(
-              'Kunlar sonini kiriting (masalan: 60)',
-              'Введите количество дней (напр.: 60)',
-              'Enter number of days (e.g. 60)'
-            )}
-            className="w-full gm-input mt-2"
-          />
-        )}
-      </div>
-
-      {/* 6. Tavsif (Max 320 chars) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between px-1">
-          <label
-            htmlFor="goal-desc"
-            className="flex items-center gap-1.5 text-[13px] font-bold text-ink"
-          >
-            <AlignLeft size={16} />
-            <span>{t('Tavsif', 'Описание', 'Description')}</span>
-          </label>
-          <span className="text-[11px] font-medium text-muted">
-            {description.length}/320
-          </span>
-        </div>
-
-        <textarea
-          id="goal-desc"
-          value={description}
-          onChange={(e) => {
-            setDescription(e.target.value.slice(0, 320));
-            setErrorMsg(null);
-          }}
-          placeholder={t(
-            'Maqsadingiz haqida yozing',
-            'Опишите вашу цель',
-            'Write about your goal'
           )}
-          rows={5}
-          className="w-full rounded-2xl bg-surface border border-line p-4 text-[13px] text-ink placeholder-[#777E8B] focus:outline-none focus:border-accent resize-none"
-        />
-        <p className="text-[11px] text-muted px-1">
-          {t(
-            "Matn maksimum 320 ta belgidan iborat bo'lishi kerak.",
-            'Максимум 320 символов.',
-            'Maximum 320 characters.'
-          )}
-        </p>
-      </div>
+        </FormCard>
 
-      {/* Next to the button: at the top of this long form nobody would see it. */}
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-3 rounded-2xl bg-coral-soft border border-coral text-[15px] font-semibold text-coral"
+        <FormCard label={t('Kimlar uchun?', 'Для кого?', 'Who is it for?')}>
+          <Segmented<GenderPreference>
+            value={gender}
+            onChange={setGender}
+            options={[
+              { id: 'any', label: t('Hamma', 'Все', 'Everyone') },
+              { id: 'male', label: t('Yigitlar', 'Парни', 'Men') },
+              { id: 'female', label: t('Qizlar', 'Девушки', 'Women') },
+            ]}
+          />
+        </FormCard>
+
+        <FormCard
+          label={<label htmlFor="goal-desc">{t('Tavsif', 'Описание', 'Description')}</label>}
+          aside={<span className="text-[13px] font-semibold tabular text-muted">{description.length}/320</span>}
         >
-          {errorMsg}
-        </div>
-      )}
+          <textarea
+            id="goal-desc"
+            value={description}
+            onChange={(e) => {
+              setDescription(e.target.value.slice(0, 320));
+              setErrorMsg(null);
+            }}
+            placeholder={t('Maqsadingiz haqida yozing', 'Опишите вашу цель', 'Write about your goal')}
+            rows={4}
+            className="w-full gm-input"
+          />
+        </FormCard>
 
-      {/* 7. Bottom Primary Blue Submit Button */}
-      <motion.button
-        whileTap={{ scale: 0.98 }}
-        type="submit"
-        disabled={isSubmitting}
-        className="w-full h-[54px] rounded-2xl bg-accent hover:bg-accent disabled:bg-dim text-white font-bold text-[15px] shadow-glow-blue flex items-center justify-center gap-2 transition-all"
-      >
-        <Check size={19} className="stroke-[2.8]" />
-        <span>
-          {isSubmitting
-            ? t('Saqlanmoqda…', 'Сохраняем…', 'Saving…')
-            : editingGoalPost
-            ? t("O'zgarishlarni saqlash", 'Сохранить изменения', 'Save Changes')
-            : t("Saqlash va e'lon qilish", 'Сохранить и опубликовать', 'Save & Publish Goal')}
-        </span>
-      </motion.button>
-    </form>
+        {/* Next to the button: at the top of this long form nobody would see it. */}
+        {errorMsg && <FormError>{errorMsg}</FormError>}
+
+        <div className="pt-3">
+          <PrimaryButton type="submit" loading={isSubmitting}>
+            {editingGoalPost
+              ? t("O'zgarishlarni saqlash", 'Сохранить изменения', 'Save changes')
+              : t("Saqlash va e'lon qilish", 'Сохранить и опубликовать', 'Save & publish')}
+          </PrimaryButton>
+        </div>
+      </form>
+    </Screen>
   );
 };

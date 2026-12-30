@@ -174,7 +174,7 @@ export const CheckInScreen: React.FC = () => {
   const mmss = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
   return (
-    <Screen tone="amber" withNav={false} className="min-h-[100dvh] flex flex-col">
+    <Screen withNav={false} className="min-h-[100dvh] flex flex-col">
       <div className="relative flex items-center justify-center">
         <IconButton label={t('Yopish', 'Закрыть', 'Close')} onClick={navigateBack} className="absolute left-0">
           <X size={24} />

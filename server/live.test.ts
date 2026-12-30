@@ -137,6 +137,10 @@ describe('rules', () => {
     expect(allowed(B, [update(`users/${A}/checkins/2026-12-18`, { verifiedBy: B, verifiedAt: now })])).toBe(true);
     expect(allowed(X, [update(`users/${A}/checkins/2026-12-18`, { verifiedBy: X, verifiedAt: now })])).toBe(false);
     expect(allowed(A, [update(`users/${A}/checkins/2026-12-18`, { verifiedBy: A })])).toBe(false);
+    // B's confirmation above is stored; only the owner may take it away, and only away.
+    expect(allowed(X, [update(`users/${A}/checkins/2026-12-18`, { verifiedBy: FieldValue.delete(), verifiedAt: FieldValue.delete() })])).toBe(false);
+    expect(allowed(A, [update(`users/${A}/checkins/2026-12-18`, { verifiedAt: 'later' })])).toBe(false);
+    expect(allowed(A, [update(`users/${A}/checkins/2026-12-18`, { verifiedBy: FieldValue.delete(), verifiedAt: FieldValue.delete() })])).toBe(true);
     expect(allowed(A, [{ kind: 'delete', path: `users/${A}/checkins/2026-12-18` }])).toBe(false);
   });
 

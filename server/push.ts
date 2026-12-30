@@ -71,9 +71,9 @@ export async function resolveEvent(
     return {
       content: {
         text: {
-          uz: { title: '📩 Yangi sheriklik so‘rovi', body: `${myName} sizga sheriklik so‘rovi yubordi.` },
-          ru: { title: '📩 Новый запрос на партнёрство', body: `${myName} предлагает вам стать партнёрами.` },
-          en: { title: '📩 New partner request', body: `${myName} sent you a partner request.` },
+          uz: { title: 'Yangi sheriklik so‘rovi', body: `${myName} sizga sheriklik so‘rovi yubordi.` },
+          ru: { title: 'Новый запрос на партнёрство', body: `${myName} предлагает вам стать партнёрами.` },
+          en: { title: 'New partner request', body: `${myName} sent you a partner request.` },
         },
         screen: 'matches',
       },
@@ -89,9 +89,9 @@ export async function resolveEvent(
     return {
       content: {
         text: {
-          uz: { title: '🤝 So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!` },
-          ru: { title: '🤝 Запрос принят', body: `Вы с ${myName} теперь партнёры!` },
-          en: { title: '🤝 Request accepted', body: `${myName} accepted your request. You're partners now!` },
+          uz: { title: 'So‘rov qabul qilindi', body: `${myName} so‘rovingizni qabul qildi. Endi siz sheriklarsiz!` },
+          ru: { title: 'Запрос принят', body: `Вы с ${myName} теперь партнёры!` },
+          en: { title: 'Request accepted', body: `${myName} accepted your request. You're partners now!` },
         },
         screen: 'chat',
         thread: me,
@@ -108,9 +108,9 @@ export async function resolveEvent(
     return {
       content: {
         text: {
-          uz: { title: '✅ Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!` },
-          ru: { title: '✅ Чек-ин партнёра', body: `Новый чек-ин: ${myName}. Подтвердите его!` },
-          en: { title: '✅ Your partner checked in', body: `${myName} sent today's check-in. Confirm it!` },
+          uz: { title: 'Sherigingiz check-in qildi', body: `${myName} bugungi check-in'ni yubordi. Tasdiqlang!` },
+          ru: { title: 'Чек-ин партнёра', body: `Новый чек-ин: ${myName}. Подтвердите его!` },
+          en: { title: 'Your partner checked in', body: `${myName} sent today's check-in. Confirm it!` },
         },
         screen: 'chat',
         thread: me,

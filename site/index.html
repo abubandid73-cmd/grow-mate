@@ -156,7 +156,7 @@ h1 em{font-style:normal;background:linear-gradient(100deg,#ecfdf5 0%,#a7f3d0 40%
 .a-top>div:nth-child(2){flex:1;min-width:0}
 .a-top>div b{display:block;font-size:calc(var(--u)*19);font-weight:800;line-height:1.25;white-space:nowrap}
 .a-top>div span{display:block;font-size:calc(var(--u)*15);color:rgba(255,255,255,.72);white-space:nowrap}
-.a-n{font-size:calc(var(--u)*72);line-height:.9;font-weight:800;font-variant-numeric:tabular-nums}
+.a-n{flex:none;letter-spacing:-.04em;font-size:calc(var(--u)*72);line-height:.9;font-weight:800;font-variant-numeric:tabular-nums}
 .a-faces{display:flex}
 .a-faces i{width:calc(var(--u)*40);height:calc(var(--u)*40);font-size:calc(var(--u)*16);box-shadow:0 0 0 2px rgba(255,255,255,.12)}
 .a-faces i+i{margin-left:calc(var(--u)*-10)}
@@ -241,7 +241,6 @@ h3{font-size:22px;letter-spacing:-.02em;line-height:1.25;margin-bottom:8px;font-
 .st>div:first-child::before{content:"0" counter(st);display:grid;place-items:center;width:44px;height:44px;border-radius:999px;border:1px solid rgba(167,243,208,.45);color:var(--mint);font-weight:700;font-size:15px;margin-bottom:18px;background:rgba(167,243,208,.06)}
 .st{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:26px}
 .st p{color:var(--muted);font-size:17px;max-width:30em}
-.stage{display:none}
 .scene{--u:.66px;line-height:1.3;background:var(--s-glow) 0 0/100% 240px no-repeat var(--s-bg);border:1px solid var(--s-line);color:var(--s-ink);border-radius:20px;padding:16px;font-size:14px}
 /* the pieces fit the width of the card they stand in */
 @supports (width:1cqw){.scene{container-type:inline-size}.scene>*{--u:min(.82px,calc(100cqw / 372))}}
@@ -264,38 +263,177 @@ h3{font-size:22px;letter-spacing:-.02em;line-height:1.25;margin-bottom:8px;font-
 .toast .tick svg{width:14px;height:14px}
 .toast .tick path{stroke:var(--s-accent-ink)}
 
-@media (min-width:960px){
-  .story-on .story{grid-template-columns:1fr 380px;gap:96px;align-items:center;min-height:100vh;margin-top:0;padding:40px 0}
-  .story-on .steps{gap:0}
-  .story-on .st{display:block;background:none;border:0;border-radius:0;padding:22px 0 22px 72px;border-top:1px solid var(--line);position:relative;cursor:pointer;overflow:visible}
-  .story-on .st:last-child{border-bottom:1px solid var(--line)}
-  .story-on .st::before{display:none}
-  .story-on .st>div:first-child::before{position:absolute;left:0;top:18px;margin:0;color:var(--dim);border-color:var(--line-2);background:none;transition:background-color .35s,color .35s,border-color .35s}
-  .story-on .st.is-on>div:first-child::before{background:var(--mint);border-color:var(--mint);color:#07110c}
-  .story-on .st::after{content:"";position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:linear-gradient(90deg,var(--accent),var(--mint));transform-origin:left;transform:scaleX(var(--p,0));opacity:0;transition:opacity .3s}
-  .story-on .st.is-on::after{opacity:1}
-  .story-on .st .scene{display:none}
-  .story-on .st h3{font-size:28px;letter-spacing:-.03em;margin:0;color:var(--dim);transition:color .35s}
-  .story-on .st:hover h3{color:var(--muted)}
-  .story-on .st.is-on h3{color:var(--text)}
-  .story-on .st p{max-height:0;opacity:0;overflow:hidden;transition:max-height .5s var(--ease),opacity .4s,margin .5s var(--ease)}
-  .story-on .st.is-on p{max-height:140px;opacity:1;margin-top:10px}
-  .story-on .rail{display:none}
-  .story-on .stage{display:block;position:relative;height:620px}
-  .stage::before{content:"";position:absolute;left:50%;top:50%;width:520px;height:520px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(110,231,183,.22),transparent);pointer-events:none}
-  .stage .phone{width:340px}
-  .stage .screen{--u:calc(320px / 412);height:600px}
-  .stage .scene{--u:calc(320px / 412);position:absolute;inset:46px 16px 16px;display:flex;flex-direction:column;border:0;background:none;padding:0;opacity:0;visibility:hidden;font-size:15px}
-  .stage .sc-t{font-size:24px;letter-spacing:-.025em;line-height:1.2;margin-top:8px;margin-bottom:14px}
-  .stage .chips span{font-size:14px;padding:8px 13px}
-  .stage .sc-btn{margin-top:auto;padding:15px}
-  .stage .only-stage{display:block}
-  .stage .a-mood.only-stage{display:grid}
-  .stage .a-person{flex:none}
-  .stage .a-plus.only-stage,.stage .a-nav.only-stage{display:flex}
-  .stage .a-nav{left:0;right:0;bottom:0}
-  .rail{position:absolute;left:-36px;top:40px;bottom:40px;width:2px;border-radius:2px;background:var(--line);overflow:hidden}
-  .rail i{display:block;height:100%;background:linear-gradient(var(--mint),var(--accent));transform-origin:top;transform:scaleY(0)}
+/* The flying phone: one phone stays on screen while the page passes it; js/site.js turns it and docks it in .slot.
+   Without motion (no .fly-on) none of this shows and the page is a plain column with the same pictures. */
+.stage-only,.slot,.fly{display:none}
+.fly-on .stage-only{display:block}
+.marq .line{background:none;color:var(--bg);-webkit-text-stroke:3px #3f5a50;paint-order:stroke fill}
+.fly-on .fly{display:block;position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+.fly-pos{position:absolute;left:50%;top:50%;width:340px;height:680px;margin:-340px 0 0 -170px;perspective:1500px;will-change:transform}
+.fly-glow{position:absolute;left:50%;top:50%;width:860px;height:860px;margin:-430px 0 0 -430px;background:radial-gradient(closest-side,rgba(110,231,183,.2),rgba(52,211,153,.07) 55%,transparent)}
+.fly-rot{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.fly-rot>*{position:absolute;inset:0;border-radius:48px}
+.fly-edge{background:linear-gradient(100deg,#6b7d74,#2a3430 18%,#1a211e 50%,#2a3430 82%,#6b7d74)}
+.fly-front{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fly-front .phone{width:340px;margin:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.09)}
+.fly-front .screen{--u:calc(320px / 412);height:660px}
+.fly-glare{position:absolute;inset:10px;border-radius:38px;overflow:hidden}
+.fly-glare i{position:absolute;top:-20%;bottom:-20%;left:0;width:70%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.03) 25%,rgba(255,255,255,.12) 50%,rgba(255,255,255,.03) 75%,transparent)}
+/* more screens of the app for the flying phone */
+.b-h{font-size:calc(var(--u)*34);font-weight:800;letter-spacing:-.025em;line-height:1.2;white-space:nowrap}
+.b-seg{display:grid;grid-template-columns:1fr 1fr;margin-top:calc(var(--u)*16);padding:calc(var(--u)*5);border-radius:999px;background:var(--s-surface);border:1px solid var(--s-line);text-align:center;font-size:calc(var(--u)*16);font-weight:700;color:var(--s-muted)}
+.b-seg span{padding:calc(var(--u)*10) calc(var(--u)*6);border-radius:999px;white-space:nowrap}
+.b-seg .on{background:#f3f4f3;color:#0a0f0d}
+.b-top{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*12)}
+.b-top .b-seg{margin:0;font-size:calc(var(--u)*14)}
+.b-top .b-seg span{padding:calc(var(--u)*9) calc(var(--u)*13)}
+.b-find{display:flex;gap:calc(var(--u)*10);margin-top:calc(var(--u)*16)}
+.b-find>span{flex:1;min-width:0;display:flex;align-items:center;gap:calc(var(--u)*10);padding:0 calc(var(--u)*16);height:calc(var(--u)*48);border-radius:999px;background:var(--s-surface);border:1px solid var(--s-line);font-size:calc(var(--u)*16);font-weight:600;color:var(--s-muted);white-space:nowrap;overflow:hidden}
+.b-find b{display:flex;align-items:center;gap:calc(var(--u)*6);padding:0 calc(var(--u)*18);height:calc(var(--u)*48);border-radius:999px;background:var(--s-grad);color:var(--s-accent-ink);font-size:calc(var(--u)*15);font-weight:800;white-space:nowrap}
+.b-pills{display:flex;gap:calc(var(--u)*8);margin-top:calc(var(--u)*16)}
+.b-pills span{flex:none;padding:calc(var(--u)*10) calc(var(--u)*16);border-radius:999px;font-size:calc(var(--u)*14);font-weight:700;color:var(--s-muted);background:var(--s-surface);border:1px solid var(--s-line);white-space:nowrap}
+.b-pills .on{background:#f3f4f3;color:#0a0f0d}
+.b-sub{margin-top:calc(var(--u)*20);font-size:calc(var(--u)*22);font-weight:800;letter-spacing:-.02em}
+.b-sub span{color:var(--s-muted)}
+.b-tag{display:inline-block;padding:calc(var(--u)*5) calc(var(--u)*12);border-radius:999px;background:var(--s-accent-soft);color:var(--s-accent);font-size:calc(var(--u)*13);font-weight:700}
+.b-post>b{display:block;margin-top:calc(var(--u)*9);font-size:calc(var(--u)*19);line-height:1.3;font-weight:800;letter-spacing:-.02em}
+.b-meta{display:flex;gap:calc(var(--u)*16);margin-top:calc(var(--u)*14);font-size:calc(var(--u)*14);font-weight:600;color:var(--s-muted)}
+.b-meta span{display:flex;align-items:center;gap:calc(var(--u)*6)}
+.b-meta b{margin-left:auto;color:var(--s-ink)}
+.b-bar{display:block;height:calc(var(--u)*8);margin-top:calc(var(--u)*9);border-radius:9px;background:var(--s-surface-3);overflow:hidden}
+.b-bar u{display:block;height:100%;border-radius:9px;background:var(--s-accent)}
+.b-by{display:flex;align-items:center;gap:calc(var(--u)*12);margin-top:calc(var(--u)*16);padding-top:calc(var(--u)*14);border-top:1px solid var(--s-line);font-size:calc(var(--u)*15);font-weight:700}
+.b-by i{width:calc(var(--u)*44);height:calc(var(--u)*44);font-size:calc(var(--u)*16)}
+.b-by .a-send{padding:calc(var(--u)*12) calc(var(--u)*18);font-size:calc(var(--u)*14)}
+.b-hero{display:flex;align-items:center;gap:calc(var(--u)*16)}
+.b-hero b{display:block;font-size:calc(var(--u)*20);font-weight:800;line-height:1.25}
+.b-hero span{font-size:calc(var(--u)*15);line-height:1.35;color:rgba(255,255,255,.72)}
+.b-hero .a-n{font-size:calc(var(--u)*72);line-height:.9}
+.b-key{display:flex;gap:calc(var(--u)*12);font-size:calc(var(--u)*14);color:var(--s-muted)}
+.b-key span{display:flex;align-items:center;gap:calc(var(--u)*6)}
+.b-key span::before{content:"";width:calc(var(--u)*10);height:calc(var(--u)*10);border-radius:50%;background:#22b07c}
+.b-key span+span::before{background:#d48c0c}
+.b-bars{display:grid;grid-template-columns:repeat(7,1fr);height:calc(var(--u)*140);margin-top:calc(var(--u)*18);align-items:end;border-bottom:1px solid var(--s-line)}
+.b-bars div{display:flex;justify-content:center;align-items:flex-end;gap:2px;height:100%}
+.b-bars u{width:calc(var(--u)*12);border-radius:calc(var(--u)*4) calc(var(--u)*4) 0 0;background:#22b07c}
+.b-bars u+u{background:#d48c0c}
+.b-days{display:grid;grid-template-columns:repeat(7,1fr);margin-top:calc(var(--u)*10);text-align:center;font-size:calc(var(--u)*14);color:var(--s-muted)}
+.b-skill{display:grid;grid-template-columns:calc(var(--u)*92) 1fr;gap:calc(var(--u)*12);align-items:center;margin-top:calc(var(--u)*14);font-size:calc(var(--u)*16);font-weight:600}
+.b-skill .b-bar{margin:0}
+.b-ring{display:flex;align-items:center;gap:calc(var(--u)*16);margin-top:calc(var(--u)*22);padding:calc(var(--u)*20);border-radius:calc(var(--u)*28);border:1px solid var(--s-line);background:linear-gradient(150deg,#3d6fcf,#1d3d86);color:#fff}
+.b-ring>div:first-child{position:relative;flex:none;width:calc(var(--u)*128);height:calc(var(--u)*128);display:grid;place-content:center;text-align:center;font-size:calc(var(--u)*15);color:rgba(255,255,255,.7)}
+.fly .b-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.b-ring>div:first-child b{font-size:calc(var(--u)*38);line-height:1;font-weight:800;color:#fff}
+.b-ring>div+div b{display:block;font-size:calc(var(--u)*20);line-height:1.2;font-weight:800}
+.b-ring p{margin:calc(var(--u)*8) 0 calc(var(--u)*12);font-size:calc(var(--u)*14);line-height:1.35;opacity:.8}
+.b-list{padding:calc(var(--u)*2) calc(var(--u)*20)}
+.b-list div{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*12);padding:calc(var(--u)*14) 0;border-top:1px solid var(--s-line)}
+.b-list div:first-child{border:0}
+.b-list b{display:block;font-size:calc(var(--u)*17);font-weight:700;line-height:1.3}
+.b-list span{font-size:calc(var(--u)*15);color:var(--s-muted)}
+.b-list i{flex:none;padding:calc(var(--u)*10) calc(var(--u)*18);border-radius:999px;background:var(--s-accent-soft);color:var(--s-accent);font-size:calc(var(--u)*16);font-weight:700}
+.b-who{display:flex;align-items:center;gap:calc(var(--u)*12);padding:calc(var(--u)*8) calc(var(--u)*14);border-radius:999px;background:rgba(30,32,34,.8);border:1px solid var(--s-line)}
+.b-who>i{width:calc(var(--u)*52);height:calc(var(--u)*52);font-size:calc(var(--u)*20)}
+.b-who b{display:block;font-size:calc(var(--u)*20);line-height:1.2;font-weight:800}
+.b-who span{font-size:calc(var(--u)*14);font-weight:600;color:var(--s-accent)}
+.b-who>svg{transform:rotate(180deg)}.b-who>.m{margin-left:auto}
+.b-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:calc(var(--u)*12);padding:calc(var(--u)*10) 0;border-radius:calc(var(--u)*20);background:var(--s-surface);border:1px solid var(--s-line)}
+.b-three div{padding:0 calc(var(--u)*14);border-left:1px solid var(--s-line);white-space:nowrap}
+.b-three div:first-child{border:0}
+.b-three b{display:block;font-size:calc(var(--u)*18);font-weight:800;line-height:1.25}
+.b-three .count{display:inline-block}
+.b-three>div>span{font-size:calc(var(--u)*13);color:var(--s-muted)}
+.b-day{margin:calc(var(--u)*18) 0 calc(var(--u)*14);text-align:center;font-size:calc(var(--u)*14);font-weight:600;color:var(--s-muted)}
+.fly .b-type{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:calc(var(--u)*8);padding:calc(var(--u)*7);border-radius:999px;background:rgba(30,32,34,.94);border:1px solid var(--s-line);font-size:calc(var(--u)*16);color:var(--s-muted)}
+.b-type i{width:calc(var(--u)*52);height:calc(var(--u)*52);border-radius:50%;display:grid;place-items:center;background:var(--s-surface-3);color:var(--s-ink)}
+.b-type i:last-child{margin-left:auto;background:var(--s-grad);color:var(--s-accent-ink)}
+.b-ok{align-self:flex-end;width:88%;padding:calc(var(--u)*16);margin-bottom:calc(var(--u)*12);border-radius:calc(var(--u)*24);border:1px solid rgba(167,243,208,.22);background:linear-gradient(150deg,rgba(52,211,153,.16),transparent 70%) var(--s-surface);font-size:calc(var(--u)*15)}
+.b-ok>.h,.b-ok>.l{display:flex;justify-content:space-between;gap:calc(var(--u)*10)}
+.b-ok .h{font-size:calc(var(--u)*16);font-weight:700;color:var(--s-accent);margin-bottom:calc(var(--u)*12)}
+.b-ok .h span{display:flex;align-items:center;gap:calc(var(--u)*6)}
+.b-ok .h b{color:#fbbf24;font-weight:800}
+.b-ok .l{padding:calc(var(--u)*3) calc(var(--u)*4)}
+.b-ok .l span+span{color:var(--s-muted);white-space:nowrap}
+.b-pic{display:grid;place-items:center;height:calc(var(--u)*128);margin-bottom:calc(var(--u)*10);border-radius:calc(var(--u)*18);color:rgba(167,243,208,.75);background:radial-gradient(80% 90% at 25% 10%,rgba(52,211,153,.35),transparent),linear-gradient(160deg,#24352d,#121917)}
+.fly .b-pic svg{width:calc(var(--u)*34);height:calc(var(--u)*34)}
+.b-yes{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*6);height:calc(var(--u)*46);margin-top:calc(var(--u)*12);border-radius:999px;background:var(--s-accent-soft);color:var(--s-accent);font-weight:700}
+.fly .scene{--u:calc(320px / 412);position:absolute;inset:46px 16px 16px;display:flex;flex-direction:column;border:0;border-radius:0;background:none;padding:0;opacity:0;visibility:hidden;font-size:15px}
+.fly .scene>*{flex:none}
+.fly .sc-t{font-size:24px;letter-spacing:-.025em;line-height:1.2;margin:8px 0 14px}
+.fly .chips span{font-size:14px;padding:8px 13px}
+.fly .sc-btn{margin-top:auto;padding:15px}
+.fly .only-stage{display:block}
+.fly .a-mood.only-stage{display:grid}
+.fly .a-plus.only-stage,.fly .a-nav.only-stage{display:flex}
+.fly .a-nav{left:0;right:0;bottom:0;background:#1e2022}
+.a-ai{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;margin:2px 0 18px}
+.a-ai i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:13px;color:#06140e;background:linear-gradient(135deg,#7cb3ff,#34d399)}
+.a-say{align-self:flex-start;max-width:86%;border-radius:20px;border-bottom-left-radius:6px;padding:12px 14px;margin-bottom:10px;font-size:14px;line-height:1.4;font-weight:500;background:var(--s-surface);border:1px solid var(--s-line)}
+.a-say.me{align-self:flex-end;border-radius:20px;border-bottom-right-radius:6px;background:var(--s-grad);color:var(--s-accent-ink);border:0;font-weight:600}
+.a-say ul{list-style:none;margin-top:8px;display:grid;gap:6px}
+.a-say li{display:flex;gap:8px;align-items:center;font-weight:600}
+.a-say li::before{content:"";width:14px;height:14px;border-radius:5px;border:2px solid var(--s-accent);flex:none}
+.a-go{margin:auto 0;display:grid;justify-items:center;gap:6px;text-align:center}
+.a-go img{width:96px;height:96px;border-radius:26px;margin-bottom:14px;box-shadow:0 0 70px rgba(52,211,153,.4)}
+.a-go b{font-size:28px;letter-spacing:-.03em}
+.a-go span{color:var(--s-muted)}
+.fly .a-go+.sc-btn{margin-top:0}
+
+.fly-on .hero-phone{height:520px;margin-top:28px}
+.fly-on .hero-phone .phone,.fly-on .hero-phone::after,.fly-on .chat,.fly-on .st .scene{display:none}
+.fly-on .hero{overflow:visible}
+.fly-on .ping{left:-215px}.fly-on .ping.r{left:auto;right:-215px}
+.fly-on .reveal{height:210vh}
+.fly-on .reveal .marq{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;gap:2vh;padding:0}
+.fly-on .marq p{font-size:clamp(84px,17vw,270px);padding:.06em 0 .12em}
+.fly-on .story,.fly-on .steps{display:block;margin:0}
+.fly-on .st{display:flex;align-items:center;min-height:100vh;background:none;border:0;border-radius:0;padding:0;overflow:visible}
+.fly-on .st::before{display:none}
+.fly-on .st>div:first-child{width:min(430px,38%)}
+.fly-on .st:nth-child(even)>div:first-child{margin-left:auto}
+.fly-on .st h3{font-size:clamp(32px,3.8vw,50px);line-height:1.06;letter-spacing:-.04em;margin-bottom:16px;text-wrap:balance}
+.fly-on .st p{font-size:18px}
+.fly-on #how,.fly-on #coach{padding:0}
+.fly-on #how .head,.fly-on #coach .head{display:flex;flex-direction:column;justify-content:center;min-height:100vh;width:min(520px,46%);margin:0;text-align:left}
+.fly-on #how h2,.fly-on #how .intro{margin-left:0}
+.fly-on .coach .wrap{display:block}
+.fly-on #features .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px minmax(0,1fr);gap:20px 36px;min-height:100vh;align-content:center}
+.fly-on #features .head{text-align:left;margin:0;align-self:center}
+.fly-on #features h2{font-size:clamp(30px,3.4vw,44px);margin-left:0}
+.fly-on #features .cards{display:contents}
+.fly-on #features .feat{grid-column:3;padding:26px}
+.fly-on #features .feat:first-child{grid-column:1;grid-row:2}
+.fly-on #features .ico{margin-bottom:18px}
+.fly-on .install .wrap{grid-template-columns:minmax(0,1fr) 274px minmax(0,1fr);gap:48px;align-items:center;min-height:100vh}
+.fly-on .install h2{font-size:clamp(32px,3.8vw,48px)}
+.fly-on .slot{display:block;height:548px;border-radius:44px;border:1.5px dashed rgba(167,243,208,.28);background:radial-gradient(closest-side,rgba(110,231,183,.12),transparent)}
+
+@media (min-width:960px) and (max-width:1099px){
+  .fly-on #features .ico{display:none}
+  .fly-on #features .feat{padding:20px}
+  .fly-on #features .feat p{font-size:15px}
+}
+@media (max-width:959px){
+  .fly-on .hero-phone{height:460px}
+  .fly-on .reveal{height:170vh;height:170svh}
+  .fly-on .marq p{font-size:31vw}
+  .fly-glow{width:640px;height:640px;margin:-320px 0 0 -320px}
+  /* the phone keeps the upper part of the screen, words come in under it */
+  .fly-on .st,.fly-on #how .head,.fly-on #coach .head,.fly-on #features .head,.fly-on #features .feat{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;min-height:100vh;min-height:100svh;padding:62vh 0 0;padding:62svh 0 0;width:auto;max-width:none}
+  .fly-on .st>div:first-child{width:auto;max-width:34em}
+  .fly-on .st:nth-child(even)>div:first-child{margin-left:0}
+  .fly-on .st>div:first-child::before{width:36px;height:36px;font-size:13px;margin-bottom:12px}
+  .fly-on .st h3,.fly-on #features .feat h3{font-size:28px;margin-bottom:8px}
+  .fly-on .st p,.fly-on #features .feat p{font-size:16px;line-height:1.5}
+  .fly-on #how h2,.fly-on #coach h2,.fly-on #features h2{font-size:32px;margin-bottom:10px}
+  .fly-on .intro{font-size:16px}
+  .fly-on #features{padding:0}
+  .fly-on #features .wrap,.fly-on #features .cards{display:block}
+  .fly-on #features .feat{background:none;border:0;border-radius:0;overflow:visible}
+  .fly-on #features .feat::before,.fly-on #features .ico{display:none}
+  .fly-on .install .wrap{grid-template-columns:minmax(0,1fr);gap:40px}
+  .fly-on .ping{display:none}
+  .fly-on .slot{order:-1;width:225px;height:450px;margin:0 auto;border-radius:38px}
 }
 
 /* coach */
@@ -407,7 +545,6 @@ footer a:hover{color:var(--text)}
   .st{padding:20px}
 }
 @media (prefers-reduced-motion:reduce){
-  .story-on .st p,.story-on .st h3,.story-on .st::after{transition:none}
   .top,.top .wrap,.pill,.pill .chip-i,.langs button,.chip,footer a,.nav,.nav a,.nav .ind,.langs .ind,.cur-ring::before,.menu svg,.glass::before{transition:none}
   .pill-w:hover,.pill-w:hover .chip-i{transform:none}
 }
@@ -422,6 +559,8 @@ footer a:hover{color:var(--text)}
   <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10"/></symbol>
@@ -488,7 +627,7 @@ footer a:hover{color:var(--text)}
       </a>
       <a class="pill pill-o" href="#how" data-i="cta2">Qanday ishlaydi</a>
     </div>
-    <p class="cta-note h-in"><b data-i="version">Versiya 1.33, hajmi 3,1 MB.</b> <span data-i="noplay">Google Play’da tez orada. iPhone versiyasi hozircha yo‘q.</span></p>
+    <p class="cta-note h-in"><b data-i="version">Versiya 1.34, hajmi 2,1 MB.</b> <span data-i="noplay">Google Play’da tez orada. iPhone versiyasi hozircha yo‘q.</span></p>
   </div>
 
   <a class="scroll-hint" href="#how"><span data-i="scroll">Pastga aylantiring</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0 6-6m-6 6-6-6"/></svg></a>
@@ -501,7 +640,7 @@ footer a:hover{color:var(--text)}
         <div class="a-head"><div><span data-i="m-date">Juma, 18-dekabr</span><b data-i="m-hi">Salom, Aziz</b></div><div class="a-me"><svg aria-hidden="true"><use href="#i-bell"/></svg><i class="av-y">A</i></div></div>
         <div class="a-hero ap-in">
             <div class="a-top"><b class="a-n">12</b><div><b data-i="m-days">kun ketma-ket</b><span data-i="m-with">Dilnoza bilan</span></div><div class="a-faces"><i class="av-y">A</i><i class="av-g">D</i></div></div>
-            <div class="a-stats"><div><b>2/3</b><span data-i="m-you">Siz bugun</span></div><div><b>3/3</b><span data-i="m-partner">Sherik bugun</span></div><div><b>61</b><span data-i="m-trust">Ishonch</span></div></div>
+            <div class="a-stats"><div><b>2/3</b><span data-i="m-you">Siz bugun</span></div><div><b>3/3</b><span data-i="m-partner">Sherik bugun</span></div><div><b>118</b><span data-i="m-trust">Ishonch</span></div></div>
           </div>
         <div class="a-card ap-in">
             <div class="a-row"><b data-i="m-week">Bu hafta</b><span class="a-fire"><svg aria-hidden="true"><use href="#i-flame"/></svg>12</span></div>
@@ -516,6 +655,8 @@ footer a:hover{color:var(--text)}
     <div class="ping r"><span class="av g">AI</span><span><span data-i="ping2">Bugungi reja tayyor</span><small data-i="ping2-s">3 ta vazifa, 30 daqiqa</small></span></div>
   </div>
 </div>
+
+<div class="reveal" aria-hidden="true"><div class="marq"><p data-i="marq">Har kuni bir qadam, sherik bilan birga</p><p class="line stage-only" data-i="marq">Har kuni bir qadam, sherik bilan birga</p></div></div>
 
 <section id="how" class="grid-bg">
   <div class="wrap">
@@ -592,7 +733,7 @@ footer a:hover{color:var(--text)}
             <div class="toast"><span class="av">D</span><span data-i="dn-t">Dilnoza check-in’ingizni tasdiqladi</span><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg></span></div>
             <div class="a-hero a-gap">
             <div class="a-top"><b class="a-n count">13</b><div><b data-i="m-days">kun ketma-ket</b><span data-i="m-with">Dilnoza bilan</span></div><div class="a-faces"><i class="av-y">A</i><i class="av-g">D</i></div></div>
-            <div class="a-stats"><div><b>3/3</b><span data-i="m-you">Siz bugun</span></div><div><b>3/3</b><span data-i="m-partner">Sherik bugun</span></div><div><b>62</b><span data-i="m-trust">Ishonch</span></div></div>
+            <div class="a-stats"><div><b>3/3</b><span data-i="m-you">Siz bugun</span></div><div><b>3/3</b><span data-i="m-partner">Sherik bugun</span></div><div><b>119</b><span data-i="m-trust">Ishonch</span></div></div>
           </div>
             <div class="a-card">
             <div class="a-row"><b data-i="m-week">Bu hafta</b><span class="a-fire"><svg aria-hidden="true"><use href="#i-flame"/></svg>13</span></div>
@@ -601,10 +742,6 @@ footer a:hover{color:var(--text)}
             <div class="a-nav only-stage"><span class="on"><svg aria-hidden="true"><use href="#i-home"/></svg><small data-i="t-1">Bosh</small></span><span><svg aria-hidden="true"><use href="#i-users"/></svg><small data-i="t-2">Jamiyat</small></span><i><svg aria-hidden="true"><use href="#i-plus"/></svg></i><span><svg aria-hidden="true"><use href="#i-chat"/></svg><small data-i="t-3">Chat</small></span><span><svg aria-hidden="true"><use href="#i-user"/></svg><small data-i="t-4">Profil</small></span></div>
           </div>
         </article>
-      </div>
-      <div class="stage" aria-hidden="true">
-        <div class="rail"><i></i></div>
-        <div class="phone"><div class="screen"><div class="notch"></div></div></div>
       </div>
     </div>
   </div>
@@ -626,8 +763,6 @@ footer a:hover{color:var(--text)}
     </div>
   </div>
 </section>
-
-<div class="marq" aria-hidden="true"><p data-i="marq">Har kuni bir qadam, sherik bilan birga</p></div>
 
 <section id="features">
   <div class="wrap">
@@ -665,6 +800,7 @@ footer a:hover{color:var(--text)}
       </a>
       <p class="small rv" data-i="i-req">Android 6.0 yoki undan yangi kerak.</p>
     </div>
+    <div class="slot" aria-hidden="true"></div>
     <ol class="ol">
       <li class="glass rv"><div><b data-i="i1-h">Faylni yuklab oling</b><span data-i="i1-p">Telefoningizda tugmani bosing. Yuklab olish tugagach, faylni oching.</span></div></li>
       <li class="glass rv"><div><b data-i="i2-h">O‘rnatishga ruxsat bering</b><span data-i="i2-p">Telefon «noma’lum ilovalarni o‘rnatish»ga ruxsat so‘rasa, brauzeringiz uchun ruxsatni yoqing va orqaga qayting.</span></div></li>
@@ -692,6 +828,67 @@ footer a:hover{color:var(--text)}
 </section>
 </main>
 
+<div class="fly" aria-hidden="true">
+  <div class="fly-pos">
+    <div class="fly-glow"></div>
+    <div class="fly-rot">
+      <div class="fly-front">
+        <div class="phone"><div class="screen app"><div class="notch"></div>
+          <div class="scene" data-s="talk">
+            <div class="b-who"><svg aria-hidden="true"><use href="#i-right"/></svg><i class="av-g">D</i><div><b data-i="nm">Dilnoza</b><span><span data-i="b-tr">ishonch</span> 126</span></div><svg class="m" aria-hidden="true"><use href="#i-more"/></svg></div>
+            <div class="b-three"><div><b>12 <span data-i="b-d">kun</span></b><span data-i="b-row">ketma-ket</span></div><div><b>2/3 · 3/3</b><span data-i="b-now">bugun</span></div><div><b>86%</b><span data-i="b-wk">hafta rejasi</span></div></div>
+            <p class="b-day" data-i="m-today">Bugun</p>
+            <div class="a-say me" data-i="b-m1">Kecha Writing’ni tugatdim, 6.5 atrofida chiqdi.</div>
+            <div class="a-say" data-i="b-m2">Zo‘r! Menga ham ko‘rsat, Task 2 da qiynalyapman.</div>
+            <div class="a-say me" data-i="b-m3">Albatta, kechqurun tashlayman.</div>
+            <div class="a-say" data-i="b-m4">Bugungi check-in’ni qildim: 20 ta so‘z va podkast.</div>
+            <div class="b-type"><i><svg aria-hidden="true"><use href="#i-plus"/></svg></i><span data-i="b-write">Xabar yozing...</span><i><svg aria-hidden="true"><use href="#i-arrow"/></svg></i></div>
+          </div>
+          <div class="scene" data-s="ok">
+            <div class="b-who"><svg aria-hidden="true"><use href="#i-right"/></svg><i class="av-g">D</i><div><b data-i="nm">Dilnoza</b><span><span data-i="b-tr">ishonch</span> 126</span></div><svg class="m" aria-hidden="true"><use href="#i-more"/></svg></div>
+            <div class="b-three"><div><b><span class="count">13</span> <span data-i="b-d">kun</span></b><span data-i="b-row">ketma-ket</span></div><div><b>3/3 · 3/3</b><span data-i="b-now">bugun</span></div><div><b>86%</b><span data-i="b-wk">hafta rejasi</span></div></div>
+            <p class="b-day" data-i="m-today">Bugun</p>
+            <div class="b-ok"><div class="h"><span><svg aria-hidden="true"><use href="#i-check"/></svg>Check-in · Vocabulary</span><b>+1</b></div><div class="b-pic"><svg aria-hidden="true"><use href="#i-camera"/></svg></div><div class="l"><span data-i="b-t1">20 ta yangi so‘z</span><span data-i="b-15">15 daq</span></div><div class="l"><span data-i="b-t2">Podkast</span><span data-i="b-15">15 daq</span></div><div class="b-yes"><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i="b-yes">Tasdiqlandi</span></div></div>
+            <div class="a-say" data-i="b-m5">Ko‘rdim, zo‘r! Ertaga ham davom etamiz.</div>
+            <div class="b-type"><i><svg aria-hidden="true"><use href="#i-plus"/></svg></i><span data-i="b-write">Xabar yozing...</span><i><svg aria-hidden="true"><use href="#i-arrow"/></svg></i></div>
+          </div>
+          <div class="scene" data-s="stats" data-nav="4">
+            <div class="b-top"><b class="b-h" data-i="b-an">Analitika</b><div class="b-seg"><span class="on" data-i="b-w">Hafta</span><span data-i="b-mo">Oy</span></div></div>
+            <div class="a-hero" style="margin-top:14px"><div class="b-hero"><b class="a-n">2.5</b><div><b data-i="b-h">soat bu hafta</b><span data-i="b-cmp">Dilnoza sizdan 0.2 soat oldinda</span></div></div><div class="a-stats"><div><b>5/5</b><span data-i="b-ci">check-in</span></div><div><b>100%</b><span data-i="b-pr">isbotli</span></div><div><b>12</b><span data-i="b-row">ketma-ket</span></div></div></div>
+            <div class="a-card"><div class="b-top a-row"><b data-i="b-hd">Kunlik soatlar</b><div class="b-key"><span data-i="b-you">Siz</span><span data-i="nm">Dilnoza</span></div></div><div class="b-bars"><div><u style="height:52%"></u><u style="height:70%"></u></div><div><u style="height:78%"></u><u style="height:60%"></u></div><div><u style="height:60%"></u><u style="height:82%"></u></div><div><u style="height:92%"></u><u style="height:74%"></u></div><div><u style="height:70%"></u><u style="height:96%"></u></div><div></div><div></div></div><div class="b-days"><span data-i="w1">Du</span><span data-i="w2">Se</span><span data-i="w3">Ch</span><span data-i="w4">Pa</span><span data-i="w5">Ju</span><span data-i="w6">Sh</span><span data-i="w7">Ya</span></div></div>
+            <div class="a-card"><div class="a-row"><b data-i="b-sk">Ko‘nikmalar bo‘yicha</b></div><div class="b-skill">Speaking<span class="b-bar"><u style="width:100%"></u></span></div><div class="b-skill">Writing<span class="b-bar"><u style="width:70%"></u></span></div></div>
+          </div>
+          <div class="scene" data-s="hub" data-nav="2">
+            <b class="b-h" data-i="t-2">Jamiyat</b>
+            <div class="b-seg"><span class="on" data-i="b-posts">E’lonlar</span><span data-i="b-gr">Guruhlar</span></div>
+            <div class="b-find"><span data-i="b-find">Maqsad yoki hudud…</span><b><svg aria-hidden="true"><use href="#i-plus"/></svg><span data-i="b-new">E’lon</span></b></div>
+            <div class="b-pills"><span class="on" data-i="b-all">Barchasi</span><span>IELTS/SAT</span><span data-i="g-c2">Sport</span><span data-i="g-c3">Dasturlash</span></div>
+            <div class="a-card b-post"><span class="b-tag">IELTS/SAT</span><b data-i="b-p1">IELTS 7.0: har kuni Speaking</b><div class="b-meta"><span data-i="b-on">Onlayn</span><span data-i="b-30">30 kun</span></div><div class="b-meta"><span><svg aria-hidden="true"><use href="#i-users"/></svg><span data-i="b-mem">A’zolar</span></span><b>3/5</b></div><span class="b-bar"><u style="width:60%"></u></span><div class="b-by"><i class="av-b">N</i><span data-i="nm2">Nilufar</span><span class="a-send" data-i="b-join">Qo‘shilish</span></div></div>
+            <div class="a-card b-post"><span class="b-tag" data-i="g-c2">Sport</span><b data-i="b-p2">Ertalabki yugurish, haftasiga 5 kun</b><div class="b-meta"><span data-i="b-on">Onlayn</span><span data-i="b-60">60 kun</span></div><div class="b-meta"><span><svg aria-hidden="true"><use href="#i-users"/></svg><span data-i="b-mem">A’zolar</span></span><b>4/6</b></div><span class="b-bar"><u style="width:66%"></u></span><div class="b-by"><i class="av-y">J</i><span data-i="nm3">Jasur</span><span class="a-send" data-i="b-join">Qo‘shilish</span></div></div>
+          </div>
+          <div class="scene" data-s="trust" data-nav="4">
+            <b class="b-h" data-i="b-ti">Ishonch balli</b>
+            <div class="b-ring"><div><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="58" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width="12"/><circle cx="64" cy="64" r="58" fill="none" stroke="#7cb3ff" stroke-width="12" stroke-linecap="round" pathLength="150" stroke-dasharray="119 150"/></svg><b>119</b>/ 150</div><div><b data-i="b-lv">Ishonchli sherik</b><p data-i="b-lp">Faqat bajarilgan ish bilan oshadi, sotib olinmaydi.</p><span class="b-tag" style="background:rgba(4,20,14,.4)"><span data-i="b-tw">Bu hafta</span> +5</span></div></div>
+            <div class="b-seg"><span class="on" data-i="b-hi">Tarix</span><span data-i="b-ru">Qoidalar</span></div>
+            <div class="a-card b-list"><div><p><b data-i="b-e1">Isbotli check-in (foto)</b><span data-i="b-d1">Bugun, 20:40</span></p><i>+1</i></div><div><p><b data-i="b-e2">Isbotli check-in (audio)</b><span data-i="b-d2">Kecha, 21:05</span></p><i>+1</i></div><div><p><b data-i="b-e3">7 kunlik to‘liq hafta</b><span data-i="b-d3">Yakshanba</span></p><i>+3</i></div><div><p><b data-i="b-e4">Haftalik maqsad bajarildi</b><span data-i="b-d3">Yakshanba</span></p><i>+2</i></div></div>
+          </div>
+          <div class="scene" data-s="chat">
+            <div class="a-ai"><i>AI</i><span data-i="c-who">AI murabbiy</span></div>
+            <div class="a-say me" data-i="c-1">Bu hafta ishim ko‘p, kuniga 30 daqiqa ajrata olmayman.</div>
+            <div class="a-say"><span data-i="c-2">Tushunarli. Bu haftaga kuniga 15 daqiqalik reja:</span><ul><li data-i="c-l1">10 ta yangi so‘z</li><li data-i="c-l2">Bitta qisqa podkast</li><li data-i="c-l3">Sherikka bitta ovozli xabar</li></ul></div>
+            <div class="a-say me" data-i="c-3">Zo‘r, shunisi bo‘ladi.</div>
+          </div>
+          <div class="scene" data-s="go">
+            <div class="a-go"><img src="/logo.png" alt="" width="96" height="96"><b>Grow Mate</b><span data-i="go-t">Bugun boshlang</span></div>
+            <div class="sc-btn g" data-i="go-b">Boshlash</div>
+          </div>
+        </div></div>
+        <div class="fly-glare"><i></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <footer>
   <div class="wrap">
     <a class="brand" href="/"><img src="/logo.png" alt="" width="28" height="28" style="width:28px;height:28px;border-radius:8px">Grow Mate</a>
@@ -706,13 +903,23 @@ footer a:hover{color:var(--text)}
 </footer>
 
 <script>
-/* Desktop story: copy each step's picture into the phone that stays in view (before translation runs, so copies are translated too). */
+/* The flying phone shows the same pictures as the page: copy them in (before translation runs, so copies are translated too). */
 (function () {
-  var screen = document.querySelector('.stage .screen');
+  var screen = document.querySelector('.fly .screen'), first = screen.querySelector('.scene');
+  var home = document.createElement('div');
+  home.className = 'scene'; home.setAttribute('data-s', 'home');
+  document.querySelectorAll('.hero-phone .screen > :not(.notch)').forEach(function (n) { home.appendChild(n.cloneNode(true)); });
+  screen.insertBefore(home, first);
+  var nav = home.querySelector('.a-nav');
+  screen.querySelectorAll('.scene[data-nav]').forEach(function (sc) {
+    var n = nav.cloneNode(true), tabs = n.querySelectorAll('span');
+    tabs[0].classList.remove('on'); tabs[sc.getAttribute('data-nav') - 1].classList.add('on');
+    sc.appendChild(n);
+  });
   document.querySelectorAll('.st .scene').forEach(function (sc, i) {
     var c = sc.cloneNode(true);
-    c.setAttribute('data-k', i);
-    screen.appendChild(c);
+    c.setAttribute('data-s', 'step' + (i + 1));
+    screen.insertBefore(c, first);
   });
 })();
 
@@ -728,13 +935,15 @@ footer a:hover{color:var(--text)}
       lead: 'Grow Mate найдёт вам партнёра с такой же целью. Каждый день вы отмечаете, что сделали, с доказательством, и партнёр это видит. Бросить в одиночку легко, а с партнёром нет.',
       hp1: 'Партнёр с той же целью', hp2: 'Отметки с доказательством', hp3: 'AI-коуч', hp4: 'Бесплатно',
       download: 'Скачать для Android', cta2: 'Как это работает',
-      version: 'Версия 1.33, размер 3,1 МБ.',
+      version: 'Версия 1.34, размер 2,1 МБ.',
       noplay: 'Скоро в Google Play. Версии для iPhone пока нет.',
       scroll: 'Листайте вниз',
       menu: 'Меню',
       'm-date': 'Пятница, 18 декабря', 'm-hi': 'Привет, Азиз', 'm-days': 'дней подряд', 'm-with': 'с Дильнозой', 'm-you': 'Вы сегодня',
       'm-partner': 'Партнёр', 'm-trust': 'Доверие', 'm-week': 'Эта неделя', 'm-today': 'Сегодня', 'm-myplan': 'Мой план', 'm-btn': 'Что сделали сегодня?',
       w1: 'Пн', w2: 'Вт', w3: 'Ср', w4: 'Чт', w5: 'Пт', w6: 'Сб', w7: 'Вс',
+      'b-tr': 'доверие', 'b-d': 'дн', 'b-row': 'подряд', 'b-now': 'сегодня', 'b-wk': 'план недели', 'b-write': 'Напишите сообщение...', 'b-m1': 'Вчера закончил Writing, вышло около 6.5.', 'b-m2': 'Круто! Покажи и мне, застряла на Task 2.', 'b-m3': 'Конечно, вечером скину.', 'b-m4': 'Сделала сегодняшний check-in: 20 слов и подкаст.', 'b-m5': 'Вижу, отлично! Завтра продолжаем.', 'b-t1': '20 новых слов', 'b-t2': 'Подкаст', 'b-15': '15 мин', 'b-yes': 'Подтверждено', 'b-an': 'Аналитика', 'b-w': 'Неделя', 'b-mo': 'Месяц', 'b-h': 'ч на этой неделе', 'b-cmp': 'Дильноза впереди на 0.2 ч', 'b-ci': 'чек-ин', 'b-pr': 'с пруфом', 'b-hd': 'Часы по дням', 'b-you': 'Вы', 'b-sk': 'По навыкам (ваши)', 'b-posts': 'Объявления', 'b-gr': 'Группы', 'b-find': 'Цель или регион…', 'b-new': 'Создать', 'b-all': 'Все', 'b-p1': 'IELTS 7.0: Speaking каждый день', 'b-p2': 'Утренний бег, 5 дней в неделю', 'b-on': 'Онлайн', 'b-30': '30 дней', 'b-60': '60 дней', 'b-mem': 'Участники', 'b-join': 'Вступить', 'b-ti': 'Доверие', 'b-lv': 'Надёжный партнёр', 'b-lp': 'Растёт только за сделанную работу, не продаётся.', 'b-tw': 'За неделю', 'b-hi': 'История', 'b-ru': 'Правила', 'b-e1': 'Check-in с пруфом (фото)', 'b-e2': 'Check-in с пруфом (аудио)', 'b-e3': 'Полная неделя', 'b-e4': 'Недельная цель выполнена', 'b-d1': 'Сегодня, 20:40', 'b-d2': 'Вчера, 21:05', 'b-d3': 'Воскресенье',
+      'go-t': 'Начните сегодня', 'go-b': 'Начать',
       't-1': 'Главная', 't-2': 'Сообщество', 't-3': 'Чат', 't-4': 'Профиль',
       ping: 'Дильноза отметилась', 'ping-s': 'Speaking, 30 минут', ping2: 'План на сегодня готов', 'ping2-s': '3 задачи, 30 минут',
       'how-k': 'Как это работает', 'how-h': 'Четыре шага, и вы больше не один', 'how-p': 'Так проходит путь от регистрации до первого подтверждённого дня.',
@@ -779,13 +988,15 @@ footer a:hover{color:var(--text)}
       lead: 'Grow Mate finds you a partner with the same goal. Every day you check in with proof of what you did, and your partner sees it. Quitting alone is easy. Quitting on a partner is not.',
       hp1: 'A partner with your goal', hp2: 'Check-ins with proof', hp3: 'AI coach', hp4: 'Free',
       download: 'Download for Android', cta2: 'How it works',
-      version: 'Version 1.33, 3.1 MB.',
+      version: 'Version 1.34, 2.1 MB.',
       noplay: 'Coming to Google Play soon. No iPhone version yet.',
       scroll: 'Scroll down',
       menu: 'Menu',
       'm-date': 'Friday, December 18', 'm-hi': 'Hi, Aziz', 'm-days': 'day streak', 'm-with': 'with Dilnoza', 'm-you': 'You today',
       'm-partner': 'Partner today', 'm-trust': 'Trust', 'm-week': 'This week', 'm-today': 'Today', 'm-myplan': 'My plan', 'm-btn': 'What did you do today?',
       w1: 'Mo', w2: 'Tu', w3: 'We', w4: 'Th', w5: 'Fr', w6: 'Sa', w7: 'Su',
+      'b-tr': 'trust', 'b-d': 'd', 'b-row': 'streak', 'b-now': 'today', 'b-wk': 'week plan', 'b-write': 'Write a message...', 'b-m1': 'Finished Writing yesterday, got around 6.5.', 'b-m2': 'Great! Show me too, I am stuck on Task 2.', 'b-m3': 'Sure, I will send it tonight.', 'b-m4': 'Done with today’s check-in: 20 words and a podcast.', 'b-m5': 'I see it, great! Let’s go on tomorrow.', 'b-t1': '20 new words', 'b-t2': 'Podcast', 'b-15': '15 min', 'b-yes': 'Verified', 'b-an': 'Analytics', 'b-w': 'Week', 'b-mo': 'Month', 'b-h': 'h this week', 'b-cmp': 'Dilnoza is 0.2h ahead', 'b-ci': 'check-ins', 'b-pr': 'with proof', 'b-hd': 'Daily hours', 'b-you': 'You', 'b-sk': 'By skill (yours)', 'b-posts': 'Posts', 'b-gr': 'Groups', 'b-find': 'Goal or region…', 'b-new': 'Post', 'b-all': 'All', 'b-p1': 'IELTS 7.0: Speaking every day', 'b-p2': 'Morning run, 5 days a week', 'b-on': 'Online', 'b-30': '30 days', 'b-60': '60 days', 'b-mem': 'Members', 'b-join': 'Join', 'b-ti': 'Trust score', 'b-lv': 'Trusted partner', 'b-lp': 'Grows only with real work and can’t be bought.', 'b-tw': 'This week', 'b-hi': 'History', 'b-ru': 'Rules', 'b-e1': 'Check-in with proof (photo)', 'b-e2': 'Check-in with proof (audio)', 'b-e3': 'Full 7-day week', 'b-e4': 'Weekly goal met', 'b-d1': 'Today, 20:40', 'b-d2': 'Yesterday, 21:05', 'b-d3': 'Sunday',
+      'go-t': 'Start today', 'go-b': 'Get started',
       't-1': 'Home', 't-2': 'Community', 't-3': 'Chat', 't-4': 'Profile',
       ping: 'Dilnoza checked in', 'ping-s': 'Speaking, 30 minutes', ping2: 'Today’s plan is ready', 'ping2-s': '3 tasks, 30 minutes',
       'how-k': 'How it works', 'how-h': 'Four steps, and you are not alone any more', 'how-p': 'This is the path from sign-up to your first confirmed day.',
@@ -867,6 +1078,6 @@ footer a:hover{color:var(--text)}
 <script src="/js/gsap.min.js" defer></script>
 <script src="/js/ScrollTrigger.min.js" defer></script>
 <!-- raise v when site.js changes, so browsers do not run an old copy with a new page -->
-<script src="/js/site.js?v=20261224b" defer></script>
+<script src="/js/site.js?v=20261224g" defer></script>
 </body>
 </html>

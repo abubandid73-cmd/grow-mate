@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 
 const STORAGE_KEY = 'aiBubblePosition';
-const SIZE = 64;
+const SIZE = 56;
 const MARGIN = 12;
 /** A press that moves less than this is a tap, not a drag. */
 const TAP_SLOP = 8;
@@ -14,7 +14,7 @@ interface Spot {
 }
 
 /** Height of the bottom navigation and its gap to the screen edge (BottomNavigation.tsx). */
-const NAV_CLEARANCE = '(max(14px, env(safe-area-inset-bottom)) + 90px)';
+const NAV_CLEARANCE = '(max(14px, env(safe-area-inset-bottom)) + 74px)';
 
 /** A spot the person dragged the button to, or null for the default one. */
 function loadSpot(): Spot | null {
@@ -135,11 +135,11 @@ export const FloatingAiButton: React.FC<{ onOpen: () => void; label: string }> =
         top: live ? live.top : restTop,
         width: SIZE,
         height: SIZE,
-        background: 'linear-gradient(135deg, var(--blue), var(--accent))',
-        boxShadow: '0 10px 30px -6px rgba(0,0,0,0.45)',
+        background: '#2f6fed',
+        boxShadow: '0 6px 18px -6px rgba(0,0,0,0.45)',
       }}
     >
-      <Sparkles size={28} />
+      <Sparkles size={25} />
     </button>
   );
 };
